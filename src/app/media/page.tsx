@@ -2,13 +2,15 @@
 
 import React, { useMemo, useState } from 'react';
 import './accounts-workspaces.css';
-import { Radio, BarChart2, Mic, Film, CheckCircle2, Clock, LayoutDashboard, Wallet, Target, CalendarDays, Eye, Heart, MessageCircle, Share2, Trophy } from 'lucide-react';
+import { Radio, BarChart2, Mic, Film, CheckCircle2, Clock, LayoutDashboard, Wallet, Target, CalendarDays, Eye, Heart, MessageCircle, Share2, Trophy, Landmark, Megaphone, ChevronRight } from 'lucide-react';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts';
 import { useApp } from '@/context/AppContext';
 import { PodcastEpisode, ReelItem } from '@/types';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { StatusBadge } from '@/components/shared/StatusBadge';
 import MediaManagementSections, { type MediaTab } from '@/components/media/MediaManagementSections';
+import FundsInformation from '@/components/shared/FundsInformation';
+import MetaAdsCampaigns from '@/components/media/MetaAdsCampaigns';
 
 const REEL_STAGES: ReelItem['stage'][] = ['Assigned', 'Editing', 'Review', 'Approved', 'Posted'];
 
@@ -58,7 +60,8 @@ export default function MediaPage() {
         icon={Radio}
       />
 
-      <nav aria-label="Media workspace sections" className="max-w-full overflow-x-auto rounded-2xl border border-slate-200 bg-white/80 p-1.5 shadow-sm dark:border-slate-800 dark:bg-slate-900/80">
+      <div className="relative">
+        <nav aria-label="Media workspace sections" className="max-w-full overflow-x-auto rounded-2xl border border-slate-200 bg-white/80 p-1.5 pr-9 shadow-sm dark:border-slate-800 dark:bg-slate-900/80 sm:pr-1.5">
         <div className="flex w-max items-center gap-1.5 py-0.5 text-xs">
           <button onClick={() => setTab('OVERVIEW')} className={tabButtonClass(tab === 'OVERVIEW')}>
             <LayoutDashboard className="w-3.5 h-3.5" /> Executive Overview
@@ -75,6 +78,12 @@ export default function MediaPage() {
           <button onClick={() => setTab('FUNDS')} className={tabButtonClass(tab === 'FUNDS')}>
             <Wallet className="w-3.5 h-3.5" /> Funds
           </button>
+          <button onClick={() => setTab('MEDIA_FUNDS')} className={tabButtonClass(tab === 'MEDIA_FUNDS')}>
+            <Landmark className="w-3.5 h-3.5" /> Media Funds
+          </button>
+          <button onClick={() => setTab('META_ADS')} className={tabButtonClass(tab === 'META_ADS')}>
+            <Megaphone className="w-3.5 h-3.5" /> Meta Ads
+          </button>
           <button onClick={() => setTab('STRATEGIES')} className={tabButtonClass(tab === 'STRATEGIES')}>
             <Target className="w-3.5 h-3.5" /> Strategies
           </button>
@@ -82,7 +91,9 @@ export default function MediaPage() {
             <CalendarDays className="w-3.5 h-3.5" /> Schedule
           </button>
         </div>
-      </nav>
+        </nav>
+        <span aria-hidden="true" className="pointer-events-none absolute right-2 top-1/2 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-full border border-slate-200 bg-white text-slate-500 shadow-sm sm:hidden dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"><ChevronRight className="h-4 w-4" /></span>
+      </div>
 
       {tab === 'SOCIAL' && (
         <div className="space-y-5">
@@ -232,6 +243,21 @@ export default function MediaPage() {
           })}
         </div>
       )}
+
+      <div className={tab === 'MEDIA_FUNDS' ? 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4' : 'hidden'}>
+          <FundsInformation
+            scope="Media"
+            employees={employees}
+            projects={campaigns.map((campaign) => campaign.title)}
+          />
+      </div>
+
+      <div className={tab === 'META_ADS' ? '' : 'hidden'}>
+        <MetaAdsCampaigns
+          employees={employees}
+          projects={campaigns.map((campaign) => campaign.title)}
+        />
+      </div>
 
       <MediaManagementSections
         activeTab={tab}

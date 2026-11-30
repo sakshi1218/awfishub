@@ -33,6 +33,7 @@ import { DashboardMetricCard } from '@/components/shared/DashboardMetricCard';
 import { StatusBadge } from '@/components/shared/StatusBadge';
 import FinanceWorkflowSections from '@/components/accounts/FinanceWorkflowSections';
 import TdsFilingWorkspace from '@/components/accounts/TdsFilingWorkspace';
+import FundsInformation from '@/components/shared/FundsInformation';
 
 export default function AccountsAndFinancePage() {
   const {
@@ -42,6 +43,7 @@ export default function AccountsAndFinancePage() {
     expenseClaims,
     recurringBills,
     gstRecords,
+    campaigns,
     submitExpenseClaim,
     updateExpenseClaimStatus,
     markBillPaid,
@@ -184,6 +186,13 @@ export default function AccountsAndFinancePage() {
 
       {tab === 'OVERVIEW' && (
         <div className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
+            <FundsInformation
+              scope="Accounts"
+              employees={employees}
+              projects={campaigns.map((campaign) => campaign.title)}
+            />
+          </div>
           <div className="p-3 rounded-xl border border-amber-200 bg-amber-50 dark:bg-amber-950/20 dark:border-amber-900 text-[11px] text-amber-800 dark:text-amber-200">
             Prototype data only. Figures below are derived from existing mock records; income, approved budgets and cash/bank balances are unavailable and are intentionally not estimated.
           </div>
