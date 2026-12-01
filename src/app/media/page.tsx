@@ -2,7 +2,7 @@
 
 import React, { useMemo, useState } from 'react';
 import './accounts-workspaces.css';
-import { Radio, BarChart2, Mic, Film, CheckCircle2, Clock, LayoutDashboard, Wallet, Target, CalendarDays, Eye, Heart, MessageCircle, Share2, Trophy, Landmark, Megaphone, ChevronRight } from 'lucide-react';
+import { Radio, BarChart2, Mic, Film, CheckCircle2, Clock, LayoutDashboard, Wallet, Target, CalendarDays, Users, Eye, Heart, MessageCircle, Share2, Trophy, Landmark, Megaphone, ChevronRight } from 'lucide-react';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts';
 import { useApp } from '@/context/AppContext';
 import { PodcastEpisode, ReelItem } from '@/types';
@@ -13,6 +13,12 @@ import FundsInformation from '@/components/shared/FundsInformation';
 import MetaAdsCampaigns from '@/components/media/MetaAdsCampaigns';
 
 const REEL_STAGES: ReelItem['stage'][] = ['Assigned', 'Editing', 'Review', 'Approved', 'Posted'];
+const PLATFORM_ACCOUNT_DEMO: Record<string, { audienceLabel: string; audience: number; performanceLabel: string; performanceKey: 'reach' | 'views' }> = {
+  Instagram: { audienceLabel: 'Followers', audience: 18420, performanceLabel: 'Reach', performanceKey: 'reach' },
+  LinkedIn: { audienceLabel: 'Followers', audience: 12640, performanceLabel: 'Impressions', performanceKey: 'reach' },
+  YouTube: { audienceLabel: 'Subscribers', audience: 5280, performanceLabel: 'Views', performanceKey: 'views' },
+  X: { audienceLabel: 'Followers', audience: 2130, performanceLabel: 'Impressions', performanceKey: 'reach' },
+};
 
 export default function MediaPage() {
   const {
@@ -122,9 +128,20 @@ export default function MediaPage() {
                   {topPost && topPost.platform === platform.platform && <span className="flex items-center gap-1 rounded-full bg-amber-50 px-2 py-1 text-[11px] font-medium text-amber-800 dark:bg-amber-950/40 dark:text-amber-300"><Trophy className="h-3 w-3" /> Top reach</span>}
                 </div>
                 <div className="mt-4 grid grid-cols-2 gap-y-3 border-t border-slate-100 pt-3 dark:border-slate-800">
-                  <div><p className="text-[11px] text-slate-500">Reach</p><p className="mt-0.5 text-sm font-semibold tabular-nums text-slate-900 dark:text-white">{platform.reach.toLocaleString('en-IN')}</p></div>
-                  <div><p className="text-[11px] text-slate-500">Views</p><p className="mt-0.5 text-sm font-semibold tabular-nums text-slate-900 dark:text-white">{platform.views.toLocaleString('en-IN')}</p></div>
-                  <div className="col-span-2"><p className="text-[11px] text-slate-500">Likes · comments · shares</p><p className="mt-0.5 text-sm tabular-nums text-slate-700 dark:text-slate-300">{platform.likes.toLocaleString('en-IN')} · {platform.comments.toLocaleString('en-IN')} · {platform.shares.toLocaleString('en-IN')}</p></div>
+                  {(() => {
+                    const accountMetrics = PLATFORM_ACCOUNT_DEMO[platform.platform] ?? {
+                      audienceLabel: 'Audience', audience: 0, performanceLabel: 'Reach', performanceKey: 'reach' as const,
+                    };
+                    const performance = accountMetrics.performanceKey === 'views' ? platform.views : platform.reach;
+                    const engagement = platform.likes + platform.comments + platform.shares;
+                    return (
+                      <>
+                        <div><p className="text-[11px] text-slate-500">{accountMetrics.audienceLabel} <span className="text-violet-500">· demo</span></p><p className="mt-0.5 text-sm font-semibold tabular-nums text-slate-900 dark:text-white">{accountMetrics.audience.toLocaleString('en-IN')}</p></div>
+                        <div><p className="text-[11px] text-slate-500">{accountMetrics.performanceLabel}</p><p className="mt-0.5 text-sm font-semibold tabular-nums text-slate-900 dark:text-white">{performance.toLocaleString('en-IN')}</p></div>
+                        <div className="col-span-2"><p className="text-[11px] text-slate-500">Engagement</p><p className="mt-0.5 text-sm font-semibold tabular-nums text-slate-900 dark:text-white">{engagement.toLocaleString('en-IN')}</p></div>
+                      </>
+                    );
+                  })()}
                 </div>
               </article>
             ))}
