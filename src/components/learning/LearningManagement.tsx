@@ -45,7 +45,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { allCourses, courseCatalogue, slugifyCourse } from '@/lib/course-catalogue';
+import { allCourses, courseCatalogue, courseCurricula, slugifyCourse } from '@/lib/course-catalogue';
 import CourseCatalogueCard from '@/components/learning/CourseCatalogueCard';
 import DashboardTabs from '@/components/shared/DashboardTabs';
 import {
@@ -1034,6 +1034,7 @@ function LearningManagement({ pathname }: { pathname: string }) {
   function renderCourseDetails(courseOverride = detailCourse) {
     if (!courseOverride) return <LmsShell title="Course not found" description="This course is not part of the supplied demo catalogue."><EmptyState title="Course not found" description="Return to the course catalogue to select a listed course." /></LmsShell>;
     const courseBatches = batches.filter((batch) => batch.courseSlug === courseOverride?.slug);
+    const courseCurriculum = courseCurricula[courseOverride.course];
     return (
       <LmsShell
         title={courseOverride.course}
@@ -1068,6 +1069,46 @@ function LearningManagement({ pathname }: { pathname: string }) {
             ) : (
               <div className="p-5"><EmptyState title="No demo batches" description="There are no sample batches linked to this course yet." /></div>
             )}
+        </Panel>
+        <Panel
+          title="Course curriculum"
+          subtitle={courseCurriculum ? `Suggested learning path · ${courseCurriculum.modules.length} modules` : 'Course learning path'}
+        >
+          {courseCurriculum ? (
+            <ol aria-label="Course curriculum flow" className="flex flex-col p-4 sm:p-5 xl:flex-row xl:items-stretch">
+              {courseCurriculum.modules.map((module, index) => (
+                <li key={module.title} className="flex min-w-0 flex-col items-stretch xl:flex-1 xl:flex-row xl:items-center">
+                  <article className="min-w-0 flex-1 rounded-xl border border-violet-200 bg-gradient-to-br from-white to-violet-50/70 p-4 dark:border-violet-900 dark:from-slate-900 dark:to-violet-950/20">
+                    <div className="flex items-center gap-2">
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-violet-100 text-xs font-bold text-violet-700 dark:bg-violet-950/70 dark:text-violet-300">
+                        {String(index + 1).padStart(2, '0')}
+                      </span>
+                      <span className="text-[10px] font-semibold uppercase tracking-wide text-violet-700 dark:text-violet-300">
+                        Module {index + 1}
+                      </span>
+                    </div>
+                    <h3 className="mt-3 text-sm font-semibold text-slate-900 dark:text-white">{module.title}</h3>
+                    <p className="mt-1.5 text-xs leading-5 text-slate-600 dark:text-slate-300">{module.topics}</p>
+                  </article>
+                  {index < courseCurriculum.modules.length - 1 && (
+                    <div aria-hidden="true" className="flex h-9 shrink-0 items-center justify-center text-violet-500 xl:h-auto xl:w-10">
+                      <ArrowDown className="h-4 w-4 xl:hidden" />
+                      <ArrowRight className="hidden h-4 w-4 xl:block" />
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <div className="p-5">
+              <EmptyState title="Curriculum not available yet" description="A course-specific learning path has not been supplied for this course." />
+            </div>
+          )}
+          {courseCurriculum && (
+            <p className="border-t border-slate-100 px-4 py-3 text-[11px] leading-5 text-slate-500 dark:border-slate-800 dark:text-slate-400 sm:px-5">
+              Suggested demo outline; confirm the final syllabus with the course provider.
+            </p>
+          )}
         </Panel>
       </LmsShell>
     );
