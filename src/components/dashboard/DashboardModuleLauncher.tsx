@@ -68,7 +68,6 @@ export default function DashboardModuleLauncher() {
     campaigns,
     crmLeads,
     colleges,
-    experts,
     openMarketLeads,
     telecallerRecords,
     batches,
@@ -338,18 +337,6 @@ export default function DashboardModuleLauncher() {
         countLabel: `${events.length} Events`,
         roles: ['CHAIRPERSON', 'DIRECTOR', 'OPERATION_HEAD', 'TEAM_LEAD', 'STAFF'],
       },
-      {
-        id: 'colleges-experts',
-        title: 'Colleges & Experts',
-        description: 'College partnership directory, workshop statuses, and guest experts.',
-        href: '/colleges',
-        category: 'Events & Network',
-        icon: Building2,
-        accent: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
-        countLabel: `${colleges.length} Colleges • ${experts.length} Experts`,
-        roles: ['CHAIRPERSON', 'DIRECTOR', 'OPERATION_HEAD', 'TEAM_LEAD', 'FACULTY'],
-      },
-
       // 7. Administration
       {
         id: 'assets',
@@ -435,7 +422,6 @@ export default function DashboardModuleLauncher() {
       campaigns,
       crmLeads,
       colleges,
-      experts,
       openMarketLeads,
       telecallerRecords,
       batches,

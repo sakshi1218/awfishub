@@ -1,27 +1,45 @@
 'use client';
 
 import React, { useState } from 'react';
-import { HardDrive, Lock, ArrowRightLeft, RotateCcw } from 'lucide-react';
+import { HardDrive, Laptop, Lock, Package, RotateCcw, Smartphone, ArrowRightLeft } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import { CompanyAsset } from '@/types';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { StatusBadge } from '@/components/shared/StatusBadge';
 import { EmptyState } from '@/components/shared/EmptyState';
 
+type AssetTab = 'laptop' | 'phone' | 'other';
+
+const ASSET_TABS = [
+  { id: 'laptop', label: 'Laptop', icon: Laptop, iconStyle: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300' },
+  { id: 'phone', label: 'Phone', icon: Smartphone, iconStyle: 'bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-300' },
+  { id: 'other', label: 'Other', icon: Package, iconStyle: 'bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-300' },
+] as const;
+
+const ASSET_CATEGORIES_BY_TAB: Record<AssetTab, CompanyAsset['category'][]> = {
+  laptop: ['Laptops'],
+  phone: ['Mobile phones', 'SIM cards'],
+  other: ['Cameras', 'Accessories', 'Software licenses', 'Email accounts', 'Other company property'],
+};
+
 export default function AssetsPage() {
   const { assets, employees, currentEmployee, isChairperson, assignAsset, returnAsset } = useApp();
   const [assignTarget, setAssignTarget] = useState<CompanyAsset | null>(null);
   const [assignEmpId, setAssignEmpId] = useState(employees[0]?.id || '');
+  const [activeTab, setActiveTab] = useState<AssetTab>('laptop');
 
   // Chairperson sees full company-wide inventory & purchase prices; other employees see ONLY their own assigned assets
   const visibleAssets = isChairperson
     ? assets
     : assets.filter((a) => a.assignedToId === currentEmployee.id);
+  const filteredAssets = visibleAssets.filter((asset) =>
+    ASSET_CATEGORIES_BY_TAB[activeTab].includes(asset.category)
+  );
 
   return (
     <div className="space-y-6">
       <PageHeader
-        title={isChairperson ? 'Company Asset Inventory (Chairperson Full View)' : 'My Assigned Company Assets'}
+        title={isChairperson ? 'Company Asset Inventory' : 'My Assigned Company Assets'}
         subtitle={
           isChairperson
             ? 'Lifecycle: Available → Assigned → In Use → Return Pending → Returned • Includes purchase references & custody history.'
@@ -38,14 +56,46 @@ export default function AssetsPage() {
         </div>
       )}
 
-      {visibleAssets.length === 0 ? (
+      <div role="tablist" aria-label="Asset categories" className="grid grid-cols-1 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm divide-y divide-slate-200 dark:border-slate-800 dark:bg-slate-900 dark:divide-slate-800 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+        {ASSET_TABS.map((tab) => {
+          const selected = activeTab === tab.id;
+          const Icon = tab.icon;
+          const count = visibleAssets.filter((asset) =>
+            ASSET_CATEGORIES_BY_TAB[tab.id].includes(asset.category)
+          ).length;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={selected}
+              onClick={() => setActiveTab(tab.id)}
+              className={`flex min-h-16 w-full items-center justify-between gap-2 px-3 py-2 text-left transition-colors sm:px-4 ${
+                selected
+                  ? 'bg-slate-50 dark:bg-slate-800/70'
+                  : 'bg-white hover:bg-slate-50 dark:bg-slate-900 dark:hover:bg-slate-800/50'
+              }`}
+            >
+              <span className="flex items-center gap-2">
+                <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${tab.iconStyle}`}>
+                  <Icon className="h-3.5 w-3.5" />
+                </span>
+                <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">{tab.label}</span>
+              </span>
+              <span className="text-base font-bold text-slate-900 dark:text-white">{count}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {filteredAssets.length === 0 ? (
         <EmptyState
           title="No Assets Currently Assigned"
           description="You do not have any company laptops, cameras, SIM cards, or hardware assigned in your custody."
         />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {visibleAssets.map((asset) => (
+          {filteredAssets.map((asset) => (
             <div key={asset.id} className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3 text-xs">
               <div className="flex justify-between items-start gap-2">
                 <div>
