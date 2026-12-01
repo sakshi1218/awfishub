@@ -32,12 +32,7 @@ type Campaign = {
   history: string[];
 };
 
-export type MetaCampaignOption = { id: string; name: string };
-type Props = {
-  employees: Employee[];
-  projects: string[];
-  onCampaignOptionsChange?: (campaigns: MetaCampaignOption[]) => void;
-};
+type Props = { employees: Employee[]; projects: string[] };
 const STATUS: CampaignStatus[] = ['Draft', 'Planned', 'Active', 'Paused', 'Completed', 'Cancelled'];
 const INPUT = 'w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs text-slate-800 outline-none focus:border-rose-400 focus:ring-2 focus:ring-rose-100 dark:border-slate-700 dark:bg-slate-800 dark:text-white';
 
@@ -67,11 +62,8 @@ const seedCampaigns = (employees: Employee[]): Campaign[] => {
   ];
 };
 
-export default function MetaAdsCampaigns({ employees, projects, onCampaignOptionsChange }: Props) {
+export default function MetaAdsCampaigns({ employees, projects }: Props) {
   const [campaigns, setCampaigns] = useState<Campaign[]>(() => seedCampaigns(employees));
-  useEffect(() => {
-    onCampaignOptionsChange?.(campaigns.map(({ id, name }) => ({ id, name })));
-  }, [campaigns, onCampaignOptionsChange]);
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<'list' | 'add' | 'view' | 'edit'>('list');
   const [selected, setSelected] = useState<Campaign | null>(null);

@@ -89,15 +89,7 @@ export default function Sidebar({
       visible: isChairperson || currentEmployee.id === 'AWF-EMP-004',
     },
   ];
-  const founderNavItems: typeof navItems = [
-    { label: 'Business Pillars', href: '/overview', icon: LayoutDashboard, visible: true },
-    { label: 'Overall Employees', href: '/overall-employees', icon: Users, visible: true },
-  ];
-  const displayedNavItems = showBusinessPillarsSidebar
-    ? isChairperson
-      ? founderNavItems
-      : overviewNavItems
-    : navItems;
+  const displayedNavItems = showBusinessPillarsSidebar ? overviewNavItems : navItems;
 
   return (
     <>

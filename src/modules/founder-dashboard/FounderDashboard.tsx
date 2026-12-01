@@ -2,12 +2,13 @@
 
 import React, { useState } from 'react';
 import { ArrowRight } from 'lucide-react';
-import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { FOUNDER_PILLARS } from '@/data/mock/founderPillars';
 import VerticalDetailView from './VerticalDetailView';
 
 export default function FounderDashboard() {
   const [selectedVertical, setSelectedVertical] = useState<string | null>(null);
+  const router = useRouter();
 
   if (selectedVertical && FOUNDER_PILLARS[selectedVertical]) {
     return (
@@ -24,29 +25,6 @@ export default function FounderDashboard() {
     FOUNDER_PILLARS['ai-it-solutions'],
   ];
 
-  const modules = [
-    {
-      name: 'Media',
-      description: 'Manage media activities, content, campaigns and media funds.',
-      href: '/media',
-    },
-    {
-      name: 'Sales',
-      description: 'Manage college visits, FDP sessions, clients, tie-ups and agreements.',
-      href: '/sales',
-    },
-    {
-      name: 'Technical Team',
-      description: 'Manage software development, technical projects, bugs and tasks.',
-      href: '/technical/dashboard',
-    },
-    {
-      name: 'Accounts',
-      description: 'Manage accounts information, funds and related records.',
-      href: '/accounts',
-    },
-  ];
-
   return (
     <div className="w-full space-y-8 sm:space-y-10 py-3 sm:py-6">
       {/* Executive Welcome Header */}
@@ -60,20 +38,27 @@ export default function FounderDashboard() {
       </header>
 
       {/* Exactly Three Main Company Pillars in a single horizontal row on desktop */}
-      <section className="space-y-4">
-        <h2 className="text-lg font-semibold tracking-tight text-slate-900 dark:text-white">
-          Business Pillars
-        </h2>
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 sm:gap-7 items-stretch">
-          {pillarsList.map((pillar) => (
+      <section className="grid grid-cols-1 lg:grid-cols-3 gap-6 sm:gap-7 items-stretch">
+        {pillarsList.map((pillar) => {
+          return (
             <div
               key={pillar.id}
-              onClick={() => setSelectedVertical(pillar.id)}
+              onClick={() => {
+                if (pillar.id === 'education') {
+                  router.push('/tasks');
+                  return;
+                }
+                setSelectedVertical(pillar.id);
+              }}
               role="button"
               tabIndex={0}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') {
                   e.preventDefault();
+                  if (pillar.id === 'education') {
+                    router.push('/tasks');
+                    return;
+                  }
                   setSelectedVertical(pillar.id);
                 }
               }}
@@ -91,6 +76,7 @@ export default function FounderDashboard() {
                 <p className="text-sm text-slate-600 dark:text-slate-400 mt-2 leading-relaxed min-h-[42px]">
                   {pillar.description}
                 </p>
+
               </div>
 
               {/* Simple Text Link at the bottom */}
@@ -101,37 +87,8 @@ export default function FounderDashboard() {
                 <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-blue-600 dark:group-hover:text-blue-400 group-hover:translate-x-1 transition-all" />
               </div>
             </div>
-          ))}
-        </div>
-      </section>
-
-      <section className="space-y-4">
-        <h2 className="text-lg font-semibold tracking-tight text-slate-900 dark:text-white">
-          Other Business Modules
-        </h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5 sm:gap-6 items-stretch">
-          {modules.map((module) => (
-            <Link
-              key={module.name}
-              href={module.href}
-              className="group text-left p-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#141824] shadow-[0_1px_3px_rgba(0,0,0,0.04)] hover:shadow-lg hover:border-slate-400 dark:hover:border-slate-600 hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 dark:focus-visible:ring-white"
-            >
-              <div>
-                <h3 className="text-lg font-bold tracking-tight text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
-                  {module.name}
-                </h3>
-                <p className="text-sm text-slate-600 dark:text-slate-400 mt-2 leading-relaxed min-h-[60px]">
-                  {module.description}
-                </p>
-              </div>
-              <div className="mt-6 pt-4 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between">
-                <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
-                  Open Module
-                </span>
-              </div>
-            </Link>
-          ))}
-        </div>
+          );
+        })}
       </section>
     </div>
   );

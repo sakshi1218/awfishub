@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import './accounts-workspaces.css';
 import { Radio, BarChart2, Mic, Film, CheckCircle2, Clock, LayoutDashboard, Wallet, Target, CalendarDays, Eye, Heart, MessageCircle, Share2, Trophy, Landmark, Megaphone, ChevronRight } from 'lucide-react';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts';
@@ -10,7 +10,7 @@ import { PageHeader } from '@/components/shared/PageHeader';
 import { StatusBadge } from '@/components/shared/StatusBadge';
 import MediaManagementSections, { type MediaTab } from '@/components/media/MediaManagementSections';
 import FundsInformation from '@/components/shared/FundsInformation';
-import MetaAdsCampaigns, { type MetaCampaignOption } from '@/components/media/MetaAdsCampaigns';
+import MetaAdsCampaigns from '@/components/media/MetaAdsCampaigns';
 
 const REEL_STAGES: ReelItem['stage'][] = ['Assigned', 'Editing', 'Review', 'Approved', 'Posted'];
 
@@ -27,8 +27,6 @@ export default function MediaPage() {
     updateReelStage,
   } = useApp();
   const [tab, setTab] = useState<MediaTab>('SOCIAL');
-  const [metaCampaignOptions, setMetaCampaignOptions] = useState<MetaCampaignOption[]>([]);
-  const handleCampaignOptionsChange = useCallback((options: MetaCampaignOption[]) => setMetaCampaignOptions(options), []);
   const socialByPlatform = useMemo(() => Array.from(socialMetrics.reduce((groups, metric) => {
     const current = groups.get(metric.platform) || { platform: metric.platform, posts: 0, reach: 0, views: 0, likes: 0, comments: 0, shares: 0 };
     current.posts += 1;
@@ -251,7 +249,6 @@ export default function MediaPage() {
             scope="Media"
             employees={employees}
             projects={campaigns.map((campaign) => campaign.title)}
-            campaignOptions={metaCampaignOptions}
           />
       </div>
 
@@ -259,7 +256,6 @@ export default function MediaPage() {
         <MetaAdsCampaigns
           employees={employees}
           projects={campaigns.map((campaign) => campaign.title)}
-          onCampaignOptionsChange={handleCampaignOptionsChange}
         />
       </div>
 
