@@ -91,7 +91,20 @@ export default function Sidebar({
   const roleNavigationSections = useMemo(() => getRoleNavigationSections(currentUser), [currentUser]);
   const navigationIsLimited =
     countNavigationEntries(roleNavigationSections) < countNavigationEntries(navigationSections);
-  const visibleNavigationSections = showAllMenus ? navigationSections : roleNavigationSections;
+  const navigationSectionsToShow = showAllMenus ? navigationSections : roleNavigationSections;
+  const hiddenModuleLabels = new Set([
+    'Media',
+    'Sales Department',
+    'Technical Team',
+    'Overall Employees',
+    'Accounts',
+  ]);
+  const visibleNavigationSections = navigationSectionsToShow
+    .map((section) => ({
+      ...section,
+      entries: section.entries.filter((entry) => !hiddenModuleLabels.has(entry.label)),
+    }))
+    .filter((section) => section.entries.length > 0 || section.href);
 
   useEffect(() => {
     const activeSection = visibleNavigationSections.find((section) =>

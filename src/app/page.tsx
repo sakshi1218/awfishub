@@ -26,6 +26,9 @@ import {
   Eye,
   ChevronRight,
   Sparkles,
+  BadgeDollarSign,
+  Code2,
+  Film,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { getLeadershipDisplayName } from '@/lib/leadership-display-names';
@@ -184,6 +187,50 @@ export default function MasterDashboardPage() {
             Review Agreements →
           </Link>
         </div>
+      )}
+
+      {effectiveRole === 'FOUNDER' && (
+        <section className="space-y-4">
+          <h2 className="text-lg font-bold tracking-tight text-slate-900 dark:text-white">
+            Other Modules
+          </h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 items-stretch">
+            {[
+              { name: 'MEDIA', description: 'Manage media campaigns, content and brand activity.', href: '/media', icon: Film, openLabel: 'Media' },
+              { name: 'SALES', description: 'Manage sales activity, client relationships and performance.', href: '/sales', icon: BadgeDollarSign, openLabel: 'Sales' },
+              { name: 'TECHNICAL TEAM', description: 'Manage technical projects, development and team work.', href: '/technical/dashboard', icon: Code2, openLabel: 'Technical Team' },
+              { name: 'OVERALL EMPLOYEES', description: 'View employee information across the organization.', href: '/overall-employees', icon: Users, openLabel: 'Overall Employees' },
+              { name: 'ACCOUNTS', description: 'Manage finance and accounts workflows.', href: '/accounts', icon: BadgeDollarSign, openLabel: 'Accounts' },
+            ].map((module) => {
+              const Icon = module.icon;
+              return (
+                <Link
+                  key={module.href}
+                  href={module.href}
+                  className="group min-h-64 rounded-2xl border border-slate-200 bg-white p-7 shadow-sm transition-all hover:-translate-y-0.5 hover:border-slate-400 hover:shadow-lg dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-600 flex flex-col justify-between focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600"
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-3">
+                      <h3 className="text-xl font-bold tracking-tight text-slate-900 transition-colors group-hover:text-indigo-600 dark:text-white dark:group-hover:text-indigo-400">
+                        {module.name}
+                      </h3>
+                      <Icon className="h-5 w-5 shrink-0 text-slate-400 group-hover:text-indigo-600 dark:group-hover:text-indigo-400" />
+                    </div>
+                    <p className="mt-2 min-h-[42px] text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+                      {module.description}
+                    </p>
+                  </div>
+                  <div className="mt-8 flex items-center justify-between border-t border-slate-100 pt-4 dark:border-slate-800">
+                    <span className="text-xs font-semibold text-slate-800 transition-colors group-hover:text-indigo-600 dark:text-slate-200 dark:group-hover:text-indigo-400">
+                      Open {module.openLabel}
+                    </span>
+                    <ArrowUpRight className="h-4 w-4 text-slate-400 transition-transform group-hover:translate-x-1 group-hover:-translate-y-0.5 group-hover:text-indigo-600 dark:group-hover:text-indigo-400" />
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        </section>
       )}
 
       {/* ========================================================== */}
