@@ -176,17 +176,19 @@ function LmsShell({
   title,
   description,
   action,
+  showBack = false,
   children,
 }: {
   title: string;
   description: string;
   action?: ReactNode;
+  showBack?: boolean;
   children: ReactNode;
 }) {
   return (
     <div className="space-y-6">
       <header className="flex flex-col gap-4 rounded-2xl border border-purple-200/80 bg-white p-5 shadow-sm dark:border-purple-900/50 dark:bg-[#130d26] sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-start gap-3"><div className="shrink-0 rounded-xl bg-violet-100 p-2.5 text-violet-700 dark:bg-violet-950/50 dark:text-violet-300"><BookOpen className="h-5 w-5" /></div><div><h1 className="text-lg font-black tracking-tight text-slate-900 dark:text-white lg:text-xl">{title}</h1><p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{description}</p></div></div><div className="flex flex-wrap items-center gap-2"><Link href="/departments" className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 hover:border-violet-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"><ArrowLeft className="h-4 w-4" /> Back</Link>{action}</div>
+        <div className="flex items-start gap-3"><div className="shrink-0 rounded-xl bg-violet-100 p-2.5 text-violet-700 dark:bg-violet-950/50 dark:text-violet-300"><BookOpen className="h-5 w-5" /></div><div><h1 className="text-lg font-black tracking-tight text-slate-900 dark:text-white lg:text-xl">{title}</h1><p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{description}</p></div></div><div className="flex flex-wrap items-center gap-2">{showBack && <Link href="/departments" className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 hover:border-violet-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"><ArrowLeft className="h-4 w-4" /> Back</Link>}{action}</div>
       </header>
       {children}
     </div>
@@ -971,7 +973,7 @@ function LearningManagement({ pathname }: { pathname: string }) {
   function renderCourses() {
     if (inlineCourse) return renderCourseDetails(inlineCourse);
     return (
-      <LmsShell title="Courses" description={pageDetails.courses.description}>
+      <LmsShell title="Courses" description={pageDetails.courses.description} showBack={false}>
         <Panel title="Course catalogue" subtitle={`${visibleCourses.length} supplied courses · demo catalogue`}>
           <div className="space-y-3 p-4 sm:px-5">
             <SearchBox value={query} onChange={setQuery} placeholder="Search courses or programmes..." />
@@ -1036,6 +1038,7 @@ function LearningManagement({ pathname }: { pathname: string }) {
       <LmsShell
         title={courseOverride.course}
         description="Review available batches and assigned trainers for this course."
+        showBack={false}
         action={<button type="button" onClick={() => { setSelectedCourseSlug(null); setActiveLmsTab('courses'); }} className={secondaryButtonClass}><ArrowLeft className="h-3.5 w-3.5" /> Course catalogue</button>}
       >
         <Panel title="Available batches" subtitle="Batches and assigned trainers for this course.">
