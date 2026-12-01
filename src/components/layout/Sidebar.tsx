@@ -75,6 +75,7 @@ export default function Sidebar({
   ];
   const overviewNavItems: typeof navItems = [
     { label: 'Business Pillars', href: '/overview', icon: LayoutDashboard, visible: true },
+    { label: 'Overall Employees', href: '/overall-employees', icon: Users, visible: true },
   ];
   const displayedNavItems = showBusinessPillarsSidebar ? overviewNavItems : navItems;
   const renderNavItem = (item: (typeof navItems)[number]) => {

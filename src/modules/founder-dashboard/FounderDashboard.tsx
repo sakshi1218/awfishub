@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { ArrowRight, BadgeDollarSign, Code2, Film, Users } from 'lucide-react';
+import { ArrowRight, BadgeDollarSign, Code2, Film } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { FOUNDER_PILLARS } from '@/data/mock/founderPillars';
 import VerticalDetailView from './VerticalDetailView';
@@ -28,7 +28,6 @@ export default function FounderDashboard() {
     { name: 'MEDIA', description: 'Manage media campaigns, content and brand activity.', href: '/media', icon: Film, openLabel: 'Media' },
     { name: 'SALES', description: 'Manage sales activity, client relationships and performance.', href: '/sales', icon: BadgeDollarSign, openLabel: 'Sales' },
     { name: 'TECHNICAL TEAM', description: 'Manage technical projects, development and team work.', href: '/technical/dashboard', icon: Code2, openLabel: 'Technical Team' },
-    { name: 'OVERALL EMPLOYEES', description: 'View employee information across the organization.', href: '/overall-employees', icon: Users, openLabel: 'Overall Employees' },
     { name: 'ACCOUNTS', description: 'Manage finance and accounts workflows.', href: '/accounts', icon: BadgeDollarSign, openLabel: 'Accounts' },
   ];
 
