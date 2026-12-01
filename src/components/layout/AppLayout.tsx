@@ -34,7 +34,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     (canAccessAccountsSidebar && isAccountsPage);
 
   return (
-    <div className="min-h-screen bg-[#f8fafc] dark:bg-[#0b0f19] flex">
+    <div className="min-h-screen bg-muted/40 dark:bg-background flex">
       <Sidebar
         collapsed={collapsed}
         setCollapsed={setCollapsed}
@@ -45,14 +45,20 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
       <div
         className={`flex-1 flex flex-col min-w-0 transition-all duration-300 ease-in-out ${
-          collapsed ? 'lg:ml-20' : 'lg:ml-64'
+          collapsed ? 'lg:ml-[76px]' : 'lg:ml-[264px]'
         }`}
       >
         <Navbar
           onMenuClick={() => setMobileOpen(!mobileOpen)}
         />
 
-        <main className={`flex-1 p-4 lg:p-6 w-full ${isFounderLanding ? 'max-w-[1400px] mx-auto px-4 sm:px-8' : 'max-w-[1440px] mx-auto'}`}>
+        <main
+          className={`flex-1 w-full ${
+            isFounderLanding
+              ? 'max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8'
+              : 'max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8'
+          }`}
+        >
           {children}
         </main>
       </div>

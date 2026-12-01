@@ -1,58 +1,157 @@
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  --background: #faf8ff;
-  --foreground: #1e1b4b;
-  --card: #ffffff;
-  --card-foreground: #1e1b4b;
-  --primary: #7c3aed;
-  --primary-hover: #6d28d9;
-  --primary-foreground: #ffffff;
-  --accent-pink: #ec4899;
-  --accent-blue: #2563eb;
-  --border: #e9d5ff;
-  --muted: #64748b;
-  --muted-bg: #f3e8ff;
+/* ============================================================
+   AWFIS HUB — Enterprise SaaS Design System
+   Refined violet + blue accents · white surfaces · clean type
+   ============================================================ */
+@layer base {
+  :root {
+    --background: oklch(0.995 0.003 265);
+    --foreground: oklch(0.22 0.02 265);
+
+    --card: oklch(1 0 0);
+    --card-foreground: oklch(0.22 0.02 265);
+
+    --popover: oklch(1 0 0);
+    --popover-foreground: oklch(0.22 0.02 265);
+
+    /* Refined violet primary + blue secondary accent */
+    --primary: oklch(0.56 0.22 285);
+    --primary-hover: oklch(0.51 0.23 285);
+    --primary-foreground: oklch(0.985 0 0);
+
+    --secondary: oklch(0.97 0.01 265);
+    --secondary-foreground: oklch(0.28 0.02 265);
+
+    --muted: oklch(0.975 0.008 265);
+    --muted-foreground: oklch(0.54 0.02 265);
+
+    --accent: oklch(0.965 0.02 285);
+    --accent-foreground: oklch(0.42 0.16 285);
+    --accent-blue: oklch(0.6 0.16 255);
+
+    --destructive: oklch(0.58 0.22 27);
+    --destructive-foreground: oklch(0.985 0 0);
+
+    --border: oklch(0.925 0.01 265);
+    --input: oklch(0.925 0.01 265);
+    --ring: oklch(0.56 0.22 285);
+
+    --chart-1: oklch(0.56 0.22 285);
+    --chart-2: oklch(0.6 0.16 255);
+    --chart-3: oklch(0.62 0.18 330);
+    --chart-4: oklch(0.7 0.15 200);
+    --chart-5: oklch(0.55 0.2 300);
+
+    --radius: 0.75rem;
+
+    --sidebar: oklch(0.995 0.003 265);
+    --sidebar-foreground: oklch(0.22 0.02 265);
+    --sidebar-primary: oklch(0.56 0.22 285);
+    --sidebar-primary-foreground: oklch(0.985 0 0);
+    --sidebar-accent: oklch(0.965 0.02 285);
+    --sidebar-accent-foreground: oklch(0.42 0.16 285);
+    --sidebar-border: oklch(0.925 0.01 265);
+    --sidebar-ring: oklch(0.56 0.22 285);
+  }
+
+  .dark {
+    --background: oklch(0.16 0.02 280);
+    --foreground: oklch(0.985 0 0);
+
+    --card: oklch(0.2 0.022 280);
+    --card-foreground: oklch(0.985 0 0);
+
+    --popover: oklch(0.2 0.022 280);
+    --popover-foreground: oklch(0.985 0 0);
+
+    --primary: oklch(0.62 0.21 288);
+    --primary-hover: oklch(0.68 0.2 288);
+    --primary-foreground: oklch(0.985 0 0);
+
+    --secondary: oklch(0.27 0.02 280);
+    --secondary-foreground: oklch(0.985 0 0);
+
+    --muted: oklch(0.27 0.02 280);
+    --muted-foreground: oklch(0.72 0.02 280);
+
+    --accent: oklch(0.3 0.04 285);
+    --accent-foreground: oklch(0.9 0.03 285);
+    --accent-blue: oklch(0.68 0.15 255);
+
+    --destructive: oklch(0.65 0.2 25);
+    --destructive-foreground: oklch(0.985 0 0);
+
+    --border: oklch(1 0 0 / 10%);
+    --input: oklch(1 0 0 / 12%);
+    --ring: oklch(0.62 0.21 288);
+
+    --chart-1: oklch(0.62 0.21 288);
+    --chart-2: oklch(0.68 0.15 255);
+    --chart-3: oklch(0.68 0.17 330);
+    --chart-4: oklch(0.75 0.14 200);
+    --chart-5: oklch(0.62 0.19 300);
+
+    --sidebar: oklch(0.18 0.022 280);
+    --sidebar-foreground: oklch(0.985 0 0);
+    --sidebar-primary: oklch(0.62 0.21 288);
+    --sidebar-primary-foreground: oklch(0.985 0 0);
+    --sidebar-accent: oklch(0.3 0.04 285);
+    --sidebar-accent-foreground: oklch(0.9 0.03 285);
+    --sidebar-border: oklch(1 0 0 / 10%);
+    --sidebar-ring: oklch(0.62 0.21 288);
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  html {
+    @apply font-sans;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-family: var(--font-sans), -apple-system, BlinkMacSystemFont, "Segoe UI",
+      Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-feature-settings: "cv02", "cv03", "cv04", "ss01";
+    letter-spacing: -0.006em;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    letter-spacing: -0.02em;
+  }
 }
 
-.dark {
-  --background: #0b0718;
-  --foreground: #f8fafc;
-  --card: #130d26;
-  --card-foreground: #f8fafc;
-  --primary: #8b5cf6;
-  --primary-hover: #a78bfa;
-  --primary-foreground: #ffffff;
-  --accent-pink: #f472b6;
-  --accent-blue: #3b82f6;
-  --border: #2e1065;
-  --muted: #a78bfa;
-  --muted-bg: #1e123b;
-}
-
-body {
-  color: var(--foreground);
-  background-color: var(--background);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  -webkit-font-smoothing: antialiased;
-}
-
-/* Custom Scrollbar */
+/* Subtle, refined scrollbars */
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 8px;
+  height: 8px;
 }
 ::-webkit-scrollbar-track {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
-  border-radius: 4px;
+  background: oklch(0.9 0.01 265);
+  border-radius: 9999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: oklch(0.82 0.02 265);
+  background-clip: padding-box;
 }
 .dark ::-webkit-scrollbar-thumb {
-  background: #334155;
+  background: oklch(0.35 0.02 280);
+  background-clip: padding-box;
 }
 
 /* Print styling for PDF/Reports */

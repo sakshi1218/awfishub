@@ -2,6 +2,15 @@ import type { Metadata } from 'next';
 import './globals.css';
 import { AppProvider } from '@/context/AppContext';
 import AppLayout from '@/components/layout/AppLayout';
+import localFont from "next/font/local";
+import { cn } from "@/lib/utils";
+import { TooltipProvider } from "@/components/ui/tooltip";
+
+const geist = localFont({
+  src: './fonts/GeistVF.woff',
+  weight: '100 900',
+  variable: '--font-sans',
+});
 
 export const metadata: Metadata = {
   title: 'AWFIS HUB | MindLyft Enterprise Operations Platform',
@@ -15,11 +24,13 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
-      <body className="antialiased min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
-        <AppProvider>
-          <AppLayout>{children}</AppLayout>
-        </AppProvider>
+    <html lang="en" className={cn("font-sans", geist.variable)}>
+      <body className="min-h-screen bg-background text-foreground antialiased">
+        <TooltipProvider>
+          <AppProvider>
+            <AppLayout>{children}</AppLayout>
+          </AppProvider>
+        </TooltipProvider>
       </body>
     </html>
   );

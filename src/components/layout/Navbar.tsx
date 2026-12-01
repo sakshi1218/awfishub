@@ -2,6 +2,7 @@
 
 import React, { useState, useMemo } from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import {
   Menu,
   Bell,
@@ -11,9 +12,11 @@ import {
   Sun,
   Moon,
   X,
+  Search,
 } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import { RoleType } from '@/types';
+import { getNavigationEntry } from '@/lib/navigation';
 
 interface NavbarProps {
   onMenuClick: () => void;
@@ -33,6 +36,8 @@ export default function Navbar({ onMenuClick }: NavbarProps) {
     dismissToast,
   } = useApp();
 
+  const pathname = usePathname();
+
   const userNotifications = useMemo(
     () => notifications.filter((n) => !n.userId || n.userId === currentEmployee.id),
     [notifications, currentEmployee.id]
@@ -42,6 +47,21 @@ export default function Navbar({ onMenuClick }: NavbarProps) {
   const [notifOpen, setNotifOpen] = useState(false);
 
   const unreadCount = userNotifications.filter((n) => !n.isRead).length;
+
+  const pageEntry = getNavigationEntry(pathname);
+  const pageTitle =
+    pageEntry?.label ??
+    (pathname === '/' || pathname === '/dashboard'
+      ? 'Overview'
+      : pathname.split('/').filter(Boolean).pop()?.replace(/-/g, ' ') ?? 'Dashboard');
+  const sectionLabel = pageEntry?.section ?? 'AWFIS HUB';
+
+  const initials = currentEmployee.name
+    .split(' ')
+    .map((part) => part[0])
+    .slice(0, 2)
+    .join('')
+    .toUpperCase();
 
   const roleOptions: {
     role: RoleType;
@@ -68,62 +88,72 @@ export default function Navbar({ onMenuClick }: NavbarProps) {
   );
 
   return (
-    <header className="sticky top-0 z-30 flex items-center justify-between h-16 px-4 lg:px-6 bg-white dark:bg-[#111622] border-b border-slate-200 dark:border-slate-800">
-      {/* Left: Menu */}
-      <div className="flex items-center gap-3">
+    <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-border bg-card/80 px-4 backdrop-blur-xl lg:px-6">
+      {/* Left: Menu + page context */}
+      <div className="flex min-w-0 items-center gap-3">
         <button
           onClick={onMenuClick}
-          className="p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 lg:hidden"
+          className="flex h-9 w-9 items-center justify-center rounded-xl text-slate-600 transition-colors hover:bg-accent hover:text-primary lg:hidden"
           aria-label="Toggle Menu"
         >
-          <Menu className="w-5 h-5" />
+          <Menu className="h-5 w-5" />
         </button>
+
+        <div className="min-w-0">
+          <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
+            <span className="hidden sm:inline">{sectionLabel}</span>
+            <span className="hidden sm:inline text-muted-foreground/50">/</span>
+          </div>
+          <h1 className="truncate text-[15px] font-bold leading-tight tracking-tight text-foreground">
+            {pageTitle}
+          </h1>
+        </div>
       </div>
 
-      {/* Right: Theme Toggle, Notifications, Role Simulation Switcher */}
-      <div className="flex items-center gap-2.5">
+      {/* Right: Theme, Notifications, Role Switcher */}
+      <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
         <button
           onClick={toggleDarkMode}
-          className="p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+          className="flex h-9 w-9 items-center justify-center rounded-xl text-slate-600 transition-colors hover:bg-accent hover:text-primary"
           title={darkMode ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
         >
-          {darkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4" />}
+          {darkMode ? <Sun className="h-[18px] w-[18px] text-amber-400" /> : <Moon className="h-[18px] w-[18px]" />}
         </button>
 
         {/* Notifications */}
         <div className="relative">
           <button
             onClick={() => setNotifOpen(!notifOpen)}
-            className="relative p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+            className="relative flex h-9 w-9 items-center justify-center rounded-xl text-slate-600 transition-colors hover:bg-accent hover:text-primary"
             title="Notifications"
           >
-            <Bell className="w-4 h-4" />
+            <Bell className="h-[18px] w-[18px]" />
             {unreadCount > 0 && (
-              <span className="absolute top-1 right-1 w-4 h-4 rounded-full bg-rose-600 text-white text-[9px] font-bold flex items-center justify-center">
+              <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-600 px-1 text-[9px] font-bold text-white ring-2 ring-card">
                 {unreadCount}
               </span>
             )}
           </button>
 
           {notifOpen && (
-            <div className="absolute right-0 mt-2 w-80 bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 py-2 z-50">
-              <div className="px-4 py-2 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
-                <span className="text-xs font-bold text-slate-900 dark:text-white">
-                  Notifications ({unreadCount} unread)
+            <div className="absolute right-0 mt-2 w-80 overflow-hidden rounded-2xl border border-border bg-card shadow-xl shadow-slate-900/5">
+              <div className="flex items-center justify-between border-b border-border px-4 py-3">
+                <span className="text-xs font-bold text-foreground">
+                  Notifications <span className="text-muted-foreground">({unreadCount} unread)</span>
                 </span>
                 <button
                   onClick={markAllNotificationsRead}
-                  className="text-[11px] font-semibold text-blue-600 hover:underline"
+                  className="text-[11px] font-semibold text-primary hover:underline"
                 >
                   Mark all read
                 </button>
               </div>
-              <div className="max-h-80 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
+              <div className="max-h-80 divide-y divide-border overflow-y-auto">
                 {userNotifications.slice(0, 8).map((n) => (
                   <div
                     key={n.id}
-                    className={`p-3 text-xs hover:bg-slate-50 dark:hover:bg-slate-800/60 ${
-                      !n.isRead ? 'bg-violet-50/60 dark:bg-violet-950/20' : ''
+                    className={`p-3 text-xs transition-colors hover:bg-muted/60 ${
+                      !n.isRead ? 'bg-accent/40' : ''
                     }`}
                   >
                     <Link
@@ -135,14 +165,14 @@ export default function Navbar({ onMenuClick }: NavbarProps) {
                       className="block"
                     >
                       <div className="flex items-start justify-between gap-2">
-                        <p className="font-bold text-slate-900 dark:text-white">{n.title}</p>
-                        {!n.isRead && <span className="w-2 h-2 rounded-full bg-rose-500 shrink-0 mt-1" />}
+                        <p className="font-semibold text-foreground">{n.title}</p>
+                        {!n.isRead && <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-rose-500" />}
                       </div>
-                      <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5 line-clamp-2">{n.message}</p>
-                      <div className="flex flex-wrap items-center gap-2 mt-1.5 text-[10px] text-slate-400">
-                        {n.createdBy && <span>By: <strong className="text-slate-600 dark:text-slate-300">{n.createdBy}</strong></span>}
+                      <p className="mt-0.5 line-clamp-2 text-[11px] text-muted-foreground">{n.message}</p>
+                      <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[10px] text-muted-foreground">
+                        {n.createdBy && <span>By: <strong className="text-foreground">{n.createdBy}</strong></span>}
                         {n.priority && (
-                          <span className="px-1.5 py-0.5 rounded bg-violet-100 dark:bg-violet-900/40 text-violet-700 dark:text-violet-300 font-bold">
+                          <span className="rounded bg-accent px-1.5 py-0.5 font-bold text-accent-foreground">
                             {n.priority}
                           </span>
                         )}
@@ -153,19 +183,19 @@ export default function Navbar({ onMenuClick }: NavbarProps) {
                     {!n.isRead && (
                       <button
                         onClick={() => markNotificationRead(n.id)}
-                        className="mt-1.5 text-[10px] font-bold text-violet-600 hover:underline flex items-center gap-1"
+                        className="mt-1.5 flex items-center gap-1 text-[10px] font-bold text-primary hover:underline"
                       >
-                        <Check className="w-3 h-3" /> Mark as read
+                        <Check className="h-3 w-3" /> Mark as read
                       </button>
                     )}
                   </div>
                 ))}
               </div>
-              <div className="px-4 pt-2 border-t border-slate-100 dark:border-slate-800 text-center">
+              <div className="border-t border-border px-4 py-2.5 text-center">
                 <Link
                   href="/notifications"
                   onClick={() => setNotifOpen(false)}
-                  className="text-xs font-semibold text-blue-600 hover:underline"
+                  className="text-xs font-semibold text-primary hover:underline"
                 >
                   Open Notification Center →
                 </Link>
@@ -178,31 +208,33 @@ export default function Navbar({ onMenuClick }: NavbarProps) {
         <div className="relative">
           <button
             onClick={() => setRoleOpen(!roleOpen)}
-            className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-medium hover:border-slate-300 dark:hover:border-slate-600 shadow-sm transition-all"
+            className="flex items-center gap-2 rounded-xl border border-border bg-card py-1.5 pl-1.5 pr-2.5 text-xs transition-colors hover:border-primary/40 hover:bg-accent/40"
           >
-            <span className="w-2 h-2 rounded-full bg-emerald-500" />
-            <span className="font-semibold text-slate-800 dark:text-slate-200 truncate max-w-[130px]">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gradient-to-tr from-violet-600 to-blue-500 text-[11px] font-bold text-white">
+              {initials || 'A'}
+            </span>
+            <span className="hidden max-w-[130px] truncate font-semibold text-foreground sm:inline">
               {currentEmployee.name}
             </span>
-            <span className="px-1.5 py-0.5 text-[10px] font-semibold rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+            <span className="hidden rounded bg-muted px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground sm:inline">
               {currentEmployee.id === 'ADMIN-001' ? 'ADMIN' : currentRole.replace('_', ' ')}
             </span>
-            <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+            <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
           </button>
 
           {roleOpen && (
-            <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 py-2 z-50">
-              <div className="px-4 py-2 border-b border-slate-100 dark:border-slate-800">
-                <div className="flex items-center gap-1.5 text-xs font-extrabold text-slate-900 dark:text-white uppercase">
-                  <ShieldCheck className="w-4 h-4 text-blue-600" />
+            <div className="absolute right-0 mt-2 w-80 overflow-hidden rounded-2xl border border-border bg-card shadow-xl shadow-slate-900/5 sm:w-96">
+              <div className="border-b border-border px-4 py-3">
+                <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wide text-foreground">
+                  <ShieldCheck className="h-4 w-4 text-primary" />
                   Mock Role Simulation
                 </div>
-                <p className="text-[10px] text-slate-500 mt-0.5">
+                <p className="mt-0.5 text-[10px] text-muted-foreground">
                   Visual UI role preview only (not real backend security). Directors are isolated from viewing each other.
                 </p>
               </div>
 
-              <div className="max-h-80 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
+              <div className="max-h-80 divide-y divide-border overflow-y-auto">
                 {visibleRoleOptions.map((opt) => {
                   const selected = currentEmployee.id === opt.empId;
                   return (
@@ -212,24 +244,22 @@ export default function Navbar({ onMenuClick }: NavbarProps) {
                         switchRole(opt.role, opt.empId);
                         setRoleOpen(false);
                       }}
-                      className={`w-full px-4 py-2.5 text-left flex items-center justify-between hover:bg-slate-50 dark:hover:bg-slate-800/60 ${
-                        selected ? 'bg-blue-50/70 dark:bg-blue-950/30' : ''
+                      className={`flex w-full items-center justify-between px-4 py-2.5 text-left transition-colors hover:bg-muted/60 ${
+                        selected ? 'bg-accent/50' : ''
                       }`}
                     >
                       <div className="min-w-0 pr-2">
                         <div className="flex items-center gap-2">
-                          <span className="font-bold text-xs text-slate-900 dark:text-white">
-                            {opt.name}
-                          </span>
-                          <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                          <span className="truncate text-xs font-bold text-foreground">{opt.name}</span>
+                          <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground">
                             {opt.label}
                           </span>
                         </div>
-                        <p className="text-[10px] text-slate-400 mt-0.5">
+                        <p className="mt-0.5 text-[10px] text-muted-foreground">
                           {opt.dept} • {opt.empId}
                         </p>
                       </div>
-                      {selected && <Check className="w-4 h-4 text-blue-600 shrink-0" />}
+                      {selected && <Check className="h-4 w-4 shrink-0 text-primary" />}
                     </button>
                   );
                 })}
@@ -241,34 +271,34 @@ export default function Navbar({ onMenuClick }: NavbarProps) {
 
       {/* Live Notification Toast */}
       {activeToast && (
-        <div className="fixed bottom-5 right-5 z-50 max-w-sm w-full bg-white dark:bg-slate-900 border border-violet-300 dark:border-violet-700 rounded-2xl shadow-2xl p-4 flex items-start gap-3">
-          <div className="w-8 h-8 rounded-xl bg-violet-100 dark:bg-violet-900/50 text-violet-600 dark:text-violet-300 flex items-center justify-center shrink-0">
-            <Bell className="w-4 h-4" />
+        <div className="fixed bottom-5 right-5 z-50 flex w-full max-w-sm items-start gap-3 rounded-2xl border border-border bg-card p-4 shadow-xl shadow-slate-900/10">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-accent text-primary">
+            <Bell className="h-4 w-4" />
           </div>
-          <div className="flex-1 min-w-0 text-xs">
-            <p className="font-extrabold text-slate-900 dark:text-white truncate">{activeToast.title}</p>
-            <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5 line-clamp-2">{activeToast.message}</p>
-            <div className="flex items-center gap-3 mt-2">
+          <div className="min-w-0 flex-1 text-xs">
+            <p className="truncate font-bold text-foreground">{activeToast.title}</p>
+            <p className="mt-0.5 line-clamp-2 text-[11px] text-muted-foreground">{activeToast.message}</p>
+            <div className="mt-2 flex items-center gap-3">
               <Link
                 href={activeToast.targetUrl}
                 onClick={() => {
                   markNotificationRead(activeToast.id);
                   dismissToast();
                 }}
-                className="text-[11px] font-bold text-violet-600 hover:underline"
+                className="text-[11px] font-bold text-primary hover:underline"
               >
                 Open Task →
               </Link>
-              <button
-                onClick={dismissToast}
-                className="text-[11px] text-slate-400 hover:text-slate-600"
-              >
+              <button onClick={dismissToast} className="text-[11px] text-muted-foreground hover:text-foreground">
                 Dismiss
               </button>
             </div>
           </div>
-          <button onClick={dismissToast} className="p-1 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
-            <X className="w-3.5 h-3.5" />
+          <button
+            onClick={dismissToast}
+            className="rounded-lg p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-primary"
+          >
+            <X className="h-3.5 w-3.5" />
           </button>
         </div>
       )}
