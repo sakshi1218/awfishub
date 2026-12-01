@@ -98,7 +98,7 @@ export default function FounderDashboard() {
 
       <section className="space-y-4">
         <h2 className="text-lg sm:text-xl font-bold tracking-tight text-slate-900 dark:text-white">
-          Other Modules
+          Other Department
         </h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-7 items-stretch">
           {otherModules.map((module) => {
