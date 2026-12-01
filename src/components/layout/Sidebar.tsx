@@ -10,14 +10,11 @@ import {
   Users,
   GitFork,
   Megaphone,
-  Film,
   BookOpen,
   Building2,
   CalendarDays,
   BriefcaseBusiness,
-  Code2,
   HardDrive,
-  BadgeDollarSign,
   Bell,
   Settings,
   ChevronLeft,
@@ -78,18 +75,49 @@ export default function Sidebar({
   ];
   const overviewNavItems: typeof navItems = [
     { label: 'Business Pillars', href: '/overview', icon: LayoutDashboard, visible: true },
-    { label: 'Media', href: '/media', icon: Film, visible: true },
-    { label: 'Sales', href: '/sales', icon: BadgeDollarSign, visible: true },
-    { label: 'Technical Team', href: '/technical/dashboard', icon: Code2, visible: true },
-    { label: 'Overall Employees', href: '/overall-employees', icon: Users, visible: true },
-    {
-      label: 'Accounts',
-      href: '/accounts',
-      icon: BadgeDollarSign,
-      visible: isChairperson || currentEmployee.id === 'AWF-EMP-004',
-    },
   ];
   const displayedNavItems = showBusinessPillarsSidebar ? overviewNavItems : navItems;
+  const renderNavItem = (item: (typeof navItems)[number]) => {
+    const Icon = item.icon;
+    const isActive =
+      item.href === '/overview'
+        ? pathname === '/' || pathname === '/dashboard' || pathname === '/overview'
+        : pathname === item.href || pathname.startsWith(item.href + '/');
+
+    return (
+      <Link
+        key={item.label}
+        href={item.href}
+        onClick={() => setMobileOpen(false)}
+        onMouseEnter={() => router.prefetch(item.href)}
+        onFocus={() => router.prefetch(item.href)}
+        title={collapsed ? item.label : undefined}
+        className={`flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold transition-all ${
+          isActive
+            ? 'bg-violet-600 text-white shadow-md shadow-violet-500/25'
+            : 'text-slate-600 dark:text-slate-300 hover:text-violet-700 dark:hover:text-violet-300 hover:bg-violet-50 dark:hover:bg-purple-900/30'
+        }`}
+      >
+        <Icon className="w-4 h-4 shrink-0" />
+        {!collapsed && (
+          <div className="flex-1 flex items-center justify-between min-w-0">
+            <span className="truncate">{item.label}</span>
+            {item.badge && (
+              <span
+                className={`text-[9px] font-bold px-1.5 py-0.5 rounded ${
+                  isActive
+                    ? 'bg-white/20 text-white'
+                    : 'bg-violet-100 dark:bg-slate-800 text-violet-600 dark:text-blue-400 border border-violet-200 dark:border-blue-500/30'
+                }`}
+              >
+                {item.badge}
+              </span>
+            )}
+          </div>
+        )}
+      </Link>
+    );
+  };
 
   return (
     <>
@@ -139,49 +167,7 @@ export default function Sidebar({
 
         {/* Nav List */}
         <nav className="flex-1 overflow-y-auto px-3 py-1.5 space-y-0.5 custom-scrollbar">
-          {displayedNavItems
-            .filter((item) => item.visible)
-            .map((item) => {
-              const Icon = item.icon;
-              const isActive =
-                item.href === '/overview'
-                  ? pathname === '/' || pathname === '/dashboard' || pathname === '/overview'
-                  : pathname === item.href || pathname.startsWith(item.href + '/');
-
-              return (
-                <Link
-                  key={item.label}
-                  href={item.href}
-                  onClick={() => setMobileOpen(false)}
-                  onMouseEnter={() => router.prefetch(item.href)}
-                  onFocus={() => router.prefetch(item.href)}
-                  title={collapsed ? item.label : undefined}
-                  className={`flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold transition-all ${
-                    isActive
-                      ? 'bg-violet-600 text-white shadow-md shadow-violet-500/25'
-                      : 'text-slate-600 dark:text-slate-300 hover:text-violet-700 dark:hover:text-violet-300 hover:bg-violet-50 dark:hover:bg-purple-900/30'
-                  }`}
-                >
-                  <Icon className="w-4 h-4 shrink-0" />
-                  {!collapsed && (
-                    <div className="flex-1 flex items-center justify-between min-w-0">
-                      <span className="truncate">{item.label}</span>
-                      {item.badge && (
-                        <span
-                          className={`text-[9px] font-bold px-1.5 py-0.5 rounded ${
-                            isActive
-                              ? 'bg-white/20 text-white'
-                              : 'bg-violet-100 dark:bg-slate-800 text-violet-600 dark:text-blue-400 border border-violet-200 dark:border-blue-500/30'
-                          }`}
-                        >
-                          {item.badge}
-                        </span>
-                      )}
-                    </div>
-                  )}
-                </Link>
-              );
-            })}
+          {displayedNavItems.filter((item) => item.visible).map(renderNavItem)}
         </nav>
 
         {!collapsed && (
