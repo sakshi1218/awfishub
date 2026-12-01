@@ -2,7 +2,8 @@
 
 import React, { useMemo, useState } from 'react';
 import './accounts-workspaces.css';
-import { Radio, BarChart2, Mic, Film, CheckCircle2, Clock, LayoutDashboard, Wallet, Target, CalendarDays, Users, Eye, Heart, MessageCircle, Share2, Trophy, Landmark, Megaphone, ChevronRight } from 'lucide-react';
+import { Radio, BarChart2, Mic, Film, CheckCircle2, Clock, LayoutDashboard, Wallet, Target, CalendarDays, Users, Eye, Heart, MessageCircle, Share2, Trophy, Landmark, Megaphone, ChevronRight, ArrowLeft } from 'lucide-react';
+import Link from 'next/link';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts';
 import { useApp } from '@/context/AppContext';
 import { PodcastEpisode, ReelItem } from '@/types';
@@ -64,6 +65,15 @@ export default function MediaPage() {
         title="Media Department Workspace"
         subtitle="Social media engagement analytics, MindLyft Leaders podcast guest pipeline, and reel editing Kanban."
         icon={Radio}
+        actions={(
+          <Link
+            href="/overview"
+            className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 transition hover:border-violet-300 hover:bg-violet-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-violet-800 dark:hover:bg-violet-950/30"
+          >
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            Back to Other Modules
+          </Link>
+        )}
       />
 
       <div className="relative">
