@@ -31,6 +31,7 @@ import {
   VisitDocument,
 } from '@/data/mock/salesCRM';
 import { useApp } from '@/context/AppContext';
+import { MOCK_EMPLOYEES } from '@/data/mock/employees';
 import { readVisitDocument } from './visitDocuments';
 
 export type SalesTabType =
@@ -43,9 +44,16 @@ export type SalesTabType =
   | 'AGREEMENTS'
   | 'FOLLOWUPS'
   | 'PERFORMANCE'
+  | 'TEAM'
   | 'COLLEGE';
 
-type ViewKey = 'home' | 'colleges' | 'visits' | 'fdp' | 'ties' | 'clients' | 'agree' | 'follow';
+type ViewKey = 'home' | 'colleges' | 'visits' | 'fdp' | 'ties' | 'clients' | 'agree' | 'follow' | 'team';
+
+const ACTIVE_SALES_TEAM = MOCK_EMPLOYEES.filter(
+  (employee) =>
+    employee.department === 'Sales Department' &&
+    employee.employmentStatus === 'Active'
+);
 
 const SECTIONS: {
   key: Exclude<ViewKey, 'home'>;
@@ -118,6 +126,15 @@ const SECTIONS: {
     tintBg: 'bg-[#d9382b]/15 dark:bg-[#ff8a80]/15',
     tintText: 'text-[#d9382b] dark:text-[#ff8a80]',
     hoverBorder: 'hover:border-[#d9382b] dark:hover:border-[#ff8a80]',
+  },
+  {
+    key: 'team',
+    label: 'Sales Team',
+    desc: 'Current Sales Department members',
+    icon: Users,
+    tintBg: 'bg-[#7f56d9]/15 dark:bg-[#b692f6]/15',
+    tintText: 'text-[#7f56d9] dark:text-[#b692f6]',
+    hoverBorder: 'hover:border-[#7f56d9] dark:hover:border-[#b692f6]',
   },
 ];
 
@@ -199,6 +216,7 @@ export function SalesView({ defaultTab = 'DASHBOARD' }: { defaultTab?: SalesTabT
     if (t === 'CRM') return 'clients';
     if (t === 'AGREEMENTS') return 'agree';
     if (t === 'FOLLOWUPS') return 'follow';
+    if (t === 'TEAM') return 'team';
     return 'home';
   };
 
@@ -334,6 +352,7 @@ export function SalesView({ defaultTab = 'DASHBOARD' }: { defaultTab?: SalesTabT
     if (key === 'ties') return mockTieups.length;
     if (key === 'clients') return mockInterestedClients.length;
     if (key === 'agree') return mockAgreements.length;
+    if (key === 'team') return ACTIVE_SALES_TEAM.length;
     return pendingFollowUps.length;
   };
 
@@ -484,6 +503,34 @@ export function SalesView({ defaultTab = 'DASHBOARD' }: { defaultTab?: SalesTabT
             ['Valid until', formatDateShort(a.expiryDate)],
             ['Document', a.uploadedDoc || a.referenceNumber],
             ['Renewal reminder', a.notes || 'Reminder 60 days before expiry'],
+          ],
+        }));
+    }
+
+    if (view === 'team') {
+      return ACTIVE_SALES_TEAM
+        .filter((employee) =>
+          match(
+            employee.name,
+            employee.designation,
+            employee.team,
+            employee.reportingManagerName,
+            employee.employmentType,
+            employee.employmentStatus
+          )
+        )
+        .map((employee) => ({
+          id: employee.id,
+          title: employee.name,
+          subtitle: employee.designation,
+          status: employee.employmentStatus,
+          details: [
+            ['Designation', employee.designation],
+            ['Team', employee.team || 'Not recorded'],
+            ['Reporting manager', employee.reportingManagerName || 'Not recorded'],
+            ['Employment type', employee.employmentType],
+            ['Department', employee.department],
+            ['Status', employee.employmentStatus],
           ],
         }));
     }
@@ -674,7 +721,7 @@ export function SalesView({ defaultTab = 'DASHBOARD' }: { defaultTab?: SalesTabT
               )}
             </div>
 
-            {/* Browse by Topic (6 clickable tiles) */}
+            {/* Browse by Topic */}
             <h3 className="text-base font-bold text-[#101828] dark:text-[#eef0f5] mt-7 mb-3">Browse by topic</h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
               {SECTIONS.filter((s) => s.key !== 'follow').map((s) => {
