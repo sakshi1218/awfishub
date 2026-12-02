@@ -21,6 +21,16 @@ import {
   ChevronRight,
   Sparkles,
   Clock3,
+  BadgeDollarSign,
+  FileCheck2,
+  Receipt,
+  Wallet,
+  ShoppingCart,
+  UserRound,
+  FileBarChart,
+  CheckCircle2,
+  Landmark,
+  ArrowLeft,
 } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 
@@ -30,6 +40,7 @@ interface SidebarProps {
   mobileOpen: boolean;
   setMobileOpen: (open: boolean) => void;
   showBusinessPillarsSidebar: boolean;
+  showAccountsSidebar: boolean;
 }
 
 export default function Sidebar({
@@ -38,6 +49,7 @@ export default function Sidebar({
   mobileOpen,
   setMobileOpen,
   showBusinessPillarsSidebar,
+  showAccountsSidebar,
 }: SidebarProps) {
   const pathname = usePathname();
   const router = useRouter();
@@ -45,6 +57,20 @@ export default function Sidebar({
   const unreadCount = notifications.filter(
     (n) => (!n.userId || n.userId === currentEmployee.id) && !n.isRead
   ).length;
+  const accountsNavItems = [
+    { label: 'Executive Overview', section: 'OVERVIEW', icon: Building2 },
+    { label: 'Department Budgets', section: 'BUDGETS', icon: Wallet },
+    { label: 'Purchases & Costing', section: 'PURCHASES', icon: ShoppingCart },
+    { label: 'Employee Allowances', section: 'ALLOWANCES', icon: UserRound },
+    { label: 'Rent & GST', section: 'RENT_GST', icon: Landmark },
+    { label: 'Expense Claims', section: 'CLAIMS', icon: Receipt },
+    { label: 'Recurring Bills', section: 'BILLS', icon: BadgeDollarSign },
+    { label: 'Approvals', section: 'APPROVALS', icon: CheckCircle2 },
+    { label: 'Reports', section: 'REPORTS', icon: FileBarChart },
+    { label: 'GST Repository', section: 'GST', icon: FileCheck2 },
+    { label: 'TDS Filing', section: 'TDS', icon: FileCheck2 },
+  ] as const;
+  const [activeAccountsSection, setActiveAccountsSection] = React.useState('OVERVIEW');
 
   const navItems = [
     { label: 'MindLyft Verticals', href: '/overview', icon: LayoutDashboard, visible: true },
@@ -80,6 +106,9 @@ export default function Sidebar({
     { label: 'MindLyft Employee', href: '/overall-employees', icon: Users, visible: isChairperson },
   ];
   const isPodcastWorkspace = pathname === '/podcast' || pathname.startsWith('/podcast/');
+  React.useEffect(() => {
+    if (showAccountsSidebar) setActiveAccountsSection('OVERVIEW');
+  }, [pathname, showAccountsSidebar]);
   const useWorkspaceSidebar = showBusinessPillarsSidebar || isPodcastWorkspace;
   const displayedNavItems = useWorkspaceSidebar ? overviewNavItems : navItems;
 
@@ -190,11 +219,50 @@ export default function Sidebar({
         <nav className="custom-scrollbar flex-1 space-y-1 overflow-y-auto px-3 py-4">
           {!collapsed && (
             <p className="px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground/70">
-              {useWorkspaceSidebar ? 'Workspace' : 'Main Menu'}
+              {showAccountsSidebar ? 'Accounts' : useWorkspaceSidebar ? 'Workspace' : 'Main Menu'}
             </p>
           )}
 
-          {displayedNavItems.filter((item) => item.visible).map(renderNavItem)}
+          {showAccountsSidebar && (
+            <button
+              type="button"
+              onClick={() => {
+                setMobileOpen(false);
+                router.push('/overview');
+              }}
+              title={collapsed ? 'Back to workspace' : undefined}
+              className="mb-2 flex w-full items-center gap-3 rounded-xl border border-border px-3 py-2.5 text-left text-[13px] font-semibold text-slate-600 transition-colors hover:bg-accent hover:text-primary dark:text-slate-300"
+            >
+              <ArrowLeft className="h-[18px] w-[18px] shrink-0" />
+              {!collapsed && <span>Back to workspace</span>}
+            </button>
+          )}
+
+          {showAccountsSidebar ? accountsNavItems.map((item) => {
+            const Icon = item.icon;
+            const isActive = activeAccountsSection === item.section;
+            return (
+              <button
+                key={item.section}
+                type="button"
+                onClick={() => {
+                  setActiveAccountsSection(item.section);
+                  window.dispatchEvent(new CustomEvent('accounts-section-change', { detail: item.section }));
+                  setMobileOpen(false);
+                }}
+                title={collapsed ? item.label : undefined}
+                aria-current={isActive ? 'page' : undefined}
+                className={`group relative flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[13px] font-medium transition-all duration-200 ${
+                  isActive
+                    ? 'bg-primary text-primary-foreground shadow-sm shadow-primary/25'
+                    : 'text-slate-600 dark:text-slate-300 hover:bg-accent hover:text-accent-foreground'
+                }`}
+              >
+                <Icon className={`h-[18px] w-[18px] shrink-0 ${isActive ? 'text-primary-foreground' : 'text-slate-400 group-hover:text-primary'}`} />
+                {!collapsed && <span className="truncate">{item.label}</span>}
+              </button>
+            );
+          }) : displayedNavItems.filter((item) => item.visible).map(renderNavItem)}
 
           {collapsed && (
             <button
