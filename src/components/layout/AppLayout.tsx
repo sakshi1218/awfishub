@@ -15,6 +15,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const isFounderLanding = isChairperson && (pathname === '/' || pathname === '/dashboard' || pathname === '/overview');
   const isAccountsPage = pathname === '/accounts' || pathname.startsWith('/accounts/');
   const canAccessAccountsSidebar = isChairperson || currentEmployee.id === 'AWF-EMP-004';
+  const showAccountsSidebar = canAccessAccountsSidebar && isAccountsPage;
   const isBusinessPillarsModule =
     pathname === '/media' ||
     pathname.startsWith('/media/') ||
@@ -36,8 +37,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     pathname === '/technical' ||
     pathname.startsWith('/technical/') ||
     isPodcastModule ||
-    (isChairperson && (pathname === '/' || pathname === '/dashboard' || isBusinessPillarsModule)) ||
-    (canAccessAccountsSidebar && isAccountsPage);
+    (isChairperson && (pathname === '/' || pathname === '/dashboard' || isBusinessPillarsModule));
 
   return (
     <div className="min-h-screen bg-muted/40 dark:bg-background flex">
@@ -47,6 +47,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         mobileOpen={mobileOpen}
         setMobileOpen={setMobileOpen}
         showBusinessPillarsSidebar={showBusinessPillarsSidebar}
+        showAccountsSidebar={showAccountsSidebar}
       />
 
       <div
