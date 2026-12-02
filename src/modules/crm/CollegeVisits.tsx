@@ -1,7 +1,9 @@
 'use client';
 
 import { useState, useMemo } from 'react';
-import { mockCollegeVisits, mockColleges, CollegeVisit, VisitOutcome, CollegeProfile } from '@/data/mock/salesCRM';
+import { Download, ExternalLink, Paperclip } from 'lucide-react';
+import { mockCollegeVisits, CollegeVisit, VisitDocument, VisitOutcome } from '@/data/mock/salesCRM';
+import { readVisitDocument } from './visitDocuments';
 
 // ─── Outcome badge config ────────────────────────────────────────────────────
 const OUTCOME_CONFIG: Record<VisitOutcome, { label: string; cls: string }> = {
@@ -102,10 +104,12 @@ function ViewModal({ visit, onClose }: { visit: CollegeVisit; onClose: () => voi
               {[
                 { label: 'Visit Date', value: fmtDate(visit.visitDate) },
                 { label: 'Outcome', value: <OutcomeBadge outcome={visit.outcome} /> },
-                { label: 'Assigned Employee', value: visit.assignedEmployee },
-                { label: 'TPO Name', value: visit.tpoName },
-                { label: 'TPO Contact', value: visit.tpoContact },
-                { label: 'TPO Email', value: visit.tpoEmail || '—' },
+                { label: 'Company Coordinator', value: visit.assignedEmployee || 'Not recorded' },
+                { label: 'Visited By', value: visit.visitedBy || 'Not recorded' },
+                { label: 'College Contact Person', value: visit.tpoName || 'Not recorded' },
+                { label: 'College Contact Details', value: visit.tpoContact || 'Not recorded' },
+                { label: 'College Contact Email', value: visit.tpoEmail || 'Not recorded' },
+                { label: 'Materials & Resources Carried', value: visit.materialsTaken || 'Not recorded' },
                 { label: 'Address', value: visit.address || '—' },
                 { label: 'Purpose', value: visit.purpose || '—' },
               ].map(({ label, value }) => (
@@ -126,19 +130,35 @@ function ViewModal({ visit, onClose }: { visit: CollegeVisit; onClose: () => voi
                 <p className="text-xs text-slate-500 mb-2">Requirements</p>
                 <p className="text-sm text-slate-700 leading-relaxed whitespace-pre-wrap">{visit.requirements || 'None specified.'}</p>
               </div>
-              {visit.attachments && visit.attachments.length > 0 && (
+              {(
                 <div className="bg-slate-50 rounded-xl p-4">
-                  <p className="text-xs text-slate-500 mb-2">Attachments</p>
-                  <div className="flex flex-wrap gap-2">
-                    {visit.attachments.map((a, i) => (
-                      <span key={i} className="inline-flex items-center gap-1 px-3 py-1.5 bg-violet-100 text-violet-700 rounded-lg text-xs font-medium">
-                        <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13" />
-                        </svg>
-                        {a}
-                      </span>
+                  <p className="text-xs text-slate-500 mb-2">Letters & Supporting Documents</p>
+                  <ul className="space-y-2">
+                    {(visit.attachments || []).map((name, index) => (
+                      <li key={`legacy-${index}-${name}`} className="flex flex-wrap items-center gap-2 text-xs text-slate-700">
+                        <Paperclip className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        <span>{name}</span>
+                        <span className="text-slate-500">(filename only)</span>
+                      </li>
                     ))}
-                  </div>
+                    {(visit.documents || [])
+                      .filter((document) => !(visit.attachments || []).some((name) => name.toLowerCase() === document.name.toLowerCase()))
+                      .map((document) => (
+                        <li key={document.id} className="flex flex-wrap items-center gap-2 text-xs text-slate-700">
+                          <Paperclip className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                          <span className="break-all">{document.name}</span>
+                          <a href={document.dataUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-semibold text-violet-700 hover:underline">
+                            <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" /> Open
+                          </a>
+                          <a href={document.dataUrl} download={document.name} className="inline-flex items-center gap-1 font-semibold text-violet-700 hover:underline">
+                            <Download className="h-3.5 w-3.5" aria-hidden="true" /> Download
+                          </a>
+                        </li>
+                      ))}
+                    {(visit.attachments || []).length === 0 && (visit.documents || []).length === 0 && (
+                      <li className="text-xs text-slate-500">No documents recorded yet.</li>
+                    )}
+                  </ul>
                 </div>
               )}
             </div>
@@ -183,21 +203,51 @@ function AddEditDrawer({
     ...emptyForm(),
     ...(initial ? { ...initial } : {}),
   });
-  const [attachmentName, setAttachmentName] = useState('');
+  const [documentError, setDocumentError] = useState('');
+  const [readingDocuments, setReadingDocuments] = useState(false);
 
-  function set(field: keyof Omit<CollegeVisit, 'id'>, value: string | string[]) {
+  function set<K extends keyof Omit<CollegeVisit, 'id'>>(field: K, value: Omit<CollegeVisit, 'id'>[K]) {
     setForm(f => ({ ...f, [field]: value }));
   }
 
-  function handleAttachment() {
-    if (attachmentName.trim()) {
-      setForm(f => ({ ...f, attachments: [...(f.attachments || []), attachmentName.trim()] }));
-      setAttachmentName('');
+  async function handleDocumentSelection(files: File[]) {
+    if (files.length === 0) return;
+
+    setDocumentError('');
+    setReadingDocuments(true);
+    const existingNames = new Set([
+      ...(form.attachments || []),
+      ...(form.documents || []).map(document => document.name),
+    ].map(name => name.toLowerCase()));
+    const documents: VisitDocument[] = [];
+    const errors: string[] = [];
+
+    for (const file of files) {
+      if (existingNames.has(file.name.toLowerCase())) {
+        errors.push(`${file.name} is already listed.`);
+        continue;
+      }
+
+      try {
+        documents.push(await readVisitDocument(file));
+        existingNames.add(file.name.toLowerCase());
+      } catch (error) {
+        errors.push(error instanceof Error ? error.message : `Could not read ${file.name}.`);
+      }
     }
+
+    if (documents.length > 0) {
+      setForm(current => ({ ...current, documents: [...(current.documents || []), ...documents] }));
+    }
+    setDocumentError(errors.join(' '));
+    setReadingDocuments(false);
   }
 
-  function removeAttachment(i: number) {
-    setForm(f => ({ ...f, attachments: f.attachments?.filter((_, idx) => idx !== i) }));
+  function removeDocument(documentId: string) {
+    setForm(current => ({
+      ...current,
+      documents: (current.documents || []).filter(document => document.id !== documentId),
+    }));
   }
 
   function handleSubmit(e: React.FormEvent) {
@@ -222,7 +272,7 @@ function AddEditDrawer({
         </div>
 
         {/* Scrollable form */}
-        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-4">
+        <form id="college-visit-form" onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-4">
           <div className="grid grid-cols-2 gap-4">
             <div className="col-span-2">
               <label className={labelCls}>College Name *</label>
@@ -241,23 +291,27 @@ function AddEditDrawer({
               <input className={inputCls} placeholder="Full address" value={form.address || ''} onChange={e => set('address', e.target.value)} />
             </div>
             <div>
-              <label className={labelCls}>TPO Name *</label>
-              <input required className={inputCls} placeholder="Name of TPO" value={form.tpoName} onChange={e => set('tpoName', e.target.value)} />
+              <label className={labelCls}>College Contact Person *</label>
+              <input required className={inputCls} placeholder="Name of college contact" value={form.tpoName} onChange={e => set('tpoName', e.target.value)} />
             </div>
             <div>
-              <label className={labelCls}>TPO Contact *</label>
+              <label className={labelCls}>College Contact Details *</label>
               <input required className={inputCls} placeholder="+91 XXXXX XXXXX" value={form.tpoContact} onChange={e => set('tpoContact', e.target.value)} />
             </div>
             <div className="col-span-2">
-              <label className={labelCls}>TPO Email</label>
+              <label className={labelCls}>College Contact Email</label>
               <input type="email" className={inputCls} placeholder="tpo@college.edu" value={form.tpoEmail || ''} onChange={e => set('tpoEmail', e.target.value)} />
             </div>
             <div>
-              <label className={labelCls}>Assigned Employee *</label>
+              <label className={labelCls}>Company Coordinator *</label>
               <select required className={inputCls} value={form.assignedEmployee} onChange={e => set('assignedEmployee', e.target.value)}>
                 <option value="">Select employee</option>
                 {EMPLOYEES.map(emp => <option key={emp} value={emp}>{emp}</option>)}
               </select>
+            </div>
+            <div>
+              <label className={labelCls}>Visited By</label>
+              <input className={inputCls} placeholder="Name of the person who visited" value={form.visitedBy || ''} onChange={e => set('visitedBy', e.target.value)} />
             </div>
             <div>
               <label className={labelCls}>Outcome</label>
@@ -277,6 +331,10 @@ function AddEditDrawer({
               <label className={labelCls}>Requirements</label>
               <textarea rows={2} className={`${inputCls} resize-none`} placeholder="Requirements expressed by college…" value={form.requirements || ''} onChange={e => set('requirements', e.target.value)} />
             </div>
+            <div className="col-span-2">
+              <label className={labelCls}>Materials & Resources Carried</label>
+              <textarea rows={2} className={`${inputCls} resize-none`} placeholder="Brochures, letters, handouts, or other resources" value={form.materialsTaken || ''} onChange={e => set('materialsTaken', e.target.value)} />
+            </div>
             <div>
               <label className={labelCls}>Follow-up Date</label>
               <input type="date" className={inputCls} value={form.followUpDate || ''} onChange={e => set('followUpDate', e.target.value)} />
@@ -288,30 +346,53 @@ function AddEditDrawer({
                 {EMPLOYEES.map(emp => <option key={emp} value={emp}>{emp}</option>)}
               </select>
             </div>
-            {/* Simulated attachment upload */}
             <div className="col-span-2">
-              <label className={labelCls}>Attachments</label>
-              <div className="flex gap-2">
-                <input
-                  className={`${inputCls} flex-1`}
-                  placeholder="Enter file name and press Add"
-                  value={attachmentName}
-                  onChange={e => setAttachmentName(e.target.value)}
-                  onKeyDown={e => e.key === 'Enter' && (e.preventDefault(), handleAttachment())}
-                />
-                <button type="button" onClick={handleAttachment} className="px-3 py-2 bg-violet-100 text-violet-700 rounded-xl text-sm font-medium hover:bg-violet-200 transition-colors whitespace-nowrap">
-                  + Add
-                </button>
-              </div>
-              {form.attachments && form.attachments.length > 0 && (
-                <div className="flex flex-wrap gap-2 mt-2">
-                  {form.attachments.map((a, i) => (
-                    <span key={i} className="inline-flex items-center gap-1 px-2.5 py-1 bg-violet-50 text-violet-700 border border-violet-200 rounded-lg text-xs">
-                      {a}
-                      <button type="button" onClick={() => removeAttachment(i)} className="ml-1 hover:text-rose-500">×</button>
-                    </span>
+              <label htmlFor="visit-supporting-documents" className={labelCls}>Letters & Supporting Documents</label>
+              <p className="text-xs text-slate-500 mb-2">Files stay in this browser session only and are cleared when you refresh or leave this page.</p>
+              <input
+                id="visit-supporting-documents"
+                type="file"
+                multiple
+                disabled={readingDocuments}
+                aria-describedby="visit-document-help"
+                onChange={event => {
+                  const files = event.currentTarget.files;
+                  if (files) void handleDocumentSelection(Array.from(files));
+                  event.currentTarget.value = '';
+                }}
+                className={`${inputCls} file:mr-3 file:rounded-lg file:border-0 file:bg-violet-100 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-violet-700 disabled:opacity-60`}
+              />
+              <p id="visit-document-help" className="mt-1 text-xs text-slate-500">
+                {readingDocuments ? 'Reading selected files…' : 'Select one or more files. Existing filename-only attachments are retained.'}
+              </p>
+              {documentError && <p className="mt-2 text-xs font-medium text-rose-700" role="alert">{documentError}</p>}
+              {(form.attachments.length > 0 || (form.documents || []).length > 0) && (
+                <ul className="mt-3 space-y-2">
+                  {form.attachments.map((name, index) => (
+                    <li key={`legacy-${index}-${name}`} className="flex flex-wrap items-center gap-2 text-xs text-slate-700">
+                      <Paperclip className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      <span>{name}</span>
+                      <span className="text-slate-500">(filename only)</span>
+                    </li>
                   ))}
-                </div>
+                  {(form.documents || [])
+                    .filter(document => !form.attachments.some(name => name.toLowerCase() === document.name.toLowerCase()))
+                    .map(document => (
+                      <li key={document.id} className="flex flex-wrap items-center gap-2 text-xs text-slate-700">
+                        <Paperclip className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        <span className="break-all">{document.name}</span>
+                        <a href={document.dataUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-semibold text-violet-700 hover:underline">
+                          <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" /> Open
+                        </a>
+                        <a href={document.dataUrl} download={document.name} className="inline-flex items-center gap-1 font-semibold text-violet-700 hover:underline">
+                          <Download className="h-3.5 w-3.5" aria-hidden="true" /> Download
+                        </a>
+                        <button type="button" onClick={() => removeDocument(document.id)} aria-label={`Remove ${document.name}`} className="font-semibold text-rose-700 hover:underline">
+                          Remove
+                        </button>
+                      </li>
+                    ))}
+                </ul>
               )}
             </div>
           </div>
@@ -325,7 +406,6 @@ function AddEditDrawer({
           <button
             type="submit"
             form="college-visit-form"
-            onClick={handleSubmit as unknown as React.MouseEventHandler}
             className="flex-1 py-2.5 bg-gradient-to-r from-violet-600 to-purple-600 text-white rounded-xl text-sm font-semibold hover:opacity-90 transition-opacity"
           >
             {isEdit ? 'Save Changes' : 'Add Visit'}
@@ -352,7 +432,7 @@ export default function CollegeVisits({ onViewCollege }: { onViewCollege: (colle
   const filtered = useMemo(() => {
     return visits.filter(v => {
       const q = search.toLowerCase();
-      const matchSearch = !q || v.collegeName.toLowerCase().includes(q) || v.location.toLowerCase().includes(q) || v.assignedEmployee.toLowerCase().includes(q) || v.tpoName.toLowerCase().includes(q);
+      const matchSearch = !q || v.collegeName.toLowerCase().includes(q) || v.location.toLowerCase().includes(q) || v.assignedEmployee.toLowerCase().includes(q) || v.visitedBy?.toLowerCase().includes(q) || v.tpoName.toLowerCase().includes(q);
       const matchOutcome = !outcomeFilter || v.outcome === outcomeFilter;
       const matchEmployee = !employeeFilter || v.assignedEmployee === employeeFilter;
       const matchDate = !dateFilter || v.visitDate.startsWith(dateFilter);
@@ -485,7 +565,7 @@ export default function CollegeVisits({ onViewCollege }: { onViewCollege: (colle
             <table className="w-full text-sm">
               <thead className="sticky top-0 z-10">
                 <tr className="bg-slate-50 border-b border-slate-100">
-                  {['College Name', 'Location', 'Visit Date', 'Employee', 'TPO Contact', 'Outcome', 'Next Follow-up', 'Actions'].map(h => (
+                  {['College Name', 'Location', 'Visit Date', 'Company Coordinator', 'College Contact Person', 'Outcome', 'Next Follow-up', 'Actions'].map(h => (
                     <th key={h} className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide whitespace-nowrap">
                       {h}
                     </th>
