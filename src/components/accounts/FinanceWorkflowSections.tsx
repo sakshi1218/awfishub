@@ -5,7 +5,7 @@ import { Download, Plus } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import { StatusBadge } from '@/components/shared/StatusBadge';
 
-type Section = 'BUDGETS' | 'PURCHASES' | 'ALLOWANCES' | 'RENT_GST' | 'REPORTS' | 'APPROVALS';
+type Section = 'BUDGETS' | 'PURCHASES' | 'ALLOWANCES' | 'RENT' | 'REPORTS' | 'APPROVALS';
 type Budget = { id: string; department: string; period: string; amount: number; status: 'Pending' | 'Approved' | 'Rejected' };
 type Purchase = { id: string; item: string; vendor: string; department: string; category: string; quantity: number; unitPrice: number; amount: number; date: string; invoice: string; status: 'Pending Approval' | 'Approved' | 'Paid' | 'Rejected' };
 type Allowance = { id: string; employeeId: string; employeeName: string; department: string; type: string; amount: number; date: string; remarks: string; document: string; status: 'Pending Approval' | 'Approved' | 'Paid' | 'Rejected' };
@@ -31,7 +31,7 @@ export default function FinanceWorkflowSections({
   active: boolean;
   departmentSpending: Array<{ department: string; expenditure: number }>;
 }) {
-  const { employees, expenseClaims, recurringBills, gstRecords, updateExpenseClaimStatus } = useApp();
+  const { employees, expenseClaims, recurringBills, gstRecords, updateExpenseClaimStatus, markBillPaid } = useApp();
   const [budgets, setBudgets] = useState<Budget[]>([]);
   const [purchases, setPurchases] = useState<Purchase[]>([]);
   const [allowances, setAllowances] = useState<Allowance[]>([]);
@@ -108,7 +108,7 @@ export default function FinanceWorkflowSections({
     BUDGETS: 'Department Budgets',
     PURCHASES: 'Purchases & Costing',
     ALLOWANCES: 'Employee Allowances',
-    RENT_GST: 'Rent & GST Management',
+    RENT: 'Rent Management',
     REPORTS: 'Financial Reports',
     APPROVALS: 'Financial Approvals',
   };
@@ -147,10 +147,26 @@ export default function FinanceWorkflowSections({
         </div>
       )}
 
-      {activeSection === 'RENT_GST' && (
-        <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
-          <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800"><h3 className="text-xs font-bold mb-3">Rent & premises bills</h3>{recurringBills.filter((bill) => bill.category === 'Rental').map((bill) => <div key={bill.id} className="p-3 mb-2 rounded-xl bg-slate-50 dark:bg-slate-800 text-xs flex justify-between gap-2"><div><b>{bill.vendor}</b><p className="text-[10px] text-slate-500">Due {bill.dueDate} · {bill.documentRef}</p></div><div className="text-right">{formatCurrency(bill.amount)}<br /><StatusBadge label={bill.paymentStatus} variant={bill.paymentStatus === 'Paid' ? 'success' : 'warning'} /></div></div>)}</div>
-          <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800"><h3 className="text-xs font-bold mb-3">GST filing repository</h3>{gstRecords.map((record) => <div key={record.id} className="p-3 mb-2 rounded-xl bg-slate-50 dark:bg-slate-800 text-xs flex justify-between gap-2"><div><b>{record.category}</b><p className="text-[10px] text-slate-500">{record.period} · {record.fileRef}</p></div><StatusBadge label={record.complianceStatus} variant={record.complianceStatus === 'Pending' ? 'warning' : 'success'} /></div>)}<p className="text-[10px] text-slate-500">GST amounts and ITC values are not in the existing records.</p></div>
+      {activeSection === 'RENT' && (
+        <div className="space-y-4">
+          {(() => {
+            const rentBills = recurringBills.filter((bill) => bill.category === 'Rental');
+            const outstandingRent = rentBills.filter((bill) => bill.paymentStatus !== 'Paid').reduce((total, bill) => total + bill.amount, 0);
+            const overdueRent = rentBills.filter((bill) => bill.paymentStatus === 'Overdue').length;
+            return (
+              <>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900"><p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Premises bills</p><p className="mt-2 text-2xl font-black text-slate-900 dark:text-white">{rentBills.length}</p><p className="mt-1 text-[10px] text-slate-500">Rental records</p></div>
+                  <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900"><p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Outstanding rent</p><p className="mt-2 text-2xl font-black text-slate-900 dark:text-white">{formatCurrency(outstandingRent)}</p><p className="mt-1 text-[10px] text-slate-500">Unpaid premises bills</p></div>
+                  <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900"><p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Overdue rent bills</p><p className="mt-2 text-2xl font-black text-slate-900 dark:text-white">{overdueRent}</p><p className="mt-1 text-[10px] text-slate-500">Require payment follow-up</p></div>
+                </div>
+                <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+                  <div className="mb-3"><h3 className="text-xs font-bold text-slate-900 dark:text-white">Premises and rent bills</h3><p className="mt-1 text-[10px] text-slate-500">Review due dates and payment status for rental records.</p></div>
+                  {rentBills.length ? rentBills.map((bill) => <div key={bill.id} className="mb-2 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 p-3 text-xs dark:bg-slate-800"><div><b>{bill.vendor}</b><p className="mt-1 text-[10px] text-slate-500">Due {bill.dueDate} · {bill.frequency} · Ref: {bill.documentRef}</p></div><div className="flex items-center gap-3"><div className="text-right"><b>{formatCurrency(bill.amount)}</b><div className="mt-1"><StatusBadge label={bill.paymentStatus} variant={bill.paymentStatus === 'Paid' ? 'success' : bill.paymentStatus === 'Overdue' ? 'danger' : 'warning'} /></div></div>{bill.paymentStatus !== 'Paid' && <button type="button" onClick={() => markBillPaid(bill.id)} className="rounded-lg bg-emerald-600 px-3 py-2 text-[10px] font-bold text-white hover:bg-emerald-700">Mark paid</button>}</div></div>) : <p className="py-8 text-center text-xs text-slate-500">No rent or premises bills recorded.</p>}
+                </div>
+              </>
+            );
+          })()}
         </div>
       )}
 

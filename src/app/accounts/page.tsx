@@ -45,7 +45,7 @@ export default function AccountsAndFinancePage() {
     markBillPaid,
   } = useApp();
 
-  const [tab, setTab] = useState<'OVERVIEW' | 'CLAIMS' | 'BILLS' | 'GST' | 'TDS' | 'BUDGETS' | 'PURCHASES' | 'ALLOWANCES' | 'RENT_GST' | 'REPORTS' | 'APPROVALS'>('OVERVIEW');
+  const [tab, setTab] = useState<'OVERVIEW' | 'CLAIMS' | 'BILLS' | 'GST' | 'TDS' | 'BUDGETS' | 'PURCHASES' | 'ALLOWANCES' | 'RENT' | 'REPORTS' | 'APPROVALS'>('OVERVIEW');
   const [claimSearch, setClaimSearch] = useState('');
   const [claimStatus, setClaimStatus] = useState('All statuses');
   const [claimCategory, setClaimCategory] = useState('All categories');
@@ -56,7 +56,7 @@ export default function AccountsAndFinancePage() {
   useEffect(() => {
     const handleSectionChange = (event: Event) => {
       const section = (event as CustomEvent<string>).detail;
-      if (['OVERVIEW', 'CLAIMS', 'BILLS', 'GST', 'TDS', 'BUDGETS', 'PURCHASES', 'ALLOWANCES', 'RENT_GST', 'REPORTS', 'APPROVALS'].includes(section)) {
+      if (['OVERVIEW', 'CLAIMS', 'BILLS', 'GST', 'TDS', 'BUDGETS', 'PURCHASES', 'ALLOWANCES', 'RENT', 'REPORTS', 'APPROVALS'].includes(section)) {
         setTab(section as typeof tab);
       }
     };
@@ -264,7 +264,15 @@ export default function AccountsAndFinancePage() {
       )}
 
       {tab === 'GST' && (
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-x-auto shadow-sm">
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <DashboardMetricCard label="GST Records" value={gstRecords.length} subtext="Documents in the repository" icon={FileCheck2} tone="blue" />
+            <DashboardMetricCard label="Filed or Verified" value={gstRecords.filter((record) => record.complianceStatus !== 'Pending').length} subtext="Completed compliance records" icon={BadgeDollarSign} tone="emerald" />
+            <DashboardMetricCard label="Pending Review" value={gstRecords.filter((record) => record.complianceStatus === 'Pending').length} subtext="Records requiring follow-up" icon={Clock3} tone="amber" />
+          </div>
+          <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-[11px] text-amber-800 dark:border-amber-900 dark:bg-amber-950/20 dark:text-amber-200">GST tax amounts and input tax credit values are not available in the current records. This repository tracks document references and filing status.</p>
+          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-x-auto shadow-sm">
+          <h2 className="px-4 pt-4 text-sm font-bold text-slate-900 dark:text-white">GST Filing Repository</h2>
           <table className="w-full text-left text-xs">
             <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-[10px] font-bold uppercase text-slate-500">
               <tr>
@@ -287,11 +295,13 @@ export default function AccountsAndFinancePage() {
               ))}
             </tbody>
           </table>
+          {gstRecords.length === 0 && <p className="p-8 text-center text-xs text-slate-500">No GST filing records are available.</p>}
+          </div>
         </div>
       )}
 
       {tab === 'TDS' && <TdsFilingWorkspace />}
-      {(['BUDGETS', 'PURCHASES', 'ALLOWANCES', 'RENT_GST', 'REPORTS', 'APPROVALS'] as const).map((section) => (
+      {(['BUDGETS', 'PURCHASES', 'ALLOWANCES', 'RENT', 'REPORTS', 'APPROVALS'] as const).map((section) => (
         <FinanceWorkflowSections key={section} activeSection={section} active={tab === section} departmentSpending={departmentSpending} />
       ))}
       </div>
