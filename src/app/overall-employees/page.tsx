@@ -77,7 +77,7 @@ export default function OverallEmployeesPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="MindLyft Employee"
+        title="MindLyftAI Employees"
         subtitle="Independent company-wide demo directory, separate from Education employee records."
         icon={Users}
         badge="Demo Data"

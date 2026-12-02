@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo, useCallback } from 'react';
+import React, { useState, useMemo } from 'react';
 import Link from 'next/link';
 import {
   TrendingUp,
@@ -14,9 +14,6 @@ import {
   Clock,
   ChevronDown,
   ArrowLeft,
-  Download,
-  ExternalLink,
-  Paperclip,
 } from 'lucide-react';
 import {
   mockColleges,
@@ -27,10 +24,8 @@ import {
   mockAgreements,
   mockSalesFollowUps,
   FollowUp,
-  VisitDocument,
 } from '@/data/mock/salesCRM';
 import { useApp } from '@/context/AppContext';
-import { readVisitDocument } from './visitDocuments';
 
 export type SalesTabType =
   | 'DASHBOARD'
@@ -177,15 +172,6 @@ interface CardRecord {
   details: [string, string][];
 }
 
-interface EditableVisitDetails {
-  companyCoordinator: string;
-  visitedBy: string;
-  collegeContactName: string;
-  collegeContactPhone: string;
-  collegeContactEmail: string;
-  materialsTaken: string;
-}
-
 export function SalesView({ defaultTab = 'DASHBOARD' }: { defaultTab?: SalesTabType }) {
   const { assets } = useApp();
   const mapInitialView = (t: SalesTabType): ViewKey => {
@@ -203,12 +189,6 @@ export function SalesView({ defaultTab = 'DASHBOARD' }: { defaultTab?: SalesTabT
   const [query, setQuery] = useState('');
   const [openIds, setOpenIds] = useState<Record<string, boolean>>({});
   const [followUps, setFollowUps] = useState<FollowUp[]>(mockSalesFollowUps);
-  const [visitDetails, setVisitDetails] = useState<Record<string, EditableVisitDetails>>({});
-  const [editingVisitId, setEditingVisitId] = useState<string | null>(null);
-  const [visitDetailsDraft, setVisitDetailsDraft] = useState<EditableVisitDetails | null>(null);
-  const [visitDocuments, setVisitDocuments] = useState<Record<string, VisitDocument[]>>({});
-  const [visitDocumentErrors, setVisitDocumentErrors] = useState<Record<string, string>>({});
-  const [readingVisitDocuments, setReadingVisitDocuments] = useState<Record<string, boolean>>({});
 
   const today = '2026-11-26';
 
@@ -239,85 +219,6 @@ export function SalesView({ defaultTab = 'DASHBOARD' }: { defaultTab?: SalesTabT
 
   const toggleCard = (id: string) => {
     setOpenIds((prev) => ({ ...prev, [id]: !prev[id] }));
-  };
-
-  const getVisitDetails = useCallback((visitId: string): EditableVisitDetails => {
-    const visit = mockCollegeVisits.find((record) => record.id === visitId);
-    if (!visit) {
-      return {
-        companyCoordinator: '',
-        visitedBy: '',
-        collegeContactName: '',
-        collegeContactPhone: '',
-        collegeContactEmail: '',
-        materialsTaken: '',
-      };
-    }
-
-    return visitDetails[visitId] || {
-      companyCoordinator: visit.assignedEmployee,
-      visitedBy: visit.visitedBy || '',
-      collegeContactName: visit.tpoName || '',
-      collegeContactPhone: visit.tpoContact || '',
-      collegeContactEmail: visit.tpoEmail || '',
-      materialsTaken: visit.materialsTaken || '',
-    };
-  }, [visitDetails]);
-
-  const startEditingVisit = (visitId: string) => {
-    setVisitDetailsDraft({ ...getVisitDetails(visitId) });
-    setEditingVisitId(visitId);
-  };
-
-  const cancelEditingVisit = () => {
-    setEditingVisitId(null);
-    setVisitDetailsDraft(null);
-  };
-
-  const saveVisitDetails = (visitId: string) => {
-    if (!visitDetailsDraft) return;
-    setVisitDetails((prev) => ({ ...prev, [visitId]: { ...visitDetailsDraft } }));
-    cancelEditingVisit();
-  };
-
-  const addVisitDocuments = async (visitId: string, files: File[]) => {
-    const visit = mockCollegeVisits.find((record) => record.id === visitId);
-    if (!visit || files.length === 0) return;
-
-    setReadingVisitDocuments((prev) => ({ ...prev, [visitId]: true }));
-    setVisitDocumentErrors((prev) => ({ ...prev, [visitId]: '' }));
-    const existingNames = new Set(
-      [
-        ...(visit.attachments || []),
-        ...(visit.documents || []).map((document) => document.name),
-        ...(visitDocuments[visitId] || []).map((document) => document.name),
-      ].map((name) => name.toLowerCase())
-    );
-    const documents: VisitDocument[] = [];
-    const errors: string[] = [];
-
-    for (const file of files) {
-      if (existingNames.has(file.name.toLowerCase())) {
-        errors.push(`${file.name} is already listed.`);
-        continue;
-      }
-
-      try {
-        documents.push(await readVisitDocument(file));
-        existingNames.add(file.name.toLowerCase());
-      } catch (error) {
-        errors.push(error instanceof Error ? error.message : `Could not read ${file.name}.`);
-      }
-    }
-
-    if (documents.length > 0) {
-      setVisitDocuments((prev) => ({
-        ...prev,
-        [visitId]: [...(prev[visitId] || []), ...documents],
-      }));
-    }
-    setVisitDocumentErrors((prev) => ({ ...prev, [visitId]: errors.join(' ') }));
-    setReadingVisitDocuments((prev) => ({ ...prev, [visitId]: false }));
   };
 
   const getCount = (key: Exclude<ViewKey, 'home'>): number => {
@@ -357,19 +258,7 @@ export function SalesView({ defaultTab = 'DASHBOARD' }: { defaultTab?: SalesTabT
 
     if (view === 'visits') {
       return mockCollegeVisits
-        .filter((v) => {
-          const details = getVisitDetails(v.id);
-          return match(
-            v.collegeName,
-            details.companyCoordinator,
-            details.visitedBy,
-            v.outcome,
-            details.collegeContactName,
-            details.collegeContactPhone,
-            details.collegeContactEmail,
-            details.materialsTaken
-          );
-        })
+        .filter((v) => match(v.collegeName, v.assignedEmployee, v.outcome, v.tpoName))
         .map((v) => ({
           id: v.id,
           title: v.collegeName,
@@ -377,15 +266,9 @@ export function SalesView({ defaultTab = 'DASHBOARD' }: { defaultTab?: SalesTabT
           status: v.outcome,
           details: [
             ['Date', formatDateShort(v.visitDate)],
-            ['Company Coordinator', getVisitDetails(v.id).companyCoordinator || 'Not recorded'],
-            ['Visited By', getVisitDetails(v.id).visitedBy || 'Not recorded'],
+            ['Visited by', v.assignedEmployee],
             ['Outcome', v.outcome],
-            ['College Contact Person', getVisitDetails(v.id).collegeContactName || 'Not recorded'],
-            ['College Contact Details', [
-              getVisitDetails(v.id).collegeContactPhone,
-              getVisitDetails(v.id).collegeContactEmail,
-            ].filter(Boolean).join(' · ') || 'Not recorded'],
-            ['Materials & Resources Carried', getVisitDetails(v.id).materialsTaken || 'Not recorded'],
+            ['Met with', v.tpoName],
             ['Notes', v.discussionNotes],
             ['Next step', v.requirements || `Follow up on ${formatDateShort(v.followUpDate)}`],
           ],
@@ -405,15 +288,12 @@ export function SalesView({ defaultTab = 'DASHBOARD' }: { defaultTab?: SalesTabT
             ['Date', formatDateShort(f.actualDate || f.proposedDate)],
             ['Status', f.status],
             ['Faculty expected', String(f.expectedParticipants)],
-            ['Company Coordinator', f.assignedEmployee],
-            ['Visited By', f.visitedBy || 'Not recorded'],
-            ['College Contact Person', f.tpoContact || 'Not recorded'],
+            ['Coordinator', f.assignedEmployee],
             ['Venue', f.meetingDetails || 'College seminar hall'],
-            ['Materials / Handouts Taken', f.materialsTaken || 'Not recorded'],
-            ['Assigned Company Equipment', assets
+            ['Company assets', assets
               .filter((asset) => asset.assignedToId === f.assignedEmployeeId)
               .map((asset) => `${asset.name} (${asset.id}) · ${asset.status}`)
-              .join(' | ') || 'No company equipment assigned'],
+              .join(' | ') || 'No company assets assigned'],
           ],
         }));
     }
@@ -500,7 +380,7 @@ export function SalesView({ defaultTab = 'DASHBOARD' }: { defaultTab?: SalesTabT
           ],
         };
       });
-  }, [view, query, followUps, assets, getVisitDetails]);
+  }, [view, query, followUps, assets]);
 
   const navigateTo = (nextView: ViewKey) => {
     setView(nextView);
@@ -750,114 +630,6 @@ export function SalesView({ defaultTab = 'DASHBOARD' }: { defaultTab?: SalesTabT
 
                       {isOpen && (
                         <div className="px-4 pb-4 pt-3 border-t border-[#e4e7ec] dark:border-[#2a3040] text-xs">
-                          {view === 'visits' && (() => {
-                            const visit = mockCollegeVisits.find((record) => record.id === item.id);
-                            if (!visit) return null;
-
-                            const isEditing = editingVisitId === visit.id && visitDetailsDraft !== null;
-                            const fieldClassName = 'mt-1 w-full min-h-[40px] rounded-lg border border-[#d0d5dd] dark:border-[#475467] bg-white dark:bg-[#181c25] px-3 py-2 text-sm text-[#101828] dark:text-[#eef0f5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5b3df5]';
-
-                            return (
-                              <section className="mb-4" aria-label="Visit details">
-                                {isEditing ? (
-                                  <form
-                                    onSubmit={(event) => {
-                                      event.preventDefault();
-                                      saveVisitDetails(visit.id);
-                                    }}
-                                    className="space-y-3"
-                                  >
-                                    <div className="grid gap-3 sm:grid-cols-2">
-                                      <label htmlFor={`visit-coordinator-${visit.id}`} className="block font-medium text-[#344054] dark:text-[#d0d5dd]">
-                                        Company Coordinator
-                                        <input
-                                          id={`visit-coordinator-${visit.id}`}
-                                          type="text"
-                                          value={visitDetailsDraft.companyCoordinator}
-                                          onChange={(event) => setVisitDetailsDraft({ ...visitDetailsDraft, companyCoordinator: event.target.value })}
-                                          className={fieldClassName}
-                                        />
-                                      </label>
-                                      <label htmlFor={`visit-visited-by-${visit.id}`} className="block font-medium text-[#344054] dark:text-[#d0d5dd]">
-                                        Visited By
-                                        <input
-                                          id={`visit-visited-by-${visit.id}`}
-                                          type="text"
-                                          value={visitDetailsDraft.visitedBy}
-                                          onChange={(event) => setVisitDetailsDraft({ ...visitDetailsDraft, visitedBy: event.target.value })}
-                                          className={fieldClassName}
-                                        />
-                                      </label>
-                                      <label htmlFor={`visit-contact-name-${visit.id}`} className="block font-medium text-[#344054] dark:text-[#d0d5dd]">
-                                        College Contact Name
-                                        <input
-                                          id={`visit-contact-name-${visit.id}`}
-                                          type="text"
-                                          value={visitDetailsDraft.collegeContactName}
-                                          onChange={(event) => setVisitDetailsDraft({ ...visitDetailsDraft, collegeContactName: event.target.value })}
-                                          className={fieldClassName}
-                                        />
-                                      </label>
-                                      <label htmlFor={`visit-contact-phone-${visit.id}`} className="block font-medium text-[#344054] dark:text-[#d0d5dd]">
-                                        College Contact Phone
-                                        <input
-                                          id={`visit-contact-phone-${visit.id}`}
-                                          type="tel"
-                                          value={visitDetailsDraft.collegeContactPhone}
-                                          onChange={(event) => setVisitDetailsDraft({ ...visitDetailsDraft, collegeContactPhone: event.target.value })}
-                                          className={fieldClassName}
-                                        />
-                                      </label>
-                                      <label htmlFor={`visit-contact-email-${visit.id}`} className="block font-medium text-[#344054] dark:text-[#d0d5dd] sm:col-span-2">
-                                        College Contact Email
-                                        <input
-                                          id={`visit-contact-email-${visit.id}`}
-                                          type="email"
-                                          value={visitDetailsDraft.collegeContactEmail}
-                                          onChange={(event) => setVisitDetailsDraft({ ...visitDetailsDraft, collegeContactEmail: event.target.value })}
-                                          className={fieldClassName}
-                                        />
-                                      </label>
-                                      <label htmlFor={`visit-materials-${visit.id}`} className="block font-medium text-[#344054] dark:text-[#d0d5dd] sm:col-span-2">
-                                        Materials & Resources Carried
-                                        <textarea
-                                          id={`visit-materials-${visit.id}`}
-                                          rows={3}
-                                          value={visitDetailsDraft.materialsTaken}
-                                          onChange={(event) => setVisitDetailsDraft({ ...visitDetailsDraft, materialsTaken: event.target.value })}
-                                          className={fieldClassName}
-                                        />
-                                      </label>
-                                    </div>
-                                    <div className="flex flex-wrap gap-2">
-                                      <button
-                                        type="submit"
-                                        className="min-h-[40px] rounded-lg bg-[#5b3df5] px-4 py-2 text-sm font-semibold text-white hover:bg-[#4a2fd6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5b3df5] focus-visible:ring-offset-2"
-                                      >
-                                        Save
-                                      </button>
-                                      <button
-                                        type="button"
-                                        onClick={cancelEditingVisit}
-                                        className="min-h-[40px] rounded-lg border border-[#d0d5dd] dark:border-[#475467] bg-white dark:bg-[#181c25] px-4 py-2 text-sm font-semibold text-[#344054] dark:text-[#d0d5dd] hover:bg-[#f9fafb] dark:hover:bg-[#222834] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5b3df5]"
-                                      >
-                                        Cancel
-                                      </button>
-                                    </div>
-                                  </form>
-                                ) : (
-                                  <button
-                                    type="button"
-                                    aria-label="Edit visit details"
-                                    onClick={() => startEditingVisit(visit.id)}
-                                    className="min-h-[40px] rounded-lg border border-[#d0d5dd] dark:border-[#475467] bg-white dark:bg-[#181c25] px-3.5 py-2 text-sm font-semibold text-[#344054] dark:text-[#d0d5dd] hover:border-[#5b3df5] hover:text-[#5b3df5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5b3df5]"
-                                  >
-                                    Edit visit details
-                                  </button>
-                                )}
-                              </section>
-                            );
-                          })()}
                           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
                             {item.details.map(([dt, dd]) => (
                               <React.Fragment key={dt}>
@@ -877,93 +649,6 @@ export function SalesView({ defaultTab = 'DASHBOARD' }: { defaultTab?: SalesTabT
                               </button>
                             </div>
                           )}
-                          {view === 'visits' && (() => {
-                            const visit = mockCollegeVisits.find((record) => record.id === item.id);
-                            if (!visit) return null;
-
-                            const uploadedDocuments = [
-                              ...(visit.documents || []),
-                              ...(visitDocuments[visit.id] || []),
-                            ].filter(
-                              (document, index, documents) =>
-                                !visit.attachments.some((name) => name.toLowerCase() === document.name.toLowerCase()) &&
-                                documents.findIndex((entry) => entry.name.toLowerCase() === document.name.toLowerCase()) === index
-                            );
-                            const inputId = `visit-documents-${visit.id}`;
-
-                            return (
-                              <section className="mt-4 border-t border-[#e4e7ec] dark:border-[#2a3040] pt-3" aria-labelledby={`${inputId}-heading`}>
-                                <div className="flex items-center gap-2">
-                                  <Paperclip className="h-4 w-4 text-[#667085] dark:text-[#98a2b3]" aria-hidden="true" />
-                                  <h3 id={`${inputId}-heading`} className="text-sm font-semibold text-[#101828] dark:text-[#eef0f5]">
-                                    Letters & supporting documents
-                                  </h3>
-                                </div>
-                                <p className="mt-1 text-xs text-[#667085] dark:text-[#98a2b3]">
-                                  Files stay in this browser session only and are cleared when you refresh or leave this page.
-                                </p>
-                                <label htmlFor={inputId} className="mt-3 block text-xs font-medium text-[#344054] dark:text-[#d0d5dd]">
-                                  Add documents
-                                </label>
-                                <input
-                                  id={inputId}
-                                  type="file"
-                                  multiple
-                                  disabled={Boolean(readingVisitDocuments[visit.id])}
-                                  aria-describedby={`${inputId}-help`}
-                                  onChange={(event) => {
-                                    const files = event.currentTarget.files;
-                                    if (files) void addVisitDocuments(visit.id, Array.from(files));
-                                    event.currentTarget.value = '';
-                                  }}
-                                  className="mt-1 block w-full text-xs text-[#344054] file:mr-3 file:rounded-lg file:border-0 file:bg-[#efecff] file:px-3 file:py-2 file:text-xs file:font-semibold file:text-[#5b3df5] hover:file:bg-[#e5e0ff] disabled:opacity-60 dark:text-[#d0d5dd]"
-                                />
-                                <p id={`${inputId}-help`} className="mt-1 text-xs text-[#667085] dark:text-[#98a2b3]">
-                                  {readingVisitDocuments[visit.id] ? 'Reading selected files…' : 'Select one or more files. Existing filename-only attachments remain listed below.'}
-                                </p>
-                                {visitDocumentErrors[visit.id] && (
-                                  <p className="mt-2 text-xs font-medium text-[#b42318] dark:text-[#fda29b]" role="alert">
-                                    {visitDocumentErrors[visit.id]}
-                                  </p>
-                                )}
-                                <ul className="mt-3 space-y-2">
-                                  {visit.attachments.map((name, index) => (
-                                    <li key={`legacy-${index}-${name}`} className="flex flex-wrap items-center gap-2 text-xs text-[#344054] dark:text-[#d0d5dd]">
-                                      <Paperclip className="h-3.5 w-3.5 shrink-0 text-[#667085]" aria-hidden="true" />
-                                      <span>{name}</span>
-                                      <span className="text-[#667085] dark:text-[#98a2b3]">(filename only)</span>
-                                    </li>
-                                  ))}
-                                  {uploadedDocuments.map((document) => (
-                                    <li key={document.id} className="flex flex-wrap items-center gap-2 text-xs text-[#344054] dark:text-[#d0d5dd]">
-                                      <Paperclip className="h-3.5 w-3.5 shrink-0 text-[#667085]" aria-hidden="true" />
-                                      <span className="min-w-0 break-all">{document.name}</span>
-                                      <a
-                                        href={document.dataUrl}
-                                        target="_blank"
-                                        rel="noreferrer"
-                                        className="inline-flex items-center gap-1 font-semibold text-[#5b3df5] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5b3df5]"
-                                      >
-                                        <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                                        Open
-                                      </a>
-                                      <a
-                                        href={document.dataUrl}
-                                        download={document.name}
-                                        className="inline-flex items-center gap-1 font-semibold text-[#5b3df5] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5b3df5]"
-                                      >
-                                        <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                                        Download
-                                      </a>
-                                    </li>
-                                  ))}
-                                  {visit.attachments.length === 0 && uploadedDocuments.length === 0 && (
-                                    <li className="text-xs text-[#667085] dark:text-[#98a2b3]">No documents recorded yet.</li>
-                                  )}
-                                </ul>
-                              </section>
-                            );
-                          })()}
                         </div>
                       )}
                     </article>

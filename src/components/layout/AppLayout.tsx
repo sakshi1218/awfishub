@@ -24,9 +24,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     pathname === '/overall-employees' ||
     pathname.startsWith('/overall-employees/') ||
     pathname === '/technical' ||
-    pathname.startsWith('/technical/') ||
-    pathname === '/hr' ||
-    pathname.startsWith('/hr/');
+    pathname.startsWith('/technical/');
   const isPodcastModule = pathname === '/podcast' || pathname.startsWith('/podcast/');
   const showBusinessPillarsSidebar =
     pathname === '/overview' ||
