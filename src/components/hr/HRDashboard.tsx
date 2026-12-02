@@ -5,8 +5,10 @@ import Link from 'next/link';
 import {
   ArrowLeft,
   ArrowRight,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Download,
   Megaphone,
   BriefcaseBusiness,
   CalendarCheck2,
@@ -144,6 +146,15 @@ function Stat({ label, value, note }: { label: string; value: string | number; n
   );
 }
 
+function escapeCsvCell(value: string | number) {
+  let text = String(value);
+  const trimmed = text.trimStart();
+  if (/^[=+\-@]/.test(trimmed) || /^[\t\r]/.test(text)) {
+    text = `'${text}`;
+  }
+  return `"${text.replace(/"/g, '""')}"`;
+}
+
 function EmptyState({ children }: { children: React.ReactNode }) {
   return <p className="rounded-xl border border-dashed border-slate-200 px-4 py-8 text-center text-sm text-slate-500 dark:border-slate-700 dark:text-slate-400">{children}</p>;
 }
@@ -179,6 +190,12 @@ export default function HRDashboard() {
   const [offboarding, setOffboarding] = useState(SEED_OFFBOARDING);
   const [announcements, setAnnouncements] = useState(SEED_ANNOUNCEMENTS);
   const [editingReview, setEditingReview] = useState<string | null>(null);
+  const [expandedAttendanceGroups, setExpandedAttendanceGroups] = useState<Record<'Present' | 'Weekly Off' | 'On Leave' | 'Absent', boolean>>({
+    Present: false,
+    'Weekly Off': false,
+    'On Leave': false,
+    Absent: false,
+  });
 
   useEffect(() => {
     if (!isChairperson) return;
@@ -230,6 +247,15 @@ export default function HRDashboard() {
       window.removeEventListener(LEAVE_REQUESTS_CHANGED_EVENT, refresh);
     };
   }, [isChairperson]);
+
+  useEffect(() => {
+    setExpandedAttendanceGroups({
+      Present: false,
+      'Weekly Off': false,
+      'On Leave': false,
+      Absent: false,
+    });
+  }, [selectedAttendanceDate]);
 
   if (!isChairperson) {
     return (
@@ -441,6 +467,12 @@ export default function HRDashboard() {
       const employeeApprovedRequests = approvedRequests.filter(
         (request) => request.employeeId === employee.id
       );
+      const employeePendingRequests = pendingRequests.filter(
+        (request) => request.employeeId === employee.id
+      );
+      const attendanceRecord = localAttendanceRecords.find(
+        (record) => record.employeeId === employee.id && record.date === dateKey
+      );
       const status = presentEmployeeIds.has(employee.id)
         ? 'Present'
         : employeeApprovedRequests.some((request) => request.leaveType === 'Weekly Off')
@@ -448,7 +480,13 @@ export default function HRDashboard() {
         : employeeApprovedRequests.length
         ? 'On Leave'
         : 'Absent';
-      return { employee, status };
+      return {
+        employee,
+        status,
+        checkInTime: attendanceRecord?.checkInTime || '',
+        approvedRequests: employeeApprovedRequests,
+        pendingRequests: employeePendingRequests,
+      };
     });
     const requests = appEmployees.flatMap((employee) =>
       pendingRequests
@@ -487,6 +525,97 @@ export default function HRDashboard() {
       year: 'numeric',
     });
   };
+  const handleSelectedDateChange = (dateKey: string) => {
+    if (!dateKey || dateKey > today) return;
+    const [year, month, day] = dateKey.split('-').map(Number);
+    const parsed = new Date(year, month - 1, day);
+    if (
+      !Number.isFinite(parsed.getTime()) ||
+      getLocalDateKey(parsed) !== dateKey
+    ) return;
+    setSelectedAttendanceDate(dateKey);
+    setExpandedAttendanceGroups({
+      Present: false,
+      'Weekly Off': false,
+      'On Leave': false,
+      Absent: false,
+    });
+    setCalendarMonth(new Date(year, month - 1, 1));
+  };
+  const downloadSelectedDateReport = () => {
+    if (!selectedDayRoster || !attendanceCalendarDataAvailable || selectedAttendanceDate > today) return;
+
+    const formatLeaveDetails = (
+      approvedRequests: LeaveRequest[],
+      pendingLeaveRequests: LeaveRequest[]
+    ) => {
+      const approved = approvedRequests.map((request) =>
+        `${request.leaveType}${request.portion ? ` (${request.portion})` : ''}: ${request.startDate}${request.endDate !== request.startDate ? `–${request.endDate}` : ''}`
+      );
+      const pending = pendingLeaveRequests.map((request) =>
+        `${request.leaveType}${request.portion ? ` (${request.portion})` : ''}: ${request.startDate}${request.endDate !== request.startDate ? `–${request.endDate}` : ''}`
+      );
+      return [
+        approved.length ? `Approved — ${approved.join('; ')}` : '',
+        pending.length ? `Pending — ${pending.join('; ')}` : '',
+      ].filter(Boolean).join(' | ');
+    };
+
+    const rows: Array<Array<string | number>> = [
+      ['Report', 'Selected-date HR attendance'],
+      ['Date', selectedAttendanceDate],
+      [],
+      ['Metric', 'Value'],
+      ['Total Employees', appEmployees.length],
+      ['Present', selectedDayRoster.present.length],
+      ['On Leave', selectedDayRoster.onLeave.length],
+      ['Weekly Off', selectedDayRoster.weeklyOff.length],
+      ['Absent', selectedDayRoster.absent.length],
+      [],
+      ['Name', 'Employee ID', 'Status', 'Check-in Time', 'Leave Details', 'Leave Status'],
+      ...selectedDayRoster.present
+        .concat(selectedDayRoster.weeklyOff)
+        .concat(selectedDayRoster.onLeave)
+        .concat(selectedDayRoster.absent)
+        .map((entry) => {
+          const leaveDetails = formatLeaveDetails(entry.approvedRequests, entry.pendingRequests);
+          const leaveStatus = [
+            entry.approvedRequests.length ? 'Approved' : '',
+            entry.pendingRequests.length ? 'Pending' : '',
+          ].filter(Boolean).join(', ');
+          return [
+            entry.employee.name,
+            entry.employee.permanentId || entry.employee.id,
+            entry.status,
+            entry.checkInTime,
+            leaveDetails,
+            leaveStatus,
+          ];
+        }),
+    ];
+    const csv = '\ufeff' + rows
+      .map((row) => row.map((cell) => escapeCsvCell(cell)).join(','))
+      .join('\r\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    const objectUrl = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = objectUrl;
+    anchor.download = `hr-attendance-${selectedAttendanceDate}.csv`;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    window.setTimeout(() => URL.revokeObjectURL(objectUrl), 0);
+  };
+  const downloadDisabledReason =
+    !attendanceLoaded || !employeeLeavesLoaded
+      ? 'Loading attendance and leave data.'
+      : !attendanceCalendarDataAvailable
+      ? 'Download unavailable: browser-local attendance or leave data could not be read.'
+      : selectedAttendanceDate > today
+      ? 'Download unavailable: choose today or a past date.'
+      : selectedDayRoster
+      ? ''
+      : 'Download unavailable for this date.';
   const localAttendanceAsDemo: Array<Attendance & { checkInTime?: string }> = localAttendanceRecords
     .filter((record) => record.date === today)
     .map((record) => ({
@@ -501,15 +630,6 @@ export default function HRDashboard() {
     ...attendance.filter((record) => !localAttendanceAsDemo.some((local) => local.name === record.name)),
     ...localAttendanceAsDemo,
   ];
-  const pendingLeaves =
-    leaves.filter((leave) => leave.status === 'Pending').length +
-    employeeLeaveRequests.filter((request) => request.status === 'Pending').length;
-  const approvedLeaveDays =
-    leaves.filter((leave) => leave.status === 'Approved').reduce((total, leave) => total + leave.days, 0) +
-    employeeLeaveRequests
-      .filter((request) => request.status === 'Approved' && (request.leaveType === 'Paid Leave' || request.leaveType === 'Half Day'))
-      .reduce((total, request) => total + getLeaveRequestDays(request), 0);
-  const presentToday = combinedAttendance.filter((record) => record.date === today && record.status === 'Present').length;
   const deptCounts = employees.reduce<Record<string, number>>((summary, employee) => {
     summary[employee.department] = (summary[employee.department] || 0) + 1;
     return summary;
@@ -732,20 +852,64 @@ export default function HRDashboard() {
 
       {activeFeature === 'reports' && (
         <section className="space-y-4">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <Stat label="Demo headcount" value={employees.length} note="Fictional profiles in this session" />
-            <Stat label="Present today" value={presentToday} note="Sample plus browser-local attendance" />
-            <Stat label="Pending leave requests" value={pendingLeaves} note="Awaiting a demo decision" />
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+            {selectedDayRoster ? (
+              <>
+                <Stat label="Total Employees" value={appEmployees.length} note={formatAttendanceDate(selectedAttendanceDate)} />
+                <Stat label="Present" value={selectedDayRoster.present.length} note="Recorded mark for selected date" />
+                <Stat label="On Leave" value={selectedDayRoster.onLeave.length} note="Approved leave, excluding weekly off" />
+                <Stat label="Weekly Off" value={selectedDayRoster.weeklyOff.length} note="Approved weekly off" />
+                <Stat label="Absent" value={selectedDayRoster.absent.length} note="No mark and no approved leave" />
+              </>
+            ) : (
+              <>
+                <Stat label="Total Employees" value="—" note={formatAttendanceDate(selectedAttendanceDate)} />
+                <Stat label="Present" value="—" note="Unavailable for selected date" />
+                <Stat label="On Leave" value="—" note="Unavailable for selected date" />
+                <Stat label="Weekly Off" value="—" note="Unavailable for selected date" />
+                <Stat label="Absent" value="—" note="Unavailable for selected date" />
+              </>
+            )}
           </div>
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <section className={`${cardClass} p-4 sm:p-5`}><h2 className="text-sm font-bold text-slate-900 dark:text-white">Employee strength by department</h2><p className="mt-1 text-xs text-slate-500">Calculated from local demo profiles.</p><div className="mt-4 space-y-3">{Object.entries(deptCounts).length ? Object.entries(deptCounts).map(([department, count]) => <div key={department} className="flex items-center justify-between gap-3 rounded-lg bg-slate-50 px-3 py-2.5 dark:bg-slate-800/60"><span className="text-sm text-slate-700 dark:text-slate-200">{department}</span><Badge tone="violet">{count}</Badge></div>) : <EmptyState>No department data available.</EmptyState>}</div></section>
-            <section className={`${cardClass} p-4 sm:p-5`}><h2 className="text-sm font-bold text-slate-900 dark:text-white">Attendance and leave snapshot</h2><p className="mt-1 text-xs text-slate-500">Summaries include today&apos;s browser attendance records and employee-submitted requests.</p><div className="mt-4 space-y-3"><div className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2.5 dark:bg-slate-800/60"><span className="text-sm text-slate-700 dark:text-slate-200">Present entries today</span><Badge tone="green">{combinedAttendance.filter((item) => item.date === today && item.status === 'Present').length}</Badge></div><div className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2.5 dark:bg-slate-800/60"><span className="text-sm text-slate-700 dark:text-slate-200">Absent entries</span><Badge tone="amber">{combinedAttendance.filter((item) => item.status === 'Absent').length}</Badge></div><div className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2.5 dark:bg-slate-800/60"><span className="text-sm text-slate-700 dark:text-slate-200">Approved leave days</span><Badge tone="violet">{approvedLeaveDays}</Badge></div><div className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2.5 dark:bg-slate-800/60"><span className="text-sm text-slate-700 dark:text-slate-200">Employee requests</span><Badge tone="violet">{employeeLeaveRequests.length}</Badge></div></div></section>
+            <section className={`${cardClass} p-4 sm:p-5`}><h2 className="text-sm font-bold text-slate-900 dark:text-white">Selected-date roster</h2><p className="mt-1 text-xs text-slate-500">{formatAttendanceDate(selectedAttendanceDate)}</p><div className="mt-4 space-y-3">{selectedDayRoster ? ([{ label: 'Present', count: selectedDayRoster.present.length, tone: 'green' }, { label: 'On leave', count: selectedDayRoster.onLeave.length, tone: 'violet' }, { label: 'Weekly off', count: selectedDayRoster.weeklyOff.length, tone: 'slate' }, { label: 'Absent', count: selectedDayRoster.absent.length, tone: 'amber' }, { label: 'Pending requests', count: selectedDayRoster.pendingRequests.length, tone: 'violet' }] as const).map((item) => <div key={item.label} className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2.5 dark:bg-slate-800/60"><span className="text-sm text-slate-700 dark:text-slate-200">{item.label}</span><Badge tone={item.tone}>{item.count}</Badge></div>) : <EmptyState>Selected-date counts are unavailable.</EmptyState>}</div></section>
           </div>
           <section className={`${cardClass} p-4 sm:p-5`} aria-labelledby="day-wise-attendance-heading">
-            <div className="mb-4">
-              <h2 id="day-wise-attendance-heading" className="text-sm font-bold text-slate-900 dark:text-white">Day-wise attendance</h2>
-              <p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">
-                Actual app employees and browser-local self-marked attendance. Present marks take precedence over approved leave; pending requests are listed separately.
+            <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 id="day-wise-attendance-heading" className="text-sm font-bold text-slate-900 dark:text-white">Day-wise attendance</h2>
+                <p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">
+                  Actual app employees and browser-local self-marked attendance. Present marks take precedence over approved leave; pending requests are listed separately.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-end gap-2">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300" htmlFor="attendance-report-date">
+                  Report date
+                  <input
+                    id="attendance-report-date"
+                    type="date"
+                    max={today}
+                    value={selectedAttendanceDate}
+                    onChange={(event) => handleSelectedDateChange(event.target.value)}
+                    aria-describedby="attendance-report-date-help"
+                    className="mt-1 block min-w-44 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 outline-none transition focus:border-violet-400 focus:ring-2 focus:ring-violet-100 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:ring-violet-950"
+                  />
+                </label>
+                <button
+                  type="button"
+                  onClick={downloadSelectedDateReport}
+                  disabled={Boolean(downloadDisabledReason)}
+                  title={downloadDisabledReason || `Download report for ${selectedAttendanceDate}`}
+                  aria-describedby="attendance-report-date-help"
+                  className={primaryButtonClass}
+                >
+                  <Download className="h-4 w-4" aria-hidden="true" />
+                  Download report
+                </button>
+              </div>
+              <p id="attendance-report-date-help" className="w-full text-xs text-slate-500 dark:text-slate-400">
+                {downloadDisabledReason || `CSV report for ${formatAttendanceDate(selectedAttendanceDate)}.`}
               </p>
             </div>
             <div className="grid gap-5 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]">
@@ -795,7 +959,15 @@ export default function HRDashboard() {
                       <button
                         key={dateKey}
                         type="button"
-                        onClick={() => setSelectedAttendanceDate(dateKey)}
+                        onClick={() => {
+                          setSelectedAttendanceDate(dateKey);
+                          setExpandedAttendanceGroups({
+                            Present: false,
+                            'Weekly Off': false,
+                            'On Leave': false,
+                            Absent: false,
+                          });
+                        }}
                         disabled={isFutureDate}
                         aria-label={`${formatAttendanceDate(dateKey)}${dayCountsLabel}${isFutureDate ? ', future date not selectable' : ''}`}
                         aria-pressed={isSelected}
@@ -861,10 +1033,7 @@ export default function HRDashboard() {
                         <p className="mt-1 text-lg font-bold text-violet-800 dark:text-violet-200">{selectedDayRoster.onLeave.length}</p>
                       </div>
                     </div>
-                    {appEmployees.length === 0 ? (
-                      <p className="mt-4 rounded-lg border border-dashed border-slate-200 px-3 py-5 text-center text-sm text-slate-500 dark:border-slate-700 dark:text-slate-400">No app employees are available for this report.</p>
-                    ) : (
-                      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                    <div className="mt-4 grid gap-3 sm:grid-cols-2">
                         {([
                           { label: 'Present', tone: 'green', entries: selectedDayRoster.present },
                           { label: 'Weekly Off', tone: 'slate', entries: selectedDayRoster.weeklyOff },
@@ -872,26 +1041,42 @@ export default function HRDashboard() {
                           { label: 'Absent', tone: 'red', entries: selectedDayRoster.absent },
                         ] as const).map(({ label, tone, entries }) => (
                           <section key={label} className="rounded-lg border border-slate-200 p-3 dark:border-slate-700" aria-label={`${label} employees`}>
-                            <div className="mb-2 flex items-center justify-between gap-2">
-                              <h4 className="text-xs font-semibold text-slate-800 dark:text-slate-100">{label}</h4>
-                              <Badge tone={tone}>{entries.length}</Badge>
+                            <h4>
+                              <button
+                                type="button"
+                                onClick={() => setExpandedAttendanceGroups((current) => ({ ...current, [label]: !current[label] }))}
+                                aria-expanded={expandedAttendanceGroups[label]}
+                                aria-controls={`attendance-group-${label.toLowerCase().replace(/\s+/g, '-')}`}
+                                aria-label={`${expandedAttendanceGroups[label] ? 'Collapse' : 'Expand'} ${label} employees, ${entries.length} ${entries.length === 1 ? 'employee' : 'employees'}`}
+                                className="flex w-full items-center justify-between gap-2 rounded-md text-left text-xs font-semibold text-slate-800 outline-none transition hover:text-violet-700 focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:ring-offset-2 dark:text-slate-100 dark:hover:text-violet-300 dark:focus-visible:ring-offset-slate-900"
+                              >
+                                <span>{label}</span>
+                                <span className="flex items-center gap-1.5">
+                                  <Badge tone={tone}>{entries.length}</Badge>
+                                  <ChevronDown
+                                    className={`h-3.5 w-3.5 transition-transform ${expandedAttendanceGroups[label] ? 'rotate-180' : ''}`}
+                                    aria-hidden="true"
+                                  />
+                                </span>
+                              </button>
+                            </h4>
+                            <div id={`attendance-group-${label.toLowerCase().replace(/\s+/g, '-')}`} hidden={!expandedAttendanceGroups[label]} className="mt-2">
+                              {entries.length ? (
+                                <ul className="space-y-2">
+                                  {entries.map(({ employee }) => (
+                                    <li key={employee.id} className="min-w-0 border-t border-slate-100 pt-2 first:border-0 first:pt-0 dark:border-slate-800">
+                                      <p className="truncate text-xs font-medium text-slate-800 dark:text-slate-100">{employee.name}</p>
+                                      <p className="mt-0.5 break-all text-[10px] text-slate-500 dark:text-slate-400">Employee ID: {employee.id}</p>
+                                    </li>
+                                  ))}
+                                </ul>
+                              ) : (
+                                <p className="text-[11px] text-slate-500 dark:text-slate-400">No employees</p>
+                              )}
                             </div>
-                            {entries.length ? (
-                              <ul className="space-y-2">
-                                {entries.map(({ employee }) => (
-                                  <li key={employee.id} className="min-w-0 border-t border-slate-100 pt-2 first:border-0 first:pt-0 dark:border-slate-800">
-                                    <p className="truncate text-xs font-medium text-slate-800 dark:text-slate-100">{employee.name}</p>
-                                    <p className="mt-0.5 break-all text-[10px] text-slate-500 dark:text-slate-400">Employee ID: {employee.id}</p>
-                                  </li>
-                                ))}
-                              </ul>
-                            ) : (
-                              <p className="text-[11px] text-slate-500 dark:text-slate-400">No employees</p>
-                            )}
                           </section>
                         ))}
-                      </div>
-                    )}
+                    </div>
                     <section className="mt-4 rounded-lg border border-amber-200 bg-amber-50/70 p-3 dark:border-amber-900/70 dark:bg-amber-950/20" aria-label="Pending leave requests">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <h4 className="text-xs font-semibold text-amber-900 dark:text-amber-200">Pending requests · not counted as approved leave</h4>
