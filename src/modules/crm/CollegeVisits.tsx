@@ -2,7 +2,7 @@
 
 import { useState, useMemo } from 'react';
 import { Download, ExternalLink, Paperclip } from 'lucide-react';
-import { mockCollegeVisits, CollegeVisit, VisitDocument, VisitOutcome } from '@/data/mock/salesCRM';
+import { mockCollegeVisits, CollegeVisit, SalesTeamMember, VisitDocument, VisitOutcome } from '@/data/mock/salesCRM';
 import { readVisitDocument } from './visitDocuments';
 
 // ─── Outcome badge config ────────────────────────────────────────────────────
@@ -42,6 +42,8 @@ function emptyForm(): Omit<CollegeVisit, 'id'> {
     followUpOwner: '',
     outcome: 'Interested',
     attachments: [],
+    relationshipSalesperson: '',
+    salesTeamMembers: [],
     createdAt: new Date().toISOString().slice(0, 10),
   };
 }
@@ -100,24 +102,42 @@ function ViewModal({ visit, onClose }: { visit: CollegeVisit; onClose: () => voi
         {/* Body */}
         <div className="flex-1 overflow-y-auto p-6 space-y-4">
           {tab === 'info' && (
-            <div className="grid grid-cols-2 gap-4">
-              {[
-                { label: 'Visit Date', value: fmtDate(visit.visitDate) },
-                { label: 'Outcome', value: <OutcomeBadge outcome={visit.outcome} /> },
-                { label: 'Company Coordinator', value: visit.assignedEmployee || 'Not recorded' },
-                { label: 'Visited By', value: visit.visitedBy || 'Not recorded' },
-                { label: 'College Contact Person', value: visit.tpoName || 'Not recorded' },
-                { label: 'College Contact Details', value: visit.tpoContact || 'Not recorded' },
-                { label: 'College Contact Email', value: visit.tpoEmail || 'Not recorded' },
-                { label: 'Materials & Resources Carried', value: visit.materialsTaken || 'Not recorded' },
-                { label: 'Address', value: visit.address || '—' },
-                { label: 'Purpose', value: visit.purpose || '—' },
-              ].map(({ label, value }) => (
-                <div key={label} className="bg-slate-50 rounded-xl p-3">
-                  <p className="text-xs text-slate-500 mb-1">{label}</p>
-                  <div className="text-sm font-medium text-slate-800">{value}</div>
-                </div>
-              ))}
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                {[
+                  { label: 'Visit Date', value: fmtDate(visit.visitDate) },
+                  { label: 'Outcome', value: <OutcomeBadge outcome={visit.outcome} /> },
+                  { label: 'Company Coordinator', value: visit.assignedEmployee || 'Not recorded' },
+                  { label: 'Visited By', value: visit.visitedBy || 'Not recorded' },
+                  { label: 'Salesperson connecting with college', value: visit.relationshipSalesperson || 'Not recorded' },
+                  { label: 'College Contact Person', value: visit.tpoName || 'Not recorded' },
+                  { label: 'College Contact Details', value: visit.tpoContact || 'Not recorded' },
+                  { label: 'College Contact Email', value: visit.tpoEmail || 'Not recorded' },
+                  { label: 'Materials & Resources Carried', value: visit.materialsTaken || 'Not recorded' },
+                  { label: 'Address', value: visit.address || '—' },
+                  { label: 'Purpose', value: visit.purpose || '—' },
+                ].map(({ label, value }) => (
+                  <div key={label} className="bg-slate-50 rounded-xl p-3">
+                    <p className="text-xs text-slate-500 mb-1">{label}</p>
+                    <div className="text-sm font-medium text-slate-800">{value}</div>
+                  </div>
+                ))}
+              </div>
+              <div className="bg-slate-50 rounded-xl p-4">
+                <p className="text-xs text-slate-500 mb-2">Sales Team Members</p>
+                {(visit.salesTeamMembers || []).length > 0 ? (
+                  <ul className="space-y-2">
+                    {visit.salesTeamMembers!.map((member, index) => (
+                      <li key={`${member.name}-${index}`} className="flex items-baseline justify-between gap-3 text-sm">
+                        <span className="font-medium text-slate-800">{member.name}</span>
+                        <span className="text-slate-600">{member.designation}</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-sm font-medium text-slate-800">Not recorded</p>
+                )}
+              </div>
             </div>
           )}
           {tab === 'notes' && (
@@ -250,6 +270,22 @@ function AddEditDrawer({
     }));
   }
 
+  function updateTeamMember(index: number, field: keyof SalesTeamMember, value: string) {
+    setForm(current => ({
+      ...current,
+      salesTeamMembers: (current.salesTeamMembers || []).map((member, memberIndex) =>
+        memberIndex === index ? { ...member, [field]: value } : member
+      ),
+    }));
+  }
+
+  function removeTeamMember(index: number) {
+    setForm(current => ({
+      ...current,
+      salesTeamMembers: (current.salesTeamMembers || []).filter((_, memberIndex) => memberIndex !== index),
+    }));
+  }
+
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     onSave(form);
@@ -312,6 +348,52 @@ function AddEditDrawer({
             <div>
               <label className={labelCls}>Visited By</label>
               <input className={inputCls} placeholder="Name of the person who visited" value={form.visitedBy || ''} onChange={e => set('visitedBy', e.target.value)} />
+            </div>
+            <div className="col-span-2">
+              <label className={labelCls}>Salesperson connecting with college</label>
+              <input className={inputCls} placeholder="Name of the relationship owner" value={form.relationshipSalesperson || ''} onChange={e => set('relationshipSalesperson', e.target.value)} />
+            </div>
+            <div className="col-span-2">
+              <div className="flex items-center justify-between mb-2">
+                <label className={labelCls}>Sales Team Members</label>
+                <button
+                  type="button"
+                  onClick={() => setForm(current => ({
+                    ...current,
+                    salesTeamMembers: [...(current.salesTeamMembers || []), { name: '', designation: '' }],
+                  }))}
+                  className="text-xs font-semibold text-violet-700 hover:text-violet-800"
+                >
+                  + Add member
+                </button>
+              </div>
+              {(form.salesTeamMembers || []).length === 0 ? (
+                <p className="text-xs text-slate-500">No sales team members recorded.</p>
+              ) : (
+                <div className="space-y-2">
+                  {(form.salesTeamMembers || []).map((member, index) => (
+                    <div key={index} className="grid grid-cols-[1fr_1fr_auto] items-center gap-2">
+                      <input
+                        aria-label={`Sales team member ${index + 1} name`}
+                        className={inputCls}
+                        placeholder="Member name"
+                        value={member.name}
+                        onChange={e => updateTeamMember(index, 'name', e.target.value)}
+                      />
+                      <input
+                        aria-label={`Sales team member ${index + 1} designation`}
+                        className={inputCls}
+                        placeholder="Designation"
+                        value={member.designation}
+                        onChange={e => updateTeamMember(index, 'designation', e.target.value)}
+                      />
+                      <button type="button" onClick={() => removeTeamMember(index)} className="px-2 py-2 text-xs font-semibold text-rose-700 hover:underline">
+                        Remove
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
             <div>
               <label className={labelCls}>Outcome</label>

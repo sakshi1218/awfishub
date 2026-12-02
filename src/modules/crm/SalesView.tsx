@@ -27,6 +27,7 @@ import {
   mockAgreements,
   mockSalesFollowUps,
   FollowUp,
+  SalesTeamMember,
   VisitDocument,
 } from '@/data/mock/salesCRM';
 import { useApp } from '@/context/AppContext';
@@ -180,6 +181,8 @@ interface CardRecord {
 interface EditableVisitDetails {
   companyCoordinator: string;
   visitedBy: string;
+  relationshipSalesperson: string;
+  salesTeamMembers: SalesTeamMember[];
   collegeContactName: string;
   collegeContactPhone: string;
   collegeContactEmail: string;
@@ -247,6 +250,8 @@ export function SalesView({ defaultTab = 'DASHBOARD' }: { defaultTab?: SalesTabT
       return {
         companyCoordinator: '',
         visitedBy: '',
+        relationshipSalesperson: '',
+        salesTeamMembers: [],
         collegeContactName: '',
         collegeContactPhone: '',
         collegeContactEmail: '',
@@ -257,6 +262,8 @@ export function SalesView({ defaultTab = 'DASHBOARD' }: { defaultTab?: SalesTabT
     return visitDetails[visitId] || {
       companyCoordinator: visit.assignedEmployee,
       visitedBy: visit.visitedBy || '',
+      relationshipSalesperson: visit.relationshipSalesperson || '',
+      salesTeamMembers: visit.salesTeamMembers || [],
       collegeContactName: visit.tpoName || '',
       collegeContactPhone: visit.tpoContact || '',
       collegeContactEmail: visit.tpoEmail || '',
@@ -363,6 +370,8 @@ export function SalesView({ defaultTab = 'DASHBOARD' }: { defaultTab?: SalesTabT
             v.collegeName,
             details.companyCoordinator,
             details.visitedBy,
+            details.relationshipSalesperson,
+            details.salesTeamMembers.map(member => `${member.name} ${member.designation}`).join(' '),
             v.outcome,
             details.collegeContactName,
             details.collegeContactPhone,
@@ -379,6 +388,13 @@ export function SalesView({ defaultTab = 'DASHBOARD' }: { defaultTab?: SalesTabT
             ['Date', formatDateShort(v.visitDate)],
             ['Company Coordinator', getVisitDetails(v.id).companyCoordinator || 'Not recorded'],
             ['Visited By', getVisitDetails(v.id).visitedBy || 'Not recorded'],
+            ['Salesperson connecting with college', getVisitDetails(v.id).relationshipSalesperson || 'Not recorded'],
+            ['Sales Team Members', getVisitDetails(v.id).salesTeamMembers.length > 0
+              ? getVisitDetails(v.id).salesTeamMembers
+                  .filter(member => member.name.trim() || member.designation.trim())
+                  .map(member => [member.name.trim(), member.designation.trim()].filter(Boolean).join(' — '))
+                  .join('\n') || 'Not recorded'
+              : 'Not recorded'],
             ['Outcome', v.outcome],
             ['College Contact Person', getVisitDetails(v.id).collegeContactName || 'Not recorded'],
             ['College Contact Details', [
@@ -788,6 +804,77 @@ export function SalesView({ defaultTab = 'DASHBOARD' }: { defaultTab?: SalesTabT
                                           className={fieldClassName}
                                         />
                                       </label>
+                                      <label htmlFor={`visit-relationship-salesperson-${visit.id}`} className="block font-medium text-[#344054] dark:text-[#d0d5dd] sm:col-span-2">
+                                        Salesperson connecting with college
+                                        <input
+                                          id={`visit-relationship-salesperson-${visit.id}`}
+                                          type="text"
+                                          value={visitDetailsDraft.relationshipSalesperson}
+                                          onChange={(event) => setVisitDetailsDraft({ ...visitDetailsDraft, relationshipSalesperson: event.target.value })}
+                                          className={fieldClassName}
+                                        />
+                                      </label>
+                                      <div className="sm:col-span-2">
+                                        <div className="flex items-center justify-between">
+                                          <span className="font-medium text-[#344054] dark:text-[#d0d5dd]">Sales Team Members</span>
+                                          <button
+                                            type="button"
+                                            onClick={() => setVisitDetailsDraft({
+                                              ...visitDetailsDraft,
+                                              salesTeamMembers: [...visitDetailsDraft.salesTeamMembers, { name: '', designation: '' }],
+                                            })}
+                                            className="text-xs font-semibold text-[#5b3df5] hover:underline"
+                                          >
+                                            + Add member
+                                          </button>
+                                        </div>
+                                        {visitDetailsDraft.salesTeamMembers.length === 0 ? (
+                                          <p className="mt-2 text-[#667085] dark:text-[#98a2b3]">No sales team members recorded.</p>
+                                        ) : (
+                                          <div className="mt-2 space-y-2">
+                                            {visitDetailsDraft.salesTeamMembers.map((member, index) => (
+                                              <div key={index} className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
+                                                <input
+                                                  aria-label={`Sales team member ${index + 1} name`}
+                                                  type="text"
+                                                  value={member.name}
+                                                  onChange={(event) => setVisitDetailsDraft({
+                                                    ...visitDetailsDraft,
+                                                    salesTeamMembers: visitDetailsDraft.salesTeamMembers.map((entry, entryIndex) =>
+                                                      entryIndex === index ? { ...entry, name: event.target.value } : entry
+                                                    ),
+                                                  })}
+                                                  placeholder="Member name"
+                                                  className={fieldClassName.replace('mt-1 ', '')}
+                                                />
+                                                <input
+                                                  aria-label={`Sales team member ${index + 1} designation`}
+                                                  type="text"
+                                                  value={member.designation}
+                                                  onChange={(event) => setVisitDetailsDraft({
+                                                    ...visitDetailsDraft,
+                                                    salesTeamMembers: visitDetailsDraft.salesTeamMembers.map((entry, entryIndex) =>
+                                                      entryIndex === index ? { ...entry, designation: event.target.value } : entry
+                                                    ),
+                                                  })}
+                                                  placeholder="Designation"
+                                                  className={fieldClassName.replace('mt-1 ', '')}
+                                                />
+                                                <button
+                                                  type="button"
+                                                  onClick={() => setVisitDetailsDraft({
+                                                    ...visitDetailsDraft,
+                                                    salesTeamMembers: visitDetailsDraft.salesTeamMembers.filter((_, entryIndex) => entryIndex !== index),
+                                                  })}
+                                                  className="min-h-[40px] rounded-lg px-2 text-xs font-semibold text-[#b42318] hover:underline"
+                                                >
+                                                  Remove
+                                                </button>
+                                              </div>
+                                            ))}
+                                          </div>
+                                        )}
+                                      </div>
                                       <label htmlFor={`visit-contact-name-${visit.id}`} className="block font-medium text-[#344054] dark:text-[#d0d5dd]">
                                         College Contact Name
                                         <input
@@ -862,7 +949,7 @@ export function SalesView({ defaultTab = 'DASHBOARD' }: { defaultTab?: SalesTabT
                             {item.details.map(([dt, dd]) => (
                               <React.Fragment key={dt}>
                                 <dt className="text-[#667085] dark:text-[#98a2b3] font-medium">{dt}</dt>
-                                <dd className="text-[#101828] dark:text-[#eef0f5] m-0">{dd}</dd>
+                                <dd className="text-[#101828] dark:text-[#eef0f5] m-0 whitespace-pre-wrap">{dd}</dd>
                               </React.Fragment>
                             ))}
                           </dl>

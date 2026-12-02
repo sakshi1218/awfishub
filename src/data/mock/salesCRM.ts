@@ -81,10 +81,17 @@ export interface CollegeVisit {
   outcome: VisitOutcome;
   attachments: string[];
   visitedBy?: string;
+  relationshipSalesperson?: string;
+  salesTeamMembers?: SalesTeamMember[];
   materialsTaken?: string;
   documents?: VisitDocument[];
   createdAt: string;
   collegeId: string;
+}
+
+export interface SalesTeamMember {
+  name: string;
+  designation: string;
 }
 
 export interface VisitDocument {
