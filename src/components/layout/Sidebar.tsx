@@ -46,7 +46,7 @@ export default function Sidebar({
   ).length;
 
   const navItems = [
-    { label: 'Business Pillars', href: '/overview', icon: LayoutDashboard, visible: true },
+    { label: 'MindLyftAI Verticals', href: '/overview', icon: LayoutDashboard, visible: true },
     { label: 'My Tasks', href: '/my-tasks', icon: ListTodo, visible: !isChairperson },
     { label: 'Task Management', href: '/tasks', icon: CheckSquare, visible: isChairperson || isDirector || isOperationHead },
     { label: 'Employees', href: '/employees', icon: Users, visible: true },
@@ -73,10 +73,12 @@ export default function Sidebar({
     { label: 'Settings & Roles', href: '/settings', icon: Settings, visible: true },
   ];
   const overviewNavItems: typeof navItems = [
-    { label: 'Business Pillars', href: '/overview', icon: LayoutDashboard, visible: true },
-    { label: 'Overall Employees', href: '/overall-employees', icon: Users, visible: true },
+    { label: 'MindLyftAI Verticals', href: '/overview', icon: LayoutDashboard, visible: true },
+    { label: 'MindLyftAI Employees', href: '/overall-employees', icon: Users, visible: true },
   ];
-  const displayedNavItems = showBusinessPillarsSidebar ? overviewNavItems : navItems;
+  const isPodcastWorkspace = pathname === '/podcast' || pathname.startsWith('/podcast/');
+  const useWorkspaceSidebar = showBusinessPillarsSidebar || isPodcastWorkspace;
+  const displayedNavItems = useWorkspaceSidebar ? overviewNavItems : navItems;
 
   const renderNavItem = (item: (typeof navItems)[number]) => {
     const Icon = item.icon;
@@ -185,7 +187,7 @@ export default function Sidebar({
         <nav className="custom-scrollbar flex-1 space-y-1 overflow-y-auto px-3 py-4">
           {!collapsed && (
             <p className="px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground/70">
-              {showBusinessPillarsSidebar ? 'Workspace' : 'Main Menu'}
+              {useWorkspaceSidebar ? 'Workspace' : 'Main Menu'}
             </p>
           )}
 

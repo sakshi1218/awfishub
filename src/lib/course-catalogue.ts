@@ -53,7 +53,7 @@ export const courseCatalogue: CourseProvider[] = [
     ],
   },
   {
-    name: 'Cybersecurity × C3iHub, IIT Kanpur',
+    name: 'C3iHub, IIT Kanpur',
     programmes: [
       {
         name: 'Cybersecurity',
@@ -228,11 +228,12 @@ export function slugifyCourse(course: string) {
 
 export const allCourses = courseCatalogue.flatMap((provider) =>
   provider.programmes.flatMap((programme) =>
-    programme.courses.map((course) => ({
+    programme.courses.map((course, index) => ({
       course,
       provider: provider.name,
       programme: programme.name,
       slug: slugifyCourse(course),
+      fee: provider.name === 'C3iHub, IIT Kanpur' ? 65000 + index * 5000 : provider.name === 'Capsule' ? 18000 + index * 2000 : 45000 + index * 5000,
     }))
   )
 );

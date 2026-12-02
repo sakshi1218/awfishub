@@ -70,7 +70,7 @@ export default function Navbar({ onMenuClick }: NavbarProps) {
     empId: string;
     dept: string;
   }[] = [
-    { role: 'CHAIRPERSON', label: 'Chairperson', name: 'Pooja Ahire', empId: 'AWF-EMP-001', dept: 'Executive Board' },
+    { role: 'CHAIRPERSON', label: 'Founder', name: 'Pooja Ahire', empId: 'AWF-EMP-001', dept: 'Executive Board' },
     { role: 'CHAIRPERSON', label: 'Administrator', name: 'Administrator', empId: 'ADMIN-001', dept: 'All company modules' },
     { role: 'DIRECTOR', label: 'Education Director', name: 'Anchal Agawane', empId: 'AWF-EMP-002', dept: 'Trainer, Counselor, TeleCaller' },
     { role: 'DIRECTOR', label: 'Innovation Director', name: 'Rutuja Botre', empId: 'AWF-EMP-003', dept: 'Sales, Media, Interns' },

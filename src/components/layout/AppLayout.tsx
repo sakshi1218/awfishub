@@ -24,13 +24,19 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     pathname.startsWith('/overall-employees/') ||
     pathname === '/technical' ||
     pathname.startsWith('/technical/');
+  const isPodcastModule = pathname === '/podcast' || pathname.startsWith('/podcast/');
   const showBusinessPillarsSidebar =
     pathname === '/overview' ||
-    (isChairperson &&
-      (pathname === '/' ||
-        pathname === '/dashboard' ||
-        pathname === '/overview' ||
-        isBusinessPillarsModule)) ||
+    pathname === '/media' ||
+    pathname.startsWith('/media/') ||
+    pathname === '/sales' ||
+    pathname.startsWith('/sales/') ||
+    pathname === '/overall-employees' ||
+    pathname.startsWith('/overall-employees/') ||
+    pathname === '/technical' ||
+    pathname.startsWith('/technical/') ||
+    isPodcastModule ||
+    (isChairperson && (pathname === '/' || pathname === '/dashboard' || isBusinessPillarsModule)) ||
     (canAccessAccountsSidebar && isAccountsPage);
 
   return (

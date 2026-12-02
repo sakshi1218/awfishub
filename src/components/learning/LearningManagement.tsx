@@ -9,6 +9,7 @@ import {
   ArrowRight,
   ArrowUp,
   ArrowUpRight,
+  BadgeDollarSign,
   BarChart3,
   BookOpen,
   CalendarDays,
@@ -179,7 +180,7 @@ function LmsShell({
   showBack = false,
   children,
 }: {
-  title: string;
+  title: ReactNode;
   description: string;
   action?: ReactNode;
   showBack?: boolean;
@@ -432,6 +433,9 @@ function StudentRecordDialog({
   applications: LearningPlacementApplication[];
   onClose: () => void;
 }) {
+  const courseFee = allCourses.find((course) => course.course === batch?.course)?.fee ?? 0;
+  const amountPaid = student.status === 'Completed' ? courseFee : student.status === 'Upcoming' ? 0 : Math.round(courseFee * 0.5);
+  const balanceDue = Math.max(courseFee - amountPaid, 0);
   return (
     <DemoDialog title={`${student.name} · Student record`} onClose={onClose} className="max-w-3xl">
       <div className="space-y-5">
@@ -468,6 +472,11 @@ function StudentRecordDialog({
               </div>
             </div>
           </div>
+          <div className="mt-4 grid gap-3 border-t border-slate-200 pt-4 sm:grid-cols-3 dark:border-slate-700">
+            <div><p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">Course fee</p><p className="mt-1 text-sm font-black text-slate-900 dark:text-white">₹{courseFee.toLocaleString('en-IN')}</p></div>
+            <div><p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">Amount paid</p><p className="mt-1 text-sm font-black text-emerald-700 dark:text-emerald-300">₹{amountPaid.toLocaleString('en-IN')}</p></div>
+            <div><p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">Balance due</p><p className="mt-1 text-sm font-black text-amber-700 dark:text-amber-300">₹{balanceDue.toLocaleString('en-IN')}</p></div>
+          </div>
         </section>
         <Panel title="Placement workflow" subtitle={`${applications.length} demo company ${applications.length === 1 ? 'application' : 'applications'}`}>
           <div className="space-y-3 p-4">
@@ -498,7 +507,7 @@ function LearningManagement({ pathname }: { pathname: string }) {
   const [assessments, setAssessments] = useState(demoAssessments);
   const [attendanceMarks, setAttendanceMarks] = useState<Record<string, boolean>>({});
   const [query, setQuery] = useState('');
-  const [providerFilter, setProviderFilter] = useState(routeProvider ?? 'All providers');
+  const [providerFilter, setProviderFilter] = useState(routeProvider ?? 'All courses');
   const [programmeFilter, setProgrammeFilter] = useState(routeProgramme ?? '');
   const [batchFilter, setBatchFilter] = useState('All batches');
   const [statusFilter, setStatusFilter] = useState('All statuses');
@@ -519,7 +528,7 @@ function LearningManagement({ pathname }: { pathname: string }) {
   useEffect(() => {
     const selectedProvider = courseCatalogue.find((provider) => provider.name === routeProvider);
     const selectedProgramme = selectedProvider?.programmes.find((programme) => programme.name === routeProgramme);
-    setProviderFilter(selectedProvider?.name ?? 'All providers');
+    setProviderFilter(selectedProvider?.name ?? 'All courses');
     setProgrammeFilter(selectedProgramme?.name ?? '');
     setPage(1);
   }, [pathname, routeProgramme, routeProvider]);
@@ -554,7 +563,7 @@ function LearningManagement({ pathname }: { pathname: string }) {
   const visibleCourses = useMemo(() => {
     const normalized = query.trim().toLowerCase();
     return allCourses.filter((course) => {
-      const matchesProvider = providerFilter === 'All providers' || course.provider === providerFilter;
+      const matchesProvider = providerFilter === 'All courses' || course.provider === providerFilter;
       const matchesProgramme = !programmeFilter || course.programme === programmeFilter;
       const matchesQuery =
         !normalized ||
@@ -566,7 +575,7 @@ function LearningManagement({ pathname }: { pathname: string }) {
   const filteredBatches = useMemo(() => {
     const normalized = query.trim().toLowerCase();
     return batches.filter((batch) => {
-      const matchesProvider = providerFilter === 'All providers' || batch.provider === providerFilter;
+      const matchesProvider = providerFilter === 'All courses' || batch.provider === providerFilter;
       const matchesStatus = statusFilter === 'All statuses' || batch.status === statusFilter;
       const matchesQuery = !normalized || `${batch.name} ${batch.course} ${batch.id}`.toLowerCase().includes(normalized);
       return matchesProvider && matchesStatus && matchesQuery;
@@ -709,7 +718,7 @@ function LearningManagement({ pathname }: { pathname: string }) {
     }
   };
 
-  const providers = ['All providers', ...courseCatalogue.map((provider) => provider.name)];
+  const providers = ['All courses', ...courseCatalogue.map((provider) => provider.name)];
   const batchOptions = ['All batches', ...batches.map((batch) => batch.id)];
   const studentStatuses = ['All statuses', 'Active', 'Upcoming', 'Completed', 'At risk'];
   const assessmentStatuses = ['All statuses', 'Draft', 'Scheduled', 'Reviewing', 'Completed'];
@@ -1037,7 +1046,7 @@ function LearningManagement({ pathname }: { pathname: string }) {
     const courseCurriculum = courseCurricula[courseOverride.course];
     return (
       <LmsShell
-        title={courseOverride.course}
+        title={<span className="flex flex-wrap items-center gap-3">{courseOverride.course}<span className="rounded-lg bg-violet-100 px-2.5 py-1 text-xs font-bold text-violet-700 dark:bg-violet-950/50 dark:text-violet-300">₹{courseOverride.fee.toLocaleString('en-IN')}</span></span>}
         description="Review available batches and assigned trainers for this course."
         showBack={false}
         action={<button type="button" onClick={() => { setSelectedCourseSlug(null); setActiveLmsTab('courses'); }} className={secondaryButtonClass}><ArrowLeft className="h-3.5 w-3.5" /> Course catalogue</button>}
@@ -1187,6 +1196,9 @@ function LearningManagement({ pathname }: { pathname: string }) {
     const batchAssessments = assessments.filter((assessment) => assessment.batchId === detailBatch.id);
     const batchPlacementApplications = demoPlacementApplications.filter((application) => application.batchId === detailBatch.id);
     const assignedFaculty = faculty.find((member) => member.id === detailBatch.facultyId);
+    const batchCourseFee = allCourses.find((course) => course.course === detailBatch.course)?.fee ?? 0;
+    const expectedRevenue = batchStudents.length * batchCourseFee;
+    const collectedRevenue = batchStudents.reduce((total, student) => total + (student.status === 'Completed' ? batchCourseFee : student.status === 'Upcoming' ? 0 : Math.round(batchCourseFee * 0.5)), 0);
     const tabs = ['Overview', 'Students', 'Faculty', 'Attendance', 'Progress', 'Assessments', 'Placement'];
     const placementStudents = batchStudents.map((student) => ({
       student,
@@ -1223,6 +1235,8 @@ function LearningManagement({ pathname }: { pathname: string }) {
                 <MetricCard label="Batch status" value={detailBatch.status} detail="Temporary sample status" icon={CheckCircle2} tone="emerald" />
                 <MetricCard label="Start date" value={new Date(`${detailBatch.startDate}T00:00:00`).toLocaleDateString()} detail="Sample schedule" icon={CalendarDays} tone="blue" />
                 <MetricCard label="Delivery" value={detailBatch.delivery} detail="Sample format" icon={BookOpen} tone="amber" />
+                <MetricCard label="Expected revenue" value={`₹${expectedRevenue.toLocaleString('en-IN')}`} detail={`${batchStudents.length} enrolled learners`} icon={BadgeDollarSign} tone="blue" />
+                <MetricCard label="Collected revenue" value={`₹${collectedRevenue.toLocaleString('en-IN')}`} detail="Calculated demo payments" icon={BadgeDollarSign} tone="emerald" />
               </div>
             )}
             {activeBatchTab === 'Students' && <StudentTable rows={batchStudents} onSort={toggleStudentSort} sortKey={sortKey} ascending={sortAscending} onStudentClick={openStudentRecord} />}

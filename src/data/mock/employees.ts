@@ -7,7 +7,7 @@ export const MOCK_EMPLOYEES: Employee[] = [
     name: 'Pooja Ahire',
     email: 'pooja.ahire@mindlyft.in',
     phone: '+91 98220 11001',
-    designation: 'Chairperson & Founder',
+    designation: 'Founder',
     role: 'CHAIRPERSON',
     department: 'Operation Team',
     team: 'Executive Board',
@@ -20,7 +20,7 @@ export const MOCK_EMPLOYEES: Employee[] = [
     employmentStatus: 'Active',
     avatarInitials: 'PA',
     avatarColor: 'bg-amber-600',
-    bio: 'Founder & Chairperson of MindLyft driving strategic expansion, institutional alliances, and enterprise governance.',
+    bio: 'Founder of MindLyft driving strategic expansion, institutional alliances, and enterprise governance.',
     responsibilities: [
       'Company-wide executive governance & board approvals',
       'Capital asset custody & finance/accounts oversight',

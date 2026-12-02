@@ -255,6 +255,9 @@ export interface PodcastEpisode {
   topic: string;
   guestName: string;
   guestContact: string;
+  guestInstitution?: string;
+  summary?: string;
+  videoUrl?: string;
   presenter: string;
   recordingDate: string;
   stage: 'Upcoming' | 'Ongoing' | 'Done';
