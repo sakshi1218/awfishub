@@ -234,7 +234,7 @@ export default function HRDashboard() {
             This is client-side interface gating for a prototype, not secure authorization. It does not protect data or replace server-side access controls.
           </p>
           <Link href="/overview" className={`${secondaryButtonClass} mt-5`}>
-            <ArrowLeft className="h-4 w-4" /> Back to Founder dashboard
+            <ArrowLeft className="h-4 w-4" /> Back to Departments
           </Link>
         </section>
       </main>
@@ -388,7 +388,7 @@ export default function HRDashboard() {
           subtitle="A local demo workspace for people operations and team administration."
           icon={Users}
           badge="Founder only"
-          actions={<Link href="/overview" className={secondaryButtonClass}><ArrowLeft className="h-4 w-4" /> Back to Founder dashboard</Link>}
+          actions={<Link href="/overview" className={secondaryButtonClass}><ArrowLeft className="h-4 w-4" /> Back to Departments</Link>}
         />
         <p className="rounded-xl border border-violet-200 bg-violet-50/80 px-4 py-3 text-xs leading-5 text-violet-900 dark:border-violet-900/60 dark:bg-violet-950/30 dark:text-violet-200">
           Founder-only demo interface with fictional sample records. Other HR demo changes remain in page state for this session only; self-marked attendance is stored locally in this browser. This client-side UI gate is not real authorization, and browser-local storage is not secure.
@@ -467,7 +467,7 @@ export default function HRDashboard() {
         actions={
           <>
             <button type="button" onClick={() => { setActiveFeature(null); closeForm(); }} className={secondaryButtonClass}><ArrowLeft className="h-4 w-4" /> Back to HR overview</button>
-            <Link href="/overview" className={secondaryButtonClass}>Founder dashboard</Link>
+            <Link href="/overview" className={secondaryButtonClass}><ArrowLeft className="h-4 w-4" /> Back to Departments</Link>
           </>
         }
       />

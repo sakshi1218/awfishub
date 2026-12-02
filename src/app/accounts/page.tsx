@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   BadgeDollarSign,
+  ArrowLeft,
   FileCheck2,
   Receipt,
   Download,
@@ -12,6 +13,7 @@ import {
   Clock3,
   CircleAlert,
 } from 'lucide-react';
+import Link from 'next/link';
 import * as XLSX from 'xlsx';
 import {
   Bar,
@@ -106,9 +108,14 @@ export default function AccountsAndFinancePage() {
     return (
       <div className="accounts-workspace space-y-5 text-slate-700 dark:text-slate-200">
         <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex items-center gap-3">
-            <span className="rounded-xl bg-rose-50 p-2.5 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300"><FileCheck2 className="h-5 w-5" /></span>
-            <div><h1 className="text-lg font-semibold text-slate-900 dark:text-white">TDS Filing</h1><p className="text-xs text-slate-500">Secure filing records workspace</p></div>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <span className="rounded-xl bg-rose-50 p-2.5 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300"><FileCheck2 className="h-5 w-5" /></span>
+              <div><h1 className="text-lg font-semibold text-slate-900 dark:text-white">TDS Filing</h1><p className="text-xs text-slate-500">Secure filing records workspace</p></div>
+            </div>
+            <Link href="/overview" className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 hover:border-violet-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
+              <ArrowLeft className="h-4 w-4" /> Back to Departments
+            </Link>
           </div>
         </div>
         <TdsFilingWorkspace />
@@ -155,6 +162,9 @@ export default function AccountsAndFinancePage() {
         badge="Mock Finance Prototype"
         actions={
           <>
+            <Link href="/overview" className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 hover:border-violet-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
+              <ArrowLeft className="h-4 w-4" /> Back to Departments
+            </Link>
             <button onClick={exportFinanceExcel} className="px-3.5 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold flex items-center gap-1.5">
               <Download className="w-4 h-4" /> Export Excel
             </button>

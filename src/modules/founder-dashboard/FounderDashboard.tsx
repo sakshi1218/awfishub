@@ -3,12 +3,14 @@
 import React, { useState } from 'react';
 import { ArrowRight, CalendarDays, CirclePlay, Search, Users, X } from 'lucide-react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useApp } from '@/context/AppContext';
 import { FOUNDER_PILLARS } from '@/data/mock/founderPillars';
 import VerticalDetailView from './VerticalDetailView';
 
 export default function FounderDashboard() {
   const [selectedVertical, setSelectedVertical] = useState<string | null>(null);
+  const router = useRouter();
   if (selectedVertical && FOUNDER_PILLARS[selectedVertical]) {
     return (
       <VerticalDetailView
@@ -58,12 +60,22 @@ export default function FounderDashboard() {
           {pillarsList.map((pillar) => (
             <div
               key={pillar.id}
-              onClick={() => setSelectedVertical(pillar.id)}
+              onClick={() => {
+                if (pillar.id === 'education') {
+                  router.push('/tasks');
+                  return;
+                }
+                setSelectedVertical(pillar.id);
+              }}
               role="button"
               tabIndex={0}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') {
                   e.preventDefault();
+                  if (pillar.id === 'education') {
+                    router.push('/tasks');
+                    return;
+                  }
                   setSelectedVertical(pillar.id);
                 }
               }}
