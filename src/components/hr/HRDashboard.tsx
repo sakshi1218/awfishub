@@ -5,6 +5,8 @@ import Link from 'next/link';
 import {
   ArrowLeft,
   ArrowRight,
+  ChevronLeft,
+  ChevronRight,
   Megaphone,
   BriefcaseBusiness,
   CalendarCheck2,
@@ -162,6 +164,16 @@ export default function HRDashboard() {
   const [employeeLeaveRequests, setEmployeeLeaveRequests] = useState<LeaveRequest[]>([]);
   const [employeeLeaveError, setEmployeeLeaveError] = useState<string | null>(null);
   const [employeeLeavesLoaded, setEmployeeLeavesLoaded] = useState(false);
+  const [selectedAttendanceDate, setSelectedAttendanceDate] = useState(() => {
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    return getLocalDateKey(yesterday);
+  });
+  const [calendarMonth, setCalendarMonth] = useState(() => {
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    return new Date(yesterday.getFullYear(), yesterday.getMonth(), 1);
+  });
   const [documents, setDocuments] = useState(SEED_DOCUMENTS);
   const [reviews, setReviews] = useState(SEED_REVIEWS);
   const [offboarding, setOffboarding] = useState(SEED_OFFBOARDING);
@@ -412,6 +424,69 @@ export default function HRDashboard() {
   }
 
   const today = getLocalDateKey();
+  const attendanceCalendarDataAvailable =
+    attendanceLoaded && employeeLeavesLoaded && !attendanceError && !employeeLeaveError;
+  const getDayRoster = (dateKey: string) => {
+    const presentEmployeeIds = new Set(
+      localAttendanceRecords
+        .filter((record) => record.date === dateKey)
+        .map((record) => record.employeeId)
+    );
+    const requestsForDay = employeeLeaveRequests.filter(
+      (request) => request.startDate <= dateKey && request.endDate >= dateKey
+    );
+    const approvedRequests = requestsForDay.filter((request) => request.status === 'Approved');
+    const pendingRequests = requestsForDay.filter((request) => request.status === 'Pending');
+    const roster = appEmployees.map((employee) => {
+      const employeeApprovedRequests = approvedRequests.filter(
+        (request) => request.employeeId === employee.id
+      );
+      const status = presentEmployeeIds.has(employee.id)
+        ? 'Present'
+        : employeeApprovedRequests.some((request) => request.leaveType === 'Weekly Off')
+        ? 'Weekly Off'
+        : employeeApprovedRequests.length
+        ? 'On Leave'
+        : 'Absent';
+      return { employee, status };
+    });
+    const requests = appEmployees.flatMap((employee) =>
+      pendingRequests
+        .filter((request) => request.employeeId === employee.id)
+        .map((request) => ({ employee, request }))
+    );
+
+    return {
+      present: roster.filter((entry) => entry.status === 'Present'),
+      weeklyOff: roster.filter((entry) => entry.status === 'Weekly Off'),
+      onLeave: roster.filter((entry) => entry.status === 'On Leave'),
+      absent: roster.filter((entry) => entry.status === 'Absent'),
+      pendingRequests: requests,
+    };
+  };
+  const selectedDayRoster =
+    attendanceCalendarDataAvailable && selectedAttendanceDate <= today
+      ? getDayRoster(selectedAttendanceDate)
+      : null;
+  const calendarYear = calendarMonth.getFullYear();
+  const calendarMonthIndex = calendarMonth.getMonth();
+  const calendarDayCount = new Date(calendarYear, calendarMonthIndex + 1, 0).getDate();
+  const calendarStartOffset = new Date(calendarYear, calendarMonthIndex, 1).getDay();
+  const isFutureMonth =
+    calendarYear > new Date().getFullYear() ||
+    (calendarYear === new Date().getFullYear() && calendarMonthIndex > new Date().getMonth());
+  const changeCalendarMonth = (offset: number) => {
+    setCalendarMonth((month) => new Date(month.getFullYear(), month.getMonth() + offset, 1));
+  };
+  const formatAttendanceDate = (dateKey: string) => {
+    const [year, month, day] = dateKey.split('-').map(Number);
+    return new Date(year, month - 1, day).toLocaleDateString(undefined, {
+      weekday: 'long',
+      month: 'long',
+      day: 'numeric',
+      year: 'numeric',
+    });
+  };
   const localAttendanceAsDemo: Array<Attendance & { checkInTime?: string }> = localAttendanceRecords
     .filter((record) => record.date === today)
     .map((record) => ({
@@ -666,6 +741,183 @@ export default function HRDashboard() {
             <section className={`${cardClass} p-4 sm:p-5`}><h2 className="text-sm font-bold text-slate-900 dark:text-white">Employee strength by department</h2><p className="mt-1 text-xs text-slate-500">Calculated from local demo profiles.</p><div className="mt-4 space-y-3">{Object.entries(deptCounts).length ? Object.entries(deptCounts).map(([department, count]) => <div key={department} className="flex items-center justify-between gap-3 rounded-lg bg-slate-50 px-3 py-2.5 dark:bg-slate-800/60"><span className="text-sm text-slate-700 dark:text-slate-200">{department}</span><Badge tone="violet">{count}</Badge></div>) : <EmptyState>No department data available.</EmptyState>}</div></section>
             <section className={`${cardClass} p-4 sm:p-5`}><h2 className="text-sm font-bold text-slate-900 dark:text-white">Attendance and leave snapshot</h2><p className="mt-1 text-xs text-slate-500">Summaries include today&apos;s browser attendance records and employee-submitted requests.</p><div className="mt-4 space-y-3"><div className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2.5 dark:bg-slate-800/60"><span className="text-sm text-slate-700 dark:text-slate-200">Present entries today</span><Badge tone="green">{combinedAttendance.filter((item) => item.date === today && item.status === 'Present').length}</Badge></div><div className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2.5 dark:bg-slate-800/60"><span className="text-sm text-slate-700 dark:text-slate-200">Absent entries</span><Badge tone="amber">{combinedAttendance.filter((item) => item.status === 'Absent').length}</Badge></div><div className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2.5 dark:bg-slate-800/60"><span className="text-sm text-slate-700 dark:text-slate-200">Approved leave days</span><Badge tone="violet">{approvedLeaveDays}</Badge></div><div className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2.5 dark:bg-slate-800/60"><span className="text-sm text-slate-700 dark:text-slate-200">Employee requests</span><Badge tone="violet">{employeeLeaveRequests.length}</Badge></div></div></section>
           </div>
+          <section className={`${cardClass} p-4 sm:p-5`} aria-labelledby="day-wise-attendance-heading">
+            <div className="mb-4">
+              <h2 id="day-wise-attendance-heading" className="text-sm font-bold text-slate-900 dark:text-white">Day-wise attendance</h2>
+              <p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">
+                Actual app employees and browser-local self-marked attendance. Present marks take precedence over approved leave; pending requests are listed separately.
+              </p>
+            </div>
+            <div className="grid gap-5 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]">
+              <div>
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-100">Attendance calendar</h3>
+                  <div role="group" aria-label="Calendar month navigation" className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => changeCalendarMonth(-1)}
+                      aria-label="Previous month"
+                      className="grid h-9 w-9 place-items-center rounded-lg border border-slate-200 text-slate-600 transition hover:border-violet-300 hover:text-violet-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 dark:border-slate-700 dark:text-slate-300 dark:hover:text-violet-300"
+                    >
+                      <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                    <p aria-live="polite" className="min-w-32 text-center text-sm font-semibold text-slate-800 dark:text-slate-100">
+                      {calendarMonth.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => changeCalendarMonth(1)}
+                      aria-label="Next month"
+                      disabled={isFutureMonth || (calendarYear === new Date().getFullYear() && calendarMonthIndex === new Date().getMonth())}
+                      className="grid h-9 w-9 place-items-center rounded-lg border border-slate-200 text-slate-600 transition hover:border-violet-300 hover:text-violet-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:text-slate-300 dark:hover:text-violet-300"
+                    >
+                      <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+                <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400" aria-hidden="true">
+                  {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day) => <span key={day} className="py-1">{day}</span>)}
+                </div>
+                <div className="grid grid-cols-7 gap-1" aria-label="Attendance calendar dates">
+                  {Array.from({ length: calendarStartOffset }, (_, index) => (
+                    <span key={`empty-${index}`} aria-hidden="true" className="min-h-[76px]" />
+                  ))}
+                  {Array.from({ length: calendarDayCount }, (_, index) => {
+                    const date = new Date(calendarYear, calendarMonthIndex, index + 1);
+                    const dateKey = getLocalDateKey(date);
+                    const isFutureDate = dateKey > today;
+                    const isSelected = dateKey === selectedAttendanceDate;
+                    const dayRoster = !isFutureDate && attendanceCalendarDataAvailable ? getDayRoster(dateKey) : null;
+                    const dayCountsLabel = dayRoster
+                      ? `, ${dayRoster.present.length} present, ${dayRoster.weeklyOff.length} weekly off, ${dayRoster.onLeave.length} on leave, ${dayRoster.absent.length} absent`
+                      : '';
+                    return (
+                      <button
+                        key={dateKey}
+                        type="button"
+                        onClick={() => setSelectedAttendanceDate(dateKey)}
+                        disabled={isFutureDate}
+                        aria-label={`${formatAttendanceDate(dateKey)}${dayCountsLabel}${isFutureDate ? ', future date not selectable' : ''}`}
+                        aria-pressed={isSelected}
+                        aria-current={dateKey === today ? 'date' : undefined}
+                        className={`min-h-[76px] min-w-0 rounded-lg border p-1 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 ${
+                          isSelected
+                            ? 'border-violet-500 bg-violet-50 ring-1 ring-violet-300 dark:border-violet-500 dark:bg-violet-950/40 dark:ring-violet-800'
+                            : isFutureDate
+                            ? 'cursor-not-allowed border-slate-100 bg-slate-50/70 text-slate-300 dark:border-slate-800 dark:bg-slate-950/40 dark:text-slate-700'
+                            : 'border-slate-200 bg-white text-slate-700 hover:border-violet-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-violet-700'
+                        }`}
+                      >
+                        <span className="block text-xs font-semibold">{index + 1}</span>
+                        {dayRoster && (
+                          <span aria-hidden="true" className="mt-1 grid grid-cols-2 gap-x-0.5 gap-y-0.5 text-[9px] leading-3">
+                            <span className="truncate font-semibold text-emerald-700 dark:text-emerald-300">P{dayRoster.present.length}</span>
+                            <span className="truncate font-semibold text-sky-700 dark:text-sky-300">W{dayRoster.weeklyOff.length}</span>
+                            <span className="truncate font-semibold text-violet-700 dark:text-violet-300">L{dayRoster.onLeave.length}</span>
+                            <span className="truncate font-semibold text-rose-700 dark:text-rose-300">A{dayRoster.absent.length}</span>
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-slate-600 dark:text-slate-400" aria-label="Calendar status legend">
+                  <span><span className="font-bold text-emerald-700 dark:text-emerald-300">P</span> Present</span>
+                  <span><span className="font-bold text-sky-700 dark:text-sky-300">W</span> Weekly Off</span>
+                  <span><span className="font-bold text-violet-700 dark:text-violet-300">L</span> On Leave</span>
+                  <span><span className="font-bold text-rose-700 dark:text-rose-300">A</span> Absent</span>
+                </div>
+              </div>
+              <div className="min-w-0">
+                <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-100">Selected day</h3>
+                <p aria-live="polite" className="mt-1 text-xs text-slate-500 dark:text-slate-400">{formatAttendanceDate(selectedAttendanceDate)}</p>
+                {!attendanceLoaded || !employeeLeavesLoaded ? (
+                  <p role="status" className="mt-4 rounded-lg bg-slate-50 px-3 py-3 text-sm text-slate-600 dark:bg-slate-800/60 dark:text-slate-300">Loading attendance and leave data…</p>
+                ) : !attendanceCalendarDataAvailable ? (
+                  <p role="alert" className="mt-4 rounded-lg border border-rose-200 bg-rose-50 px-3 py-3 text-sm leading-5 text-rose-800 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-200">The day-wise report is unavailable because browser-local attendance or leave data could not be read. Counts are withheld so missing data is not reported as absence.</p>
+                ) : !selectedDayRoster ? (
+                  <p role="alert" className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-3 text-sm text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">Future dates cannot be reported.</p>
+                ) : (
+                  <>
+                    <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                      <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-700 dark:bg-slate-800/60">
+                        <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Total employees</p>
+                        <p className="mt-1 text-lg font-bold text-slate-900 dark:text-white">{appEmployees.length}</p>
+                      </div>
+                      <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 dark:border-rose-900/70 dark:bg-rose-950/30">
+                        <p className="text-[11px] font-medium text-rose-800 dark:text-rose-300">Absent</p>
+                        <p className="mt-1 text-lg font-bold text-rose-800 dark:text-rose-200">{selectedDayRoster.absent.length}</p>
+                      </div>
+                      <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 dark:border-emerald-900/70 dark:bg-emerald-950/30">
+                        <p className="text-[11px] font-medium text-emerald-800 dark:text-emerald-300">Present</p>
+                        <p className="mt-1 text-lg font-bold text-emerald-800 dark:text-emerald-200">{selectedDayRoster.present.length}</p>
+                      </div>
+                      <div className="rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 dark:border-sky-900/70 dark:bg-sky-950/30">
+                        <p className="text-[11px] font-medium text-sky-800 dark:text-sky-300">Weekly Off</p>
+                        <p className="mt-1 text-lg font-bold text-sky-800 dark:text-sky-200">{selectedDayRoster.weeklyOff.length}</p>
+                      </div>
+                      <div className="rounded-lg border border-violet-200 bg-violet-50 px-3 py-2 dark:border-violet-900/70 dark:bg-violet-950/30">
+                        <p className="text-[11px] font-medium text-violet-800 dark:text-violet-300">On Leave</p>
+                        <p className="mt-1 text-lg font-bold text-violet-800 dark:text-violet-200">{selectedDayRoster.onLeave.length}</p>
+                      </div>
+                    </div>
+                    {appEmployees.length === 0 ? (
+                      <p className="mt-4 rounded-lg border border-dashed border-slate-200 px-3 py-5 text-center text-sm text-slate-500 dark:border-slate-700 dark:text-slate-400">No app employees are available for this report.</p>
+                    ) : (
+                      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                        {([
+                          { label: 'Present', tone: 'green', entries: selectedDayRoster.present },
+                          { label: 'Weekly Off', tone: 'slate', entries: selectedDayRoster.weeklyOff },
+                          { label: 'On Leave', tone: 'violet', entries: selectedDayRoster.onLeave },
+                          { label: 'Absent', tone: 'red', entries: selectedDayRoster.absent },
+                        ] as const).map(({ label, tone, entries }) => (
+                          <section key={label} className="rounded-lg border border-slate-200 p-3 dark:border-slate-700" aria-label={`${label} employees`}>
+                            <div className="mb-2 flex items-center justify-between gap-2">
+                              <h4 className="text-xs font-semibold text-slate-800 dark:text-slate-100">{label}</h4>
+                              <Badge tone={tone}>{entries.length}</Badge>
+                            </div>
+                            {entries.length ? (
+                              <ul className="space-y-2">
+                                {entries.map(({ employee }) => (
+                                  <li key={employee.id} className="min-w-0 border-t border-slate-100 pt-2 first:border-0 first:pt-0 dark:border-slate-800">
+                                    <p className="truncate text-xs font-medium text-slate-800 dark:text-slate-100">{employee.name}</p>
+                                    <p className="mt-0.5 break-all text-[10px] text-slate-500 dark:text-slate-400">Employee ID: {employee.id}</p>
+                                  </li>
+                                ))}
+                              </ul>
+                            ) : (
+                              <p className="text-[11px] text-slate-500 dark:text-slate-400">No employees</p>
+                            )}
+                          </section>
+                        ))}
+                      </div>
+                    )}
+                    <section className="mt-4 rounded-lg border border-amber-200 bg-amber-50/70 p-3 dark:border-amber-900/70 dark:bg-amber-950/20" aria-label="Pending leave requests">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h4 className="text-xs font-semibold text-amber-900 dark:text-amber-200">Pending requests · not counted as approved leave</h4>
+                        <Badge tone="amber">{selectedDayRoster.pendingRequests.length}</Badge>
+                      </div>
+                      {selectedDayRoster.pendingRequests.length ? (
+                        <ul className="mt-2 space-y-2">
+                          {selectedDayRoster.pendingRequests.map(({ employee, request }) => (
+                            <li key={request.id} className="border-t border-amber-200/70 pt-2 first:border-0 first:pt-0 dark:border-amber-900/60">
+                              <p className="text-xs font-medium text-slate-800 dark:text-slate-100">{employee.name} · {request.leaveType}</p>
+                              <p className="mt-0.5 break-words text-[11px] text-slate-600 dark:text-slate-400">
+                                {employee.permanentId || employee.id} · {request.startDate}{request.endDate !== request.startDate ? ` – ${request.endDate}` : ''}
+                                {request.portion ? ` · ${request.portion}` : ''}
+                              </p>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className="mt-2 text-[11px] text-slate-600 dark:text-slate-400">No pending requests cover this date.</p>
+                      )}
+                    </section>
+                  </>
+                )}
+              </div>
+            </div>
+          </section>
           <section className={`${cardClass} p-4 sm:p-5`}>
             <h2 className="text-sm font-bold text-slate-900 dark:text-white">Employee-submitted leave requests</h2>
             <p className="mt-1 text-xs text-slate-500">Includes current browser-local requests and their latest status.</p>
