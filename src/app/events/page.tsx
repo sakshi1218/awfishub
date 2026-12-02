@@ -78,8 +78,8 @@ const DEMO_EVENT_REPORT_DATA: Record<string, DemoEventReport> = {
 
 const getReportButtonClassName = (status: string) => {
   const widthClass =
-    status === 'Ongoing' ? 'w-[57px]' : status === 'Completed' ? 'w-[67px]' : 'w-[65px]';
-  return `inline-flex h-[19px] items-center justify-center gap-1 rounded-full border border-slate-200 bg-white px-1 text-[10px] font-bold text-indigo-600 transition hover:border-indigo-300 hover:bg-indigo-50 dark:border-slate-800 dark:bg-slate-900 dark:text-indigo-400 dark:hover:bg-slate-800 ${widthClass}`;
+    status === 'Ongoing' ? 'min-w-[78px]' : status === 'Completed' ? 'min-w-[88px]' : 'min-w-[84px]';
+  return `inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 text-xs font-bold text-indigo-600 transition hover:border-indigo-300 hover:bg-indigo-50 dark:border-slate-800 dark:bg-slate-900 dark:text-indigo-400 dark:hover:bg-slate-800 ${widthClass}`;
 };
 
 export default function EventsPage() {
@@ -324,7 +324,7 @@ export default function EventsPage() {
                       onKeyDown={(event) => event.stopPropagation()}
                       className={getReportButtonClassName(evt.status)}
                     >
-                      <Download className="h-3 w-3" />
+                      <Download className="h-3.5 w-3.5" />
                       Report
                     </button>
                   </div>
