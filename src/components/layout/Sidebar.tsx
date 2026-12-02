@@ -61,7 +61,7 @@ export default function Sidebar({
     { label: 'Department Budgets', section: 'BUDGETS', icon: Wallet },
     { label: 'Purchases & Costing', section: 'PURCHASES', icon: ShoppingCart },
     { label: 'Employee Allowances', section: 'ALLOWANCES', icon: UserRound },
-    { label: 'Rent & GST', section: 'RENT_GST', icon: Landmark },
+    { label: 'Rent Management', section: 'RENT', icon: Landmark },
     { label: 'Expense Claims', section: 'CLAIMS', icon: Receipt },
     { label: 'Recurring Bills', section: 'BILLS', icon: BadgeDollarSign },
     { label: 'Approvals', section: 'APPROVALS', icon: CheckCircle2 },
