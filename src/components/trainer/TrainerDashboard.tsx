@@ -5,7 +5,6 @@ import { useMemo, useState, type ReactNode } from 'react';
 import {
   ArrowRight,
   ArrowLeft,
-  BarChart3,
   BookOpen,
   CalendarDays,
   CheckCircle2,
@@ -20,22 +19,8 @@ import {
 import DashboardTabs from '@/components/shared/DashboardTabs';
 import { PageHeader } from '@/components/shared/PageHeader';
 import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Cell,
-  Legend,
-  Line,
-  LineChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts';
-import {
   DEMO_TODAY,
   demoAssessmentEvaluationProgress,
-  demoAttendanceTrend,
   demoBatches,
   demoFaculty,
   demoStudents,
@@ -49,9 +34,9 @@ type WorkloadFilter = 'All workloads' | 'Balanced' | 'Busy' | 'High';
 const trainerTabs: TrainerTab[] = ['Overview', 'Workload', 'Sessions', 'Batches', 'Performance'];
 const dashboardTabs = [
   { id: 'team', label: 'Overview', icon: Users },
+  { id: 'trainer-team', label: 'Trainer Team', icon: Users },
   { id: 'sessions', label: "Today's Sessions", icon: CalendarDays },
   { id: 'batches', label: 'Batches', icon: BookOpen },
-  { id: 'performance', label: 'Performance', icon: BarChart3 },
   { id: 'attention', label: 'Attention Required', icon: ClipboardCheck },
 ] as const;
 const daysToMillis = 24 * 60 * 60 * 1000;
@@ -369,30 +354,9 @@ export default function TrainerDashboard() {
   const batchesNeedingAttention = batchMetrics.filter(
     ({ batch, health }) => batch.status === 'Active' && health !== 'On Track'
   ).length;
-  const performanceRows = demoFaculty.map((trainer) => ({
-    trainer: trainer.name.split(' ')[0],
-    assigned: getTrainerMetrics(trainer.id).assignedSessions.length,
-    conducted: getTrainerMetrics(trainer.id).conductedSessions.length,
-    completion: getTrainerMetrics(trainer.id).assignedSessions.length
-      ? Math.round(
-          (getTrainerMetrics(trainer.id).conductedSessions.length /
-            getTrainerMetrics(trainer.id).assignedSessions.length) *
-            100
-        )
-      : 0,
-    workload: getTrainerMetrics(trainer.id).workloadScore,
-    progress: getTrainerMetrics(trainer.id).averageProgress,
-  }));
   const averageAttendance = activeStudents.length
     ? Math.round(activeStudents.reduce((total, student) => total + student.attendance, 0) / activeStudents.length)
     : 0;
-  const averageStudentProgress = activeStudents.length
-    ? Math.round(activeStudents.reduce((total, student) => total + student.progress, 0) / activeStudents.length)
-    : 0;
-  const averageEvaluationRate = demoAssessmentEvaluationProgress.reduce(
-    (total, entry) => total + entry.evaluated,
-    0
-  ) / demoAssessmentEvaluationProgress.reduce((total, entry) => total + entry.assigned, 0);
   const interventions = demoStudents.flatMap((student) => {
     if (student.status === 'Upcoming' || student.status === 'Completed') return [];
     const reasons = [
@@ -429,22 +393,10 @@ export default function TrainerDashboard() {
       <PageHeader title="Trainer Workspace" subtitle="Training delivery, batch health, learner outcomes and trainer workload." icon={BookOpen} actions={<><Link href="/departments" className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 transition hover:border-violet-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"><ArrowLeft className="h-4 w-4" /> Back</Link><Link href="/trainer/schedule" className="inline-flex items-center justify-center gap-2 rounded-xl bg-violet-600 px-3.5 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-violet-700"><CalendarDays className="h-4 w-4" /> View schedule</Link></>} />
 
       <DashboardTabs id="trainer-dashboard" ariaLabel="Trainer dashboard sections" tabs={dashboardTabs} value={activeDashboardTab} onChange={setActiveDashboardTab}>
-      {activeDashboardTab === 'team' && <>
-      <MetricSummary items={[{ label: 'Active trainers', value: activeTrainers, icon: Users, tone: 'violet' }, { label: 'Active batches', value: activeBatches.length, icon: BookOpen, tone: 'blue', onClick: () => setActiveDashboardTab('batches') }, { label: 'Learners', value: activeStudents.length, icon: GraduationCap, tone: 'emerald', onClick: () => setActiveDashboardTab('batches') }, { label: 'Today', value: todaySessions.length, icon: CalendarDays, tone: 'amber', onClick: () => setActiveDashboardTab('sessions') }, { label: 'Attendance', value: `${averageAttendance}%`, icon: CheckCircle2, tone: 'blue', onClick: () => setActiveDashboardTab('batches') }, { label: 'Pending reports', value: pendingReports, icon: ClipboardCheck, tone: 'rose', onClick: () => setActiveDashboardTab('sessions') }]} />
-      <Panel
-        title="Trainer Team Sessions"
-        subtitle="Today’s training delivery at a glance."
-        id="trainer-sessions"
-        className="hidden min-h-[320px]"
-        action={<button type="button" onClick={() => setActiveDashboardTab('sessions')} className="text-xs font-semibold text-violet-700 hover:text-violet-900 dark:text-violet-300">View all sessions <ArrowRight className="ml-1 inline h-3.5 w-3.5" /></button>}
-      >
-        <div className="divide-y divide-slate-100 dark:divide-slate-800">
-          {todaySessions.length ? todaySessions.map((session) => <SessionRow key={session.id} session={session} />) : <p className="p-10 text-center text-sm text-slate-500">No sessions scheduled today.</p>}
-        </div>
-      </Panel>
-      <Panel
+      {activeDashboardTab === 'team' && <MetricSummary items={[{ label: 'Active trainers', value: activeTrainers, icon: Users, tone: 'violet' }, { label: 'Active batches', value: activeBatches.length, icon: BookOpen, tone: 'blue', onClick: () => setActiveDashboardTab('batches') }, { label: 'Learners', value: activeStudents.length, icon: GraduationCap, tone: 'emerald', onClick: () => setActiveDashboardTab('batches') }, { label: 'Today', value: todaySessions.length, icon: CalendarDays, tone: 'amber', onClick: () => setActiveDashboardTab('sessions') }, { label: 'Attendance', value: `${averageAttendance}%`, icon: CheckCircle2, tone: 'blue', onClick: () => setActiveDashboardTab('batches') }, { label: 'Pending reports', value: pendingReports, icon: ClipboardCheck, tone: 'rose', onClick: () => setActiveDashboardTab('sessions') }]} />}
+      {activeDashboardTab === 'trainer-team' && <Panel
         title="Trainer team"
-        subtitle="Workload combines active batches, scheduled sessions and priority-weighted open work—not task count alone."
+        subtitle="Trainer assignments and weighted workload."
         id="trainer-team"
       >
         <div className="flex flex-col gap-3 border-b border-slate-100 p-4 dark:border-slate-800 sm:flex-row">
@@ -459,14 +411,62 @@ export default function TrainerDashboard() {
             <option>All workloads</option><option>Balanced</option><option>Busy</option><option>High</option>
           </select>
         </div>
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[1100px] text-left text-[10px]">
+        <div className="space-y-3 p-4 xl:hidden">
+          {filteredTrainers.map((trainer) => {
+            const metrics = getTrainerMetrics(trainer.id);
+            return (
+              <article key={trainer.id} className="rounded-xl border border-slate-200 p-3 dark:border-slate-800">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <button
+                    type="button"
+                    onClick={() => { setSelectedTrainerId(trainer.id); setSelectedTab('Overview'); }}
+                    className="min-w-0 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500"
+                    aria-label={`Open ${trainer.name} details`}
+                  >
+                    <span className="block text-base font-bold text-slate-900 dark:text-white">{trainer.name}</span>
+                    <span className="mt-1 block text-xs text-slate-500">{trainer.designation} · {trainer.expertise}</span>
+                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge tone={metrics.workload === 'High' ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300' : metrics.workload === 'Busy' ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300' : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'}>
+                      {metrics.workload} · {metrics.workloadScore}%
+                    </Badge>
+                    <Badge tone={trainer.status === 'Assigned' ? 'bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300' : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'}>
+                      {trainer.status}
+                    </Badge>
+                  </div>
+                </div>
+                <dl className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  <div className="rounded-lg bg-slate-50 px-3 py-2 dark:bg-slate-800/60">
+                    <dt className="text-[10px] text-slate-500 dark:text-slate-400">Active batches</dt>
+                    <dd className="mt-1 text-sm font-semibold text-slate-900 dark:text-white">{metrics.activeBatches.length}</dd>
+                  </div>
+                  <div className="rounded-lg bg-slate-50 px-3 py-2 dark:bg-slate-800/60">
+                    <dt className="text-[10px] text-slate-500 dark:text-slate-400">Sessions</dt>
+                    <dd className="mt-1 text-xs font-semibold text-slate-900 dark:text-white">{metrics.conductedSessions.length} conducted · {metrics.scheduledSessions.length} scheduled</dd>
+                  </div>
+                  <div className="rounded-lg bg-slate-50 px-3 py-2 dark:bg-slate-800/60">
+                    <dt className="text-[10px] text-slate-500 dark:text-slate-400">Open work</dt>
+                    <dd className="mt-1 text-xs font-semibold text-slate-900 dark:text-white">
+                      {metrics.pendingWork.length} pending
+                      {metrics.overdueWork.length > 0 && <span className="ml-1 text-rose-700 dark:text-rose-300">· {metrics.overdueWork.length} overdue</span>}
+                    </dd>
+                  </div>
+                </dl>
+              </article>
+            );
+          })}
+          {!filteredTrainers.length && <p className="rounded-xl bg-slate-50 px-4 py-8 text-center text-xs text-slate-500 dark:bg-slate-800/60">No trainers match these filters.</p>}
+        </div>
+        <div className="hidden overflow-x-auto xl:block">
+          <table className="w-full min-w-[900px] text-left text-xs">
             <thead className="bg-slate-50 text-slate-500 dark:bg-slate-950/60">
               <tr>
-                <th className="px-4 py-3 font-semibold">Trainer</th><th className="px-3 py-3 font-semibold">Active batches</th>
-                <th className="px-3 py-3 font-semibold">Assigned students</th><th className="px-3 py-3 font-semibold">Sessions conducted</th>
-                <th className="px-3 py-3 font-semibold">Sessions scheduled</th><th className="px-3 py-3 font-semibold">Pending work</th>
-                <th className="px-3 py-3 font-semibold">Overdue</th><th className="px-3 py-3 font-semibold">Workload</th><th className="px-3 py-3 font-semibold">Status</th>
+                <th className="px-4 py-3 font-semibold">Trainer</th>
+                <th className="px-3 py-3 font-semibold">Active batches</th>
+                <th className="px-3 py-3 font-semibold">Sessions</th>
+                <th className="px-3 py-3 font-semibold">Open work</th>
+                <th className="px-3 py-3 font-semibold">Workload</th>
+                <th className="px-3 py-3 font-semibold">Status</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -476,28 +476,31 @@ export default function TrainerDashboard() {
                   <tr key={trainer.id} className="hover:bg-violet-50/50 dark:hover:bg-violet-950/20">
                     <td className="px-4 py-3">
                       <button type="button" onClick={() => { setSelectedTrainerId(trainer.id); setSelectedTab('Overview'); }} className="text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500" aria-label={`Open ${trainer.name} details`}>
-                        <span className="block font-bold text-slate-900 dark:text-white">{trainer.name}</span>
-                        <span className="mt-1 block text-slate-500">{trainer.designation} · {trainer.expertise}</span>
+                        <span className="block text-sm font-bold text-slate-900 dark:text-white">{trainer.name}</span>
+                        <span className="mt-1 block text-xs text-slate-500">{trainer.designation} · {trainer.expertise}</span>
                       </button>
                     </td>
                     <td className="px-3 py-3 text-slate-700 dark:text-slate-200">{metrics.activeBatches.length}</td>
-                    <td className="px-3 py-3 text-slate-700 dark:text-slate-200">{metrics.students.length}</td>
-                    <td className="px-3 py-3 text-slate-700 dark:text-slate-200">{metrics.conductedSessions.length}</td>
-                    <td className="px-3 py-3 text-slate-700 dark:text-slate-200">{metrics.scheduledSessions.length}</td>
-                    <td className="px-3 py-3 text-slate-700 dark:text-slate-200">{metrics.pendingWork.length}</td>
-                    <td className="px-3 py-3">{metrics.overdueWork.length ? <Badge tone="bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">{metrics.overdueWork.length} overdue</Badge> : <span className="text-slate-500">0</span>}</td>
+                    <td className="px-3 py-3 text-slate-700 dark:text-slate-200">{metrics.conductedSessions.length} conducted · {metrics.scheduledSessions.length} scheduled</td>
+                    <td className="px-3 py-3 text-slate-700 dark:text-slate-200">
+                      {metrics.pendingWork.length} pending
+                      {metrics.overdueWork.length > 0 && <span className="ml-1 font-semibold text-rose-700 dark:text-rose-300">· {metrics.overdueWork.length} overdue</span>}
+                    </td>
                     <td className="px-3 py-3"><div className="flex items-center gap-2"><Badge tone={metrics.workload === 'High' ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300' : metrics.workload === 'Busy' ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300' : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'}>{metrics.workload}</Badge><span className="text-slate-500">{metrics.workloadScore}%</span></div></td>
                     <td className="px-3 py-3"><Badge tone={trainer.status === 'Assigned' ? 'bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300' : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'}>{trainer.status}</Badge></td>
                   </tr>
                 );
               })}
-              {!filteredTrainers.length && <tr><td colSpan={9} className="px-4 py-8 text-center text-xs text-slate-500">No trainers match these filters.</td></tr>}
+              {!filteredTrainers.length && <tr><td colSpan={6} className="px-4 py-8 text-center text-xs text-slate-500">No trainers match these filters.</td></tr>}
             </tbody>
           </table>
         </div>
-        <p className="px-4 pb-4 text-[10px] text-slate-500">Workload estimate: active batch (20 points), scheduled sessions in 7 days (10 each), open work by priority (5 points per priority point); capped at 100.</p>
-      </Panel>
-      <Panel
+        <details className="border-t border-slate-100 px-4 py-3 dark:border-slate-800">
+          <summary className="cursor-pointer text-[11px] font-semibold text-slate-600 dark:text-slate-300">How workload is scored</summary>
+          <p className="mt-2 text-[10px] leading-4 text-slate-500">Active batch: 20 points; sessions scheduled in 7 days: 10 points each; open work: 5 points per priority point. Score is capped at 100.</p>
+        </details>
+      </Panel>}
+      {activeDashboardTab === 'team' && <Panel
         title="Trainer Team Sessions"
         subtitle="Today's training delivery at a glance."
         id="trainer-sessions-main"
@@ -507,8 +510,7 @@ export default function TrainerDashboard() {
         <div className="divide-y divide-slate-100 dark:divide-slate-800">
           {todaySessions.length ? todaySessions.map((session) => <SessionRow key={session.id} session={session} />) : <p className="p-10 text-center text-sm text-slate-500">No sessions scheduled today.</p>}
         </div>
-      </Panel>
-      </>}
+      </Panel>}
 
       {activeDashboardTab === 'sessions' && <Panel title="Today's sessions" subtitle="Delivery status and follow-up are shown separately so scheduled sessions are not counted as completed." id="sessions">
         <div className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -540,73 +542,6 @@ export default function TrainerDashboard() {
               </article>
             );
           })}
-        </div>
-      </Panel>}
-
-      {activeDashboardTab === 'performance' && <Panel title="Delivery & outcomes" subtitle="Key trainer performance indicators." id="performance">
-        <div className="grid gap-4 p-4 lg:grid-cols-2">
-          <div className="hidden rounded-xl border border-slate-100 p-3 dark:border-slate-800">
-            <h3 className="px-2 pt-1 text-xs font-semibold text-slate-800 dark:text-slate-200">Sessions assigned vs conducted · completion rate</h3>
-            <div className="h-64 w-full pt-2">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={performanceRows} margin={{ top: 8, right: 12, left: -18, bottom: 28 }}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                  <XAxis dataKey="trainer" tick={{ fontSize: 10 }} angle={-15} textAnchor="end" />
-                  <YAxis allowDecimals={false} tick={{ fontSize: 10 }} />
-                  <Tooltip /><Legend wrapperStyle={{ fontSize: 10 }} />
-                  <Bar dataKey="assigned" name="Sessions assigned" fill="#c4b5fd" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="conducted" name="Sessions conducted" fill="#7c3aed" radius={[4, 4, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-            <p className="px-2 text-[10px] text-slate-500">{performanceRows.map((row) => `${row.trainer}: ${row.completion}%`).join(' · ')}</p>
-          </div>
-          <div className="hidden rounded-xl border border-slate-100 p-3 dark:border-slate-800">
-            <h3 className="px-2 pt-1 text-xs font-semibold text-slate-800 dark:text-slate-200">Attendance trend · weekly</h3>
-            <div className="h-64 w-full pt-2">
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={demoAttendanceTrend} margin={{ top: 8, right: 12, left: -18, bottom: 4 }}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                  <XAxis dataKey="week" tick={{ fontSize: 10 }} />
-                  <YAxis domain={[0, 100]} unit="%" tick={{ fontSize: 10 }} />
-                  <Tooltip formatter={(value) => [`${value}%`, 'Attendance']} />
-                  <Line type="monotone" dataKey="attendance" stroke="#2563eb" strokeWidth={3} dot={{ r: 3 }} />
-                </LineChart>
-              </ResponsiveContainer>
-            </div>
-            <p className="px-2 text-[10px] text-slate-500">Active student attendance average: {averageAttendance}%</p>
-          </div>
-          <div className="hidden rounded-xl border border-slate-100 p-3 dark:border-slate-800">
-            <h3 className="px-2 pt-1 text-xs font-semibold text-slate-800 dark:text-slate-200">Workload distribution · weighted estimate</h3>
-            <div className="h-64 w-full pt-2">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={performanceRows} margin={{ top: 8, right: 12, left: -18, bottom: 28 }}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                  <XAxis dataKey="trainer" tick={{ fontSize: 10 }} angle={-15} textAnchor="end" />
-                  <YAxis domain={[0, 100]} unit="%" tick={{ fontSize: 10 }} />
-                  <Tooltip formatter={(value) => [`${value}%`, 'Weighted workload']} />
-                  <Bar dataKey="workload" name="Weighted workload" radius={[4, 4, 0, 0]}>
-                    {performanceRows.map((row) => <Cell key={row.trainer} fill={row.workload >= 66 ? '#e11d48' : row.workload >= 36 ? '#d97706' : '#7c3aed'} />)}
-                  </Bar>
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          </div>
-          <div className="rounded-xl border border-slate-100 p-4 dark:border-slate-800">
-            <h3 className="text-xs font-semibold text-slate-800 dark:text-slate-200">Delivery & outcomes</h3>
-            <div className="mt-4 grid grid-cols-2 gap-3">
-              <div className="rounded-lg bg-violet-50 p-3 dark:bg-violet-950/30"><p className="text-[10px] text-slate-500">Report completion</p><p className="mt-1 text-xl font-bold text-violet-700 dark:text-violet-300">{demoTrainerSessions.filter((session) => session.status === 'Completed' && session.reportSubmitted).length}/{demoTrainerSessions.filter((session) => session.status === 'Completed').length}</p></div>
-              <div className="rounded-lg bg-blue-50 p-3 dark:bg-blue-950/30"><p className="text-[10px] text-slate-500">Evaluation completion</p><p className="mt-1 text-xl font-bold text-blue-700 dark:text-blue-300">{Math.round(averageEvaluationRate * 100)}%</p></div>
-              <div className="rounded-lg bg-emerald-50 p-3 dark:bg-emerald-950/30"><p className="text-[10px] text-slate-500">Average learner progress</p><p className="mt-1 text-xl font-bold text-emerald-700 dark:text-emerald-300">{averageStudentProgress}%</p></div>
-              <div className="rounded-lg bg-amber-50 p-3 dark:bg-amber-950/30"><p className="text-[10px] text-slate-500">Training hours delivered</p><p className="mt-1 text-xl font-bold text-amber-700 dark:text-amber-300">{demoTrainerSessions.filter((session) => session.status === 'Completed').reduce((total, session) => total + session.durationHours, 0)} hrs</p></div>
-            </div>
-            <div className="mt-4 space-y-2">
-              {demoAssessmentEvaluationProgress.map((row) => {
-                const rate = Math.round((row.evaluated / row.assigned) * 100);
-                return <div key={row.trainer}><div className="flex justify-between text-[10px] text-slate-500"><span>{row.trainer} · evaluations</span><span>{row.evaluated}/{row.assigned}</span></div><div className="mt-1 h-1.5 rounded-full bg-slate-100 dark:bg-slate-800"><div className="h-full rounded-full bg-blue-600" style={{ width: `${rate}%` }} /></div></div>;
-              })}
-            </div>
-          </div>
         </div>
       </Panel>}
 
