@@ -20,6 +20,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Sparkles,
+  Clock3,
 } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 
@@ -46,8 +47,10 @@ export default function Sidebar({
   ).length;
 
   const navItems = [
-    { label: 'MindLyftAI Verticals', href: '/overview', icon: LayoutDashboard, visible: true },
+    { label: 'MindLyft Verticals', href: '/overview', icon: LayoutDashboard, visible: true },
     { label: 'My Tasks', href: '/my-tasks', icon: ListTodo, visible: !isChairperson },
+    { label: 'My Attendance', href: '/attendance', icon: Clock3, visible: !isChairperson },
+    { label: 'My Leave', href: '/leave', icon: CalendarDays, visible: !isChairperson },
     { label: 'Task Management', href: '/tasks', icon: CheckSquare, visible: isChairperson || isDirector || isOperationHead },
     { label: 'Employees', href: '/employees', icon: Users, visible: true },
     { label: 'Department Dashboard', href: '/departments', icon: Building2, visible: true },
@@ -73,8 +76,8 @@ export default function Sidebar({
     { label: 'Settings & Roles', href: '/settings', icon: Settings, visible: true },
   ];
   const overviewNavItems: typeof navItems = [
-    { label: 'MindLyftAI Verticals', href: '/overview', icon: LayoutDashboard, visible: true },
-    { label: 'MindLyftAI Employees', href: '/overall-employees', icon: Users, visible: true },
+    { label: 'MindLyft Verticals', href: '/overview', icon: LayoutDashboard, visible: true },
+    { label: 'MindLyft Employee', href: '/overall-employees', icon: Users, visible: isChairperson },
   ];
   const isPodcastWorkspace = pathname === '/podcast' || pathname.startsWith('/podcast/');
   const useWorkspaceSidebar = showBusinessPillarsSidebar || isPodcastWorkspace;

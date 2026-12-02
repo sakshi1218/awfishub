@@ -58,6 +58,8 @@ function emptyFDP(): Omit<FDPSession, 'id'> {
     assignedEmployee: '',
     assignedEmployeeId: 'AWF-EMP-002',
     tpoContact: '',
+    visitedBy: '',
+    materialsTaken: '',
     facultyDetails: '',
     proposedOffering: '',
     expectedParticipants: 0,
@@ -169,7 +171,7 @@ function AddEditDrawer({
               <input type="date" className={inputCls} value={form.actualDate || ''} onChange={e => set('actualDate', e.target.value)} />
             </div>
             <div>
-              <label className={labelCls}>Assigned Employee *</label>
+              <label className={labelCls}>Company Coordinator *</label>
               <select required className={inputCls} value={form.assignedEmployee} onChange={e => set('assignedEmployee', e.target.value)}>
                 <option value="">Select employee</option>
                 {EMPLOYEES.map(emp => <option key={emp} value={emp}>{emp}</option>)}
@@ -180,8 +182,12 @@ function AddEditDrawer({
               <input type="number" min={0} className={inputCls} value={form.expectedParticipants || ''} onChange={e => set('expectedParticipants', parseInt(e.target.value) || 0)} />
             </div>
             <div className="col-span-2">
-              <label className={labelCls}>TPO Contact</label>
-              <input className={inputCls} placeholder="TPO name / phone" value={form.tpoContact || ''} onChange={e => set('tpoContact', e.target.value)} />
+              <label className={labelCls}>Visited By</label>
+              <input className={inputCls} placeholder="Name of the person who visited" value={form.visitedBy || ''} onChange={e => set('visitedBy', e.target.value)} />
+            </div>
+            <div className="col-span-2">
+              <label className={labelCls}>College Contact Person</label>
+              <input className={inputCls} placeholder="College contact name and phone" value={form.tpoContact || ''} onChange={e => set('tpoContact', e.target.value)} />
             </div>
             <div className="col-span-2">
               <label className={labelCls}>Faculty Details</label>
@@ -198,6 +204,10 @@ function AddEditDrawer({
             <div className="col-span-2">
               <label className={labelCls}>Discussion Notes</label>
               <textarea rows={3} className={`${inputCls} resize-none`} placeholder="Key discussion points…" value={form.discussionNotes || ''} onChange={e => set('discussionNotes', e.target.value)} />
+            </div>
+            <div className="col-span-2">
+              <label className={labelCls}>Materials / Handouts Taken</label>
+              <textarea rows={3} className={`${inputCls} resize-y`} placeholder="List brochures, proposals, trainer profiles, or other materials taken…" value={form.materialsTaken || ''} onChange={e => set('materialsTaken', e.target.value)} />
             </div>
             <div>
               <label className={labelCls}>Follow-up Date</label>
@@ -283,7 +293,10 @@ function FDPCard({
             <div className="w-6 h-6 rounded-full bg-gradient-to-br from-violet-400 to-purple-500 flex items-center justify-center text-white text-xs font-bold flex-shrink-0">
               {session.assignedEmployee.charAt(0)}
             </div>
-            <span className="text-xs text-slate-600 truncate">{session.assignedEmployee}</span>
+            <span className="min-w-0">
+              <span className="block text-[10px] text-slate-400 leading-tight">Company coordinator</span>
+              <span className="block text-xs text-slate-600 truncate">{session.assignedEmployee}</span>
+            </span>
           </div>
           {session.expectedParticipants > 0 && (
             <span className="flex items-center gap-1 text-xs text-slate-500">
@@ -358,11 +371,12 @@ function ViewModal({ session, assets, onClose }: { session: FDPSession; assets: 
           <div className="grid grid-cols-2 gap-4">
             {[
               { label: 'Session Type',          value: <SessionTypeBadge type={session.sessionType} /> },
-              { label: 'Assigned Employee',      value: session.assignedEmployee },
+              { label: 'Company Coordinator',    value: session.assignedEmployee },
+              { label: 'Visited By',             value: session.visitedBy || 'Not recorded' },
               { label: 'Proposed Date',          value: fmtDate(session.proposedDate) },
               { label: 'Actual Date',            value: fmtDate(session.actualDate) },
               { label: 'Expected Participants',  value: session.expectedParticipants || '—' },
-              { label: 'TPO Contact',            value: session.tpoContact || '—' },
+              { label: 'College Contact Person', value: session.tpoContact || 'Not recorded' },
               { label: 'Follow-up Date',         value: fmtDate(session.followUpDate) },
               { label: 'Proposal Document',      value: session.proposalDoc ? (
                 <span className="inline-flex items-center gap-1 text-violet-700">
@@ -396,11 +410,18 @@ function ViewModal({ session, assets, onClose }: { session: FDPSession; assets: 
           <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-4">
             <div className="flex items-center justify-between gap-3">
               <div>
-                <p className="text-xs font-semibold text-amber-900">Company assets for this session</p>
+                <p className="text-xs font-semibold text-amber-900">Visit Materials &amp; Resources</p>
                 <p className="mt-1 text-[11px] text-amber-800/80">
-                  Assets currently assigned to {session.assignedEmployee} for the FDP visit.
+                  Handouts and materials taken, plus company equipment assigned for the FDP visit.
                 </p>
               </div>
+            </div>
+            <div className="mt-3 rounded-lg border border-amber-100 bg-white p-3">
+              <p className="text-xs font-semibold text-slate-700">Materials / Handouts Taken</p>
+              <p className="mt-1 text-sm text-slate-600 whitespace-pre-wrap">{session.materialsTaken || 'Not recorded'}</p>
+            </div>
+            <div className="mt-4 flex items-center justify-between gap-3">
+              <p className="text-xs font-semibold text-amber-900">Assigned Company Equipment</p>
               <span className="rounded-full bg-amber-100 px-2.5 py-1 text-[10px] font-bold text-amber-800">
                 {assignedAssets.length} {assignedAssets.length === 1 ? 'asset' : 'assets'}
               </span>
@@ -424,7 +445,7 @@ function ViewModal({ session, assets, onClose }: { session: FDPSession; assets: 
               </div>
             ) : (
               <p className="mt-3 rounded-lg border border-dashed border-amber-200 bg-white/70 p-3 text-xs italic text-amber-900/70">
-                No company assets are currently assigned to this session coordinator.
+                No company equipment is currently assigned to this session coordinator.
               </p>
             )}
           </div>
@@ -602,7 +623,7 @@ export default function FDPSessions({ onViewCollege }: { onViewCollege: (college
           </svg>
           <input
             className="w-full pl-10 pr-4 py-2 border border-slate-200 rounded-xl text-sm bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-violet-400 placeholder-slate-400"
-            placeholder="Search by college, session, employee…"
+            placeholder="Search by college, session, coordinator…"
             value={search}
             onChange={e => setSearch(e.target.value)}
           />
@@ -620,7 +641,7 @@ export default function FDPSessions({ onViewCollege }: { onViewCollege: (college
           value={employeeFilter}
           onChange={e => setEmployeeFilter(e.target.value)}
         >
-          <option value="">All Employees</option>
+          <option value="">All Company Coordinators</option>
           {EMPLOYEES.map(e => <option key={e} value={e}>{e}</option>)}
         </select>
         <input
@@ -667,7 +688,7 @@ export default function FDPSessions({ onViewCollege }: { onViewCollege: (college
               <table className="w-full text-sm">
                 <thead className="sticky top-0 z-10">
                   <tr className="bg-slate-50 border-b border-slate-100">
-                    {['College', 'Session Title', 'Type', 'Status', 'Proposed Date', 'Employee', 'Participants', 'Doc', 'Actions'].map(h => (
+                    {['College', 'Session Title', 'Type', 'Status', 'Proposed Date', 'Company Coordinator', 'Participants', 'Doc', 'Actions'].map(h => (
                       <th key={h} className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide whitespace-nowrap">
                         {h}
                       </th>

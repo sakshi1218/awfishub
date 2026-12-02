@@ -1,15 +1,14 @@
 'use client';
 
 import React, { useState } from 'react';
-import { CalendarDays, CirclePlay, ArrowRight, BadgeDollarSign, Code2, Film, Mic, Search, Users, X } from 'lucide-react';
-import { useRouter } from 'next/navigation';
+import { ArrowRight, CalendarDays, CirclePlay, Search, Users, X } from 'lucide-react';
+import Link from 'next/link';
 import { useApp } from '@/context/AppContext';
 import { FOUNDER_PILLARS } from '@/data/mock/founderPillars';
 import VerticalDetailView from './VerticalDetailView';
 
 export default function FounderDashboard() {
   const [selectedVertical, setSelectedVertical] = useState<string | null>(null);
-  const router = useRouter();
   if (selectedVertical && FOUNDER_PILLARS[selectedVertical]) {
     return (
       <VerticalDetailView
@@ -25,11 +24,17 @@ export default function FounderDashboard() {
     FOUNDER_PILLARS['ai-it-solutions'],
   ];
   const otherModules = [
-    { name: 'MEDIA', description: 'Manage media campaigns, content and brand activity.', href: '/media', icon: Film, openLabel: 'Media' },
-    { name: 'SALES', description: 'Manage sales activity, client relationships and performance.', href: '/sales', icon: BadgeDollarSign, openLabel: 'Sales' },
-    { name: 'TECHNICAL TEAM', description: 'Manage technical projects, development and team work.', href: '/technical/dashboard', icon: Code2, openLabel: 'Technical Team' },
-    { name: 'ACCOUNTS', description: 'Manage finance and accounts workflows.', href: '/accounts', icon: BadgeDollarSign, openLabel: 'Accounts' },
-    { name: 'PODCAST', description: 'Manage podcast episodes, guests and publishing workflows.', href: '/podcast', icon: Mic, openLabel: 'Podcast' },
+    { name: 'Media', description: 'Manage media activities, content, campaigns and media funds.', href: '/media', cta: 'Open Media' },
+    { name: 'Sales', description: 'Manage college visits, FDP sessions, clients, tie-ups and agreements.', href: '/sales', cta: 'Open Sales' },
+    { name: 'Technical Team', description: 'Manage software development, technical projects, bugs and tasks.', href: '/technical/dashboard', cta: 'Open Technical Team' },
+    { name: 'Accounts', description: 'Manage accounts information, funds and related records.', href: '/accounts', cta: 'Open Accounts' },
+    { name: 'Podcast', description: 'Manage podcast episodes, guests and publishing workflows.', href: '/podcast', cta: 'Open Podcast' },
+    {
+      name: 'HR – Human Resources',
+      description: 'Manage employee records, recruitment, attendance, leaves and HR operations.',
+      href: '/hr',
+      cta: 'Open HR',
+    },
   ];
 
   return (
@@ -44,28 +49,21 @@ export default function FounderDashboard() {
         </p>
       </header>
 
-      {/* Exactly Three Main Company Pillars in a single horizontal row on desktop */}
-      <section className="grid grid-cols-1 lg:grid-cols-3 gap-6 sm:gap-7 items-stretch">
-        {pillarsList.map((pillar) => {
-          return (
+      <section className="space-y-4">
+        <h2 className="text-lg sm:text-xl font-bold tracking-tight text-slate-900 dark:text-white">
+          MindLyft Verticals
+        </h2>
+        {/* Exactly Three Main Company Pillars in a single horizontal row on desktop */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 sm:gap-7 items-stretch">
+          {pillarsList.map((pillar) => (
             <div
               key={pillar.id}
-              onClick={() => {
-                if (pillar.id === 'education') {
-                  router.push('/tasks');
-                  return;
-                }
-                setSelectedVertical(pillar.id);
-              }}
+              onClick={() => setSelectedVertical(pillar.id)}
               role="button"
               tabIndex={0}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') {
                   e.preventDefault();
-                  if (pillar.id === 'education') {
-                    router.push('/tasks');
-                    return;
-                  }
                   setSelectedVertical(pillar.id);
                 }
               }}
@@ -94,44 +92,36 @@ export default function FounderDashboard() {
                 <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-blue-600 dark:group-hover:text-blue-400 group-hover:translate-x-1 transition-all" />
               </div>
             </div>
-          );
-        })}
+          ))}
+        </div>
       </section>
 
       <section className="space-y-4">
         <h2 className="text-lg sm:text-xl font-bold tracking-tight text-slate-900 dark:text-white">
           Other Department
         </h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-7 items-stretch">
-          {otherModules.map((module) => {
-            const Icon = module.icon;
-            return (
-              <button
-                key={module.href}
-                type="button"
-                onClick={() => router.push(module.href)}
-                className="group text-left p-7 sm:p-8 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#141824] shadow-[0_1px_3px_rgba(0,0,0,0.04)] hover:shadow-lg hover:border-slate-400 dark:hover:border-slate-600 hover:-translate-y-0.5 transition-all duration-200 cursor-pointer flex flex-col justify-between focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 dark:focus-visible:ring-white"
-              >
-                <div>
-                  <div className="flex items-center justify-between">
-                    <h3 className="text-xl sm:text-[22px] font-bold tracking-tight text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
-                      {module.name}
-                    </h3>
-                    <Icon className="w-5 h-5 text-slate-400 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors" />
-                  </div>
-                  <p className="text-sm text-slate-600 dark:text-slate-400 mt-2 leading-relaxed min-h-[42px]">
-                    {module.description}
-                  </p>
-                </div>
-                <div className="mt-8 pt-4 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between">
-                  <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
-                    Open {module.openLabel}
-                  </span>
-                  <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-blue-600 dark:group-hover:text-blue-400 group-hover:translate-x-1 transition-all" />
-                </div>
-              </button>
-            );
-          })}
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-6 sm:gap-7 items-stretch">
+          {otherModules.map((module) => (
+            <Link
+              key={module.href}
+              href={module.href}
+              className="group text-left p-7 sm:p-8 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#141824] shadow-[0_1px_3px_rgba(0,0,0,0.04)] hover:shadow-lg hover:border-slate-400 dark:hover:border-slate-600 hover:-translate-y-0.5 transition-all duration-200 cursor-pointer flex flex-col justify-between focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 dark:focus-visible:ring-white"
+            >
+              <div>
+                <h3 className="text-xl sm:text-[22px] font-bold tracking-tight text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
+                  {module.name}
+                </h3>
+                <p className="text-sm text-slate-600 dark:text-slate-400 mt-2 leading-relaxed min-h-[42px]">
+                  {module.description}
+                </p>
+              </div>
+              <div className="mt-8 pt-4 border-t border-slate-100 dark:border-slate-800/80">
+                <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
+                  {module.cta || 'Open Module'}
+                </span>
+              </div>
+            </Link>
+          ))}
         </div>
       </section>
 
