@@ -1,6 +1,6 @@
 export type LeaveType = 'Weekly Off' | 'Paid Leave' | 'Unpaid Leave' | 'Half Day';
 export type HalfDayPortion = 'First Half' | 'Second Half';
-export type LeaveStatus = 'Pending' | 'Approved' | 'Declined';
+export type LeaveStatus = 'Pending' | 'Approved' | 'Declined' | 'Cancelled';
 
 export type LeaveRequest = {
   id: string;
@@ -19,7 +19,7 @@ export const LEAVE_REQUESTS_STORAGE_KEY = 'officehub.leave.requests.v1';
 export const LEAVE_REQUESTS_CHANGED_EVENT = 'officehub:leave-requests-changed';
 
 const leaveTypes: LeaveType[] = ['Weekly Off', 'Paid Leave', 'Unpaid Leave', 'Half Day'];
-const leaveStatuses: LeaveStatus[] = ['Pending', 'Approved', 'Declined'];
+const leaveStatuses: LeaveStatus[] = ['Pending', 'Approved', 'Declined', 'Cancelled'];
 const halfDayPortions: HalfDayPortion[] = ['First Half', 'Second Half'];
 
 function isValidDate(value: string) {

@@ -34,7 +34,7 @@ type WorkloadFilter = 'All workloads' | 'Balanced' | 'Busy' | 'High';
 const trainerTabs: TrainerTab[] = ['Overview', 'Workload', 'Sessions', 'Batches', 'Performance'];
 const dashboardTabs = [
   { id: 'team', label: 'Overview', icon: Users },
-  { id: 'trainer-team', label: 'Trainer Team', icon: Users },
+  { id: 'trainer-team', label: 'Trainers', icon: Users },
   { id: 'sessions', label: "Today's Sessions", icon: CalendarDays },
   { id: 'batches', label: 'Batches', icon: BookOpen },
   { id: 'attention', label: 'Attention Required', icon: ClipboardCheck },
@@ -395,7 +395,7 @@ export default function TrainerDashboard() {
       <DashboardTabs id="trainer-dashboard" ariaLabel="Trainer dashboard sections" tabs={dashboardTabs} value={activeDashboardTab} onChange={setActiveDashboardTab}>
       {activeDashboardTab === 'team' && <MetricSummary items={[{ label: 'Active trainers', value: activeTrainers, icon: Users, tone: 'violet' }, { label: 'Active batches', value: activeBatches.length, icon: BookOpen, tone: 'blue', onClick: () => setActiveDashboardTab('batches') }, { label: 'Learners', value: activeStudents.length, icon: GraduationCap, tone: 'emerald', onClick: () => setActiveDashboardTab('batches') }, { label: 'Today', value: todaySessions.length, icon: CalendarDays, tone: 'amber', onClick: () => setActiveDashboardTab('sessions') }, { label: 'Attendance', value: `${averageAttendance}%`, icon: CheckCircle2, tone: 'blue', onClick: () => setActiveDashboardTab('batches') }, { label: 'Pending reports', value: pendingReports, icon: ClipboardCheck, tone: 'rose', onClick: () => setActiveDashboardTab('sessions') }]} />}
       {activeDashboardTab === 'trainer-team' && <Panel
-        title="Trainer team"
+        title="Trainers"
         subtitle="Trainer assignments and weighted workload."
         id="trainer-team"
       >

@@ -8,28 +8,36 @@ import { PageHeader } from '@/components/shared/PageHeader';
 import { StatusBadge } from '@/components/shared/StatusBadge';
 
 export default function NotificationsPage() {
-  const { notifications, markNotificationRead, markAllNotificationsRead } = useApp();
+  const { currentEmployee, notifications, markNotificationRead, markAllNotificationsRead } = useApp();
   const [cat, setCat] = useState('ALL');
+  const isStaff = currentEmployee.role === 'STAFF';
 
-  const filtered = notifications.filter((n) => cat === 'ALL' || n.category === cat);
-  const unread = notifications.filter((n) => !n.isRead).length;
+  const userNotifications = notifications.filter(
+    (notification) =>
+      (!notification.userId || notification.userId === currentEmployee.id) &&
+      !(isStaff && notification.category === 'Finance')
+  );
+  const filtered = userNotifications.filter((n) => cat === 'ALL' || n.category === cat);
+  const unread = userNotifications.filter((n) => !n.isRead).length;
+  const categories = ['ALL', 'Task Assignment', 'Task Transfer', 'Approval', 'Follow-up', 'Finance', 'Asset']
+    .filter((category) => !isStaff || category !== 'Finance');
 
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Notification Center"
-        subtitle="Task assignments, transfers, approvals, follow-up reminders, asset returns, and recurring bill alerts."
+        title={isStaff ? 'My Notifications' : 'Notification Center'}
+        subtitle={isStaff ? 'Updates for your employee workspace.' : 'Task assignments, transfers, approvals, follow-up reminders, asset returns, and recurring bill alerts.'}
         icon={Bell}
         badge={`${unread} Unread`}
         actions={
-          <button onClick={markAllNotificationsRead} className="px-3.5 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold flex items-center gap-1.5">
+          <button onClick={() => markAllNotificationsRead(isStaff ? currentEmployee.id : undefined)} className="px-3.5 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold flex items-center gap-1.5">
             <CheckCheck className="w-4 h-4" /> Mark All Read
           </button>
         }
       />
 
       <div className="flex flex-wrap gap-1.5">
-        {['ALL', 'Task Assignment', 'Task Transfer', 'Approval', 'Follow-up', 'Finance', 'Asset'].map((c) => (
+        {categories.map((c) => (
           <button
             key={c}
             onClick={() => setCat(c)}

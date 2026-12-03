@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { HardDrive, Laptop, Lock, Package, RotateCcw, Smartphone, ArrowRightLeft } from 'lucide-react';
+import { ArrowRightLeft, ChevronDown, HardDrive, History, Laptop, Lock, Package, RotateCcw, Smartphone } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import { CompanyAsset } from '@/types';
 import { PageHeader } from '@/components/shared/PageHeader';
@@ -27,6 +27,7 @@ export default function AssetsPage() {
   const [assignTarget, setAssignTarget] = useState<CompanyAsset | null>(null);
   const [assignEmpId, setAssignEmpId] = useState(employees[0]?.id || '');
   const [activeTab, setActiveTab] = useState<AssetTab>('laptop');
+  const [expandedHistoryId, setExpandedHistoryId] = useState<string | null>(null);
 
   // Chairperson sees full company-wide inventory & purchase prices; other employees see ONLY their own assigned assets
   const visibleAssets = isChairperson
@@ -117,6 +118,58 @@ export default function AssetsPage() {
                   <p className="text-emerald-600 font-bold pt-1">
                     Purchase Value: ₹{asset.purchaseValue.toLocaleString('en-IN')} ({asset.purchaseRef})
                   </p>
+                )}
+              </div>
+
+              <div className="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800">
+                <button
+                  type="button"
+                  aria-expanded={expandedHistoryId === asset.id}
+                  aria-controls={`asset-history-${asset.id}`}
+                  onClick={() => setExpandedHistoryId((current) => current === asset.id ? null : asset.id)}
+                  className="flex w-full items-center justify-between gap-3 px-3 py-2.5 text-left transition hover:bg-slate-50 dark:hover:bg-slate-800/50"
+                >
+                  <span className="flex min-w-0 items-center gap-2 font-semibold text-slate-700 dark:text-slate-200">
+                    <History className="h-3.5 w-3.5 shrink-0 text-indigo-600 dark:text-indigo-400" />
+                    <span className="truncate">Custody history</span>
+                    <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+                      {asset.custodyHistory.length}
+                    </span>
+                  </span>
+                  <ChevronDown className={`h-3.5 w-3.5 shrink-0 text-slate-400 transition-transform ${expandedHistoryId === asset.id ? 'rotate-180' : ''}`} />
+                </button>
+                {expandedHistoryId === asset.id && (
+                  <div id={`asset-history-${asset.id}`} className="border-t border-slate-200 bg-slate-50/70 px-3 py-3 dark:border-slate-800 dark:bg-slate-900/70">
+                    <p className="mb-2 text-[10px] font-medium text-slate-500 dark:text-slate-400">Previous holders · demo history</p>
+                    {asset.custodyHistory.length ? (
+                      <ol aria-label={`Custody history for ${asset.name}`} className="space-y-2.5">
+                        {asset.custodyHistory.map((entry, index) => {
+                          const isCurrentHolder =
+                            !entry.returned &&
+                            entry.employeeName === asset.assignedToName &&
+                            asset.status !== 'Available';
+                          return (
+                            <li key={`${entry.employeeName}-${entry.issued}-${index}`} className="flex items-start gap-2.5">
+                              <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${isCurrentHolder ? 'bg-indigo-500' : 'bg-slate-300 dark:bg-slate-600'}`} />
+                              <span className="min-w-0 flex-1">
+                                <span className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                                  <span className="font-semibold text-slate-700 dark:text-slate-200">{entry.employeeName}</span>
+                                  <span className={`rounded-full px-2 py-0.5 text-[9px] font-semibold ${isCurrentHolder ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300' : 'bg-slate-200/70 text-slate-500 dark:bg-slate-800 dark:text-slate-400'}`}>
+                                    {isCurrentHolder ? 'Current holder' : 'Previous holder'}
+                                  </span>
+                                </span>
+                                <span className="mt-1 block text-[10px] text-slate-500 dark:text-slate-400">
+                                  Issued {entry.issued}{entry.returned ? ` · Returned ${entry.returned}` : isCurrentHolder ? ' · Not yet returned' : ' · Return date not recorded'}
+                                </span>
+                              </span>
+                            </li>
+                          );
+                        })}
+                      </ol>
+                    ) : (
+                      <p className="text-[10px] text-slate-500 dark:text-slate-400">No custody history has been recorded for this asset.</p>
+                    )}
+                  </div>
                 )}
               </div>
 

@@ -3,6 +3,7 @@ export type OfficeAttendanceRecord = {
   employeeName: string;
   date: string;
   checkInTime: string;
+  checkOutTime?: string;
 };
 
 export const OFFICE_ATTENDANCE_STORAGE_KEY = 'officehub.attendance.records.v1';
@@ -36,7 +37,7 @@ function validateOfficeAttendanceRecords(value: unknown): OfficeAttendanceRecord
     }
 
     const item = record as Record<string, unknown>;
-    const { employeeId, employeeName, date, checkInTime } = item;
+    const { employeeId, employeeName, date, checkInTime, checkOutTime } = item;
     if (
       typeof employeeId !== 'string' ||
       !employeeId.trim() ||
@@ -45,7 +46,8 @@ function validateOfficeAttendanceRecords(value: unknown): OfficeAttendanceRecord
       typeof date !== 'string' ||
       !isValidDate(date) ||
       typeof checkInTime !== 'string' ||
-      !checkInTime.trim()
+      !checkInTime.trim() ||
+      (checkOutTime !== undefined && (typeof checkOutTime !== 'string' || !checkOutTime.trim()))
     ) {
       throw new Error(`Saved attendance record ${index + 1} is invalid.`);
     }
@@ -55,6 +57,7 @@ function validateOfficeAttendanceRecords(value: unknown): OfficeAttendanceRecord
       employeeName,
       date,
       checkInTime,
+      ...(typeof checkOutTime === 'string' ? { checkOutTime } : {}),
     };
   });
 
@@ -100,4 +103,47 @@ export function setEmployeePresent(employee: { id: string; name: string }, prese
       ]
     : withoutToday;
   writeOfficeAttendanceRecords(next);
+}
+
+export function setEmployeeCheckedOut(employeeId: string) {
+  const date = getLocalDateKey();
+  const records = readOfficeAttendanceRecords();
+  const todayRecord = records.find((record) => record.employeeId === employeeId && record.date === date);
+  if (!todayRecord) throw new Error('Check in before checking out.');
+  if (todayRecord.checkOutTime) throw new Error('You have already checked out today.');
+
+  writeOfficeAttendanceRecords(
+    records.map((record) =>
+      record === todayRecord ? { ...record, checkOutTime: getLocalCheckInTime() } : record
+    )
+  );
+}
+
+function getMinutesFromTime(value: string) {
+  const match = /^(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)?$/i.exec(value.trim());
+  if (!match) return null;
+
+  let hours = Number(match[1]);
+  const minutes = Number(match[2]);
+  const meridiem = match[3]?.toUpperCase();
+  if (minutes > 59 || hours > (meridiem ? 12 : 23) || (meridiem && hours < 1)) return null;
+  if (meridiem) {
+    hours %= 12;
+    if (meridiem === 'PM') hours += 12;
+  }
+  return hours * 60 + minutes;
+}
+
+export function getWorkingDuration(checkInTime: string, checkOutTime: string) {
+  const checkIn = getMinutesFromTime(checkInTime);
+  const checkOut = getMinutesFromTime(checkOutTime);
+  if (checkIn === null || checkOut === null) return null;
+
+  let durationMinutes = checkOut - checkIn;
+  if (durationMinutes < 0) durationMinutes += 24 * 60;
+  const hours = Math.floor(durationMinutes / 60);
+  const minutes = durationMinutes % 60;
+  return [hours ? `${hours}h` : '', minutes ? `${minutes}m` : '']
+    .filter(Boolean)
+    .join(' ') || '0m';
 }

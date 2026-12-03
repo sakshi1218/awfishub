@@ -22,6 +22,7 @@ import {
   Sparkles,
   BadgeDollarSign,
   FileCheck2,
+  FileText,
   Receipt,
   Wallet,
   ShoppingCart,
@@ -101,16 +102,34 @@ export default function Sidebar({
     },
     { label: 'Settings & Roles', href: '/settings', icon: Settings, visible: true },
   ];
+  const employeeNavItems = [
+    { label: 'Overview', href: '/dashboard', icon: LayoutDashboard, visible: true },
+    { label: 'My Profile', href: '/my-profile', icon: UserRound, visible: true },
+    { label: 'My Attendance', href: '/attendance', icon: Clock3, visible: true },
+    { label: 'My Leave', href: '/leave', icon: CalendarDays, visible: true },
+    { label: 'My Tasks', href: '/my-tasks', icon: ListTodo, visible: true },
+    { label: 'My Projects', href: '/my-projects', icon: BriefcaseBusiness, visible: true },
+    { label: 'My Meetings', href: '/meetings', icon: CalendarDays, visible: true },
+    { label: 'My Documents', href: '/documents', icon: FileText, visible: true },
+    { label: 'My Learning', href: '/my-learning', icon: BookOpen, visible: true },
+    { label: 'My Reports', href: '/my-reports', icon: FileBarChart, visible: true },
+    { label: 'Notifications', href: '/notifications', icon: Bell, visible: true },
+  ];
   const overviewNavItems: typeof navItems = [
     { label: 'MindLyft Verticals', href: '/overview', icon: LayoutDashboard, visible: true },
     { label: 'MindLyft Employee', href: '/overall-employees', icon: Users, visible: isChairperson },
   ];
   const isPodcastWorkspace = pathname === '/podcast' || pathname.startsWith('/podcast/');
+  const isEmployee = currentEmployee.role === 'STAFF';
   React.useEffect(() => {
     if (showAccountsSidebar) setActiveAccountsSection('OVERVIEW');
   }, [pathname, showAccountsSidebar]);
   const useWorkspaceSidebar = showBusinessPillarsSidebar || isPodcastWorkspace;
-  const displayedNavItems = useWorkspaceSidebar ? overviewNavItems : navItems;
+  const displayedNavItems = isEmployee
+    ? employeeNavItems
+    : useWorkspaceSidebar
+    ? overviewNavItems
+    : navItems;
 
   const renderNavItem = (item: (typeof navItems)[number]) => {
     const Icon = item.icon;
@@ -219,7 +238,7 @@ export default function Sidebar({
         <nav className="custom-scrollbar flex-1 space-y-1 overflow-y-auto px-3 py-4">
           {!collapsed && (
             <p className="px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground/70">
-              {showAccountsSidebar ? 'Accounts' : useWorkspaceSidebar ? 'Workspace' : 'Main Menu'}
+              {showAccountsSidebar ? 'Accounts' : isEmployee ? 'Employee Workspace' : useWorkspaceSidebar ? 'Workspace' : 'Main Menu'}
             </p>
           )}
 

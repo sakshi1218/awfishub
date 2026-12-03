@@ -9,7 +9,9 @@ import { PaidLeaveBalance } from '@/components/leave/PaidLeaveBalance';
 import {
   getLocalDateKey,
   OFFICE_ATTENDANCE_CHANGED_EVENT,
+  getWorkingDuration,
   readOfficeAttendanceRecords,
+  setEmployeeCheckedOut,
   setEmployeePresent,
   OfficeAttendanceRecord,
 } from '@/lib/attendance';
@@ -110,6 +112,15 @@ export default function AttendancePage() {
         );
       }
     };
+    const checkOut = () => {
+      try {
+        setEmployeeCheckedOut(currentEmployee.id);
+      } catch {
+        setAttendanceError(
+          'Your check-out could not be saved in this browser. Check browser storage availability and try again.'
+        );
+      }
+    };
 
     return (
       <div className="mx-auto max-w-2xl space-y-5">
@@ -188,32 +199,67 @@ export default function AttendancePage() {
                     : 'No office attendance marked'}
                 </p>
               </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={present}
-                aria-label="Mark my office attendance for today"
-                aria-describedby={attendanceError ? 'attendance-storage-error' : undefined}
-                disabled={!attendanceLoaded || Boolean(attendanceError)}
-                onClick={togglePresent}
-                className="flex items-center gap-3 self-start text-sm font-semibold text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 dark:text-slate-200"
-              >
-                <span
-                  aria-hidden="true"
-                  className={`relative h-6 w-11 rounded-full transition-colors ${
-                    present ? 'bg-emerald-600' : 'bg-slate-300 dark:bg-slate-600'
-                  }`}
+              {currentEmployee.role === 'STAFF' ? (
+                <div className="flex flex-col items-start gap-2 sm:items-end">
+                  {todayRecord?.checkOutTime && (
+                    <p className="text-[11px] text-slate-500">
+                      Working hours: {getWorkingDuration(todayRecord.checkInTime, todayRecord.checkOutTime) || 'Unavailable'}
+                    </p>
+                  )}
+                  {!present ? (
+                    <button
+                      type="button"
+                      aria-describedby={attendanceError ? 'attendance-storage-error' : undefined}
+                      disabled={!attendanceLoaded || Boolean(attendanceError)}
+                      onClick={togglePresent}
+                      className="rounded-xl bg-violet-700 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-violet-800 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      Check in
+                    </button>
+                  ) : todayRecord?.checkOutTime ? (
+                    <span className="rounded-xl bg-emerald-50 px-4 py-2.5 text-xs font-bold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
+                      Checked out
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      aria-describedby={attendanceError ? 'attendance-storage-error' : undefined}
+                      disabled={!attendanceLoaded || Boolean(attendanceError)}
+                      onClick={checkOut}
+                      className="rounded-xl bg-blue-700 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      Check out
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={present}
+                  aria-label="Mark my office attendance for today"
+                  aria-describedby={attendanceError ? 'attendance-storage-error' : undefined}
+                  disabled={!attendanceLoaded || Boolean(attendanceError)}
+                  onClick={togglePresent}
+                  className="flex items-center gap-3 self-start text-sm font-semibold text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 dark:text-slate-200"
                 >
-                  <span className={`absolute top-1 h-4 w-4 rounded-full bg-white shadow transition-transform ${
-                    present ? 'left-6' : 'left-1'
-                  }`} />
-                </span>
-                {attendanceError || !attendanceLoaded
-                  ? 'Attendance unavailable'
-                  : present
-                  ? 'Turn off'
-                  : 'Mark Present'}
-              </button>
+                  <span
+                    aria-hidden="true"
+                    className={`relative h-6 w-11 rounded-full transition-colors ${
+                      present ? 'bg-emerald-600' : 'bg-slate-300 dark:bg-slate-600'
+                    }`}
+                  >
+                    <span className={`absolute top-1 h-4 w-4 rounded-full bg-white shadow transition-transform ${
+                      present ? 'left-6' : 'left-1'
+                    }`} />
+                  </span>
+                  {attendanceError || !attendanceLoaded
+                    ? 'Attendance unavailable'
+                    : present
+                    ? 'Turn off'
+                    : 'Mark Present'}
+                </button>
+              )}
             </div>
           </div>
           <p className="mt-4 text-[11px] leading-5 text-slate-500 dark:text-slate-400">

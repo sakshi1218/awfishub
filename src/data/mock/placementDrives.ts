@@ -2,6 +2,7 @@ export const MOCK_PLACEMENT_DRIVES = [
   {
     id: 'DRV-2026-014',
     company: 'Northstar Technologies',
+    externalContactName: 'Nisha Rao',
     role: 'Graduate Software Engineer',
     coordinator: 'Ananya Deshmukh',
     teamMembers: ['Ananya Deshmukh', 'Neha Kulkarni', 'Rohan Patil'],
@@ -18,6 +19,7 @@ export const MOCK_PLACEMENT_DRIVES = [
   {
     id: 'DRV-2026-013',
     company: 'BluePeak Analytics',
+    externalContactName: 'Karan Mehta',
     role: 'Junior Data Analyst',
     coordinator: 'Rahul Kulkarni',
     teamMembers: ['Rahul Kulkarni', 'Priya Shah', 'Vivek Nair'],
@@ -34,6 +36,7 @@ export const MOCK_PLACEMENT_DRIVES = [
   {
     id: 'DRV-2026-012',
     company: 'Vertex Cloud Systems',
+    externalContactName: 'Aditi Shah',
     role: 'Cloud Support Associate',
     coordinator: 'Meera Joshi',
     teamMembers: ['Meera Joshi', 'Karan Desai', 'Sneha Rao'],
@@ -50,6 +53,7 @@ export const MOCK_PLACEMENT_DRIVES = [
   {
     id: 'DRV-2026-011',
     company: 'Cedar Labs',
+    externalContactName: 'Rohan Mehta',
     role: 'AI Engineering Intern',
     coordinator: 'Amit Verma',
     teamMembers: ['Amit Verma', 'Isha Mehta', 'Nikhil Pawar'],
