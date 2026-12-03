@@ -1,16 +1,17 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Megaphone, Plus, CheckCircle2, Clock, Lock, LayoutDashboard, Users, ExternalLink } from 'lucide-react';
+import { Megaphone, Plus, CheckCircle2, Clock, LayoutDashboard, Users, ExternalLink } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import { DepartmentType } from '@/types';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { StatusBadge } from '@/components/shared/StatusBadge';
 
 type WorkshopTab = 'all' | 'internal' | 'external';
+const WORKSHOP_FEE = 100;
 
 export default function CampaignsPage() {
-  const { campaigns, addCampaign, isChairperson, currentEmployee } = useApp();
+  const { campaigns, addCampaign, currentEmployee } = useApp();
   const [activeTab, setActiveTab] = useState<WorkshopTab>('all');
   const [showCreate, setShowCreate] = useState(false);
   const [title, setTitle] = useState('');
@@ -27,6 +28,10 @@ export default function CampaignsPage() {
   const demoTrainers: Record<string, string> = {
     'CMP-201': 'Amit Verma',
     'CMP-202': 'Pooja Verma',
+  };
+  const demoWorkshopStudentCounts: Record<string, number> = {
+    'CMP-201': 15,
+    'CMP-202': 30,
   };
 
   const handleCreate = (e: React.FormEvent) => {
@@ -122,17 +127,21 @@ export default function CampaignsPage() {
               ))}
             </div>
 
-            <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
-              <span>Leads Generated: <b>{camp.leadsGenerated}</b></span>
-              {isChairperson ? (
-                <span className="font-bold text-emerald-600">
-                  Budget: ₹{(camp.spentRef / 1000).toFixed(0)}k / ₹{(camp.budgetRef / 1000).toFixed(0)}k
-                </span>
-              ) : (
-                <span className="text-[11px] text-slate-400 flex items-center gap-1">
-                  <Lock className="w-3 h-3" /> Financial figures restricted
-                </span>
-              )}
+            <div className="pt-3 border-t border-slate-100 dark:border-slate-800 grid grid-cols-3 gap-4 text-xs">
+              <div>
+                <p className="text-slate-500">Total Leads Generated</p>
+                <p className="mt-1 font-bold text-slate-900 dark:text-white">{camp.leadsGenerated}</p>
+              </div>
+              <div>
+                <p className="text-slate-500">Fees</p>
+                <p className="mt-1 font-bold text-slate-900 dark:text-white">₹{WORKSHOP_FEE}</p>
+              </div>
+              <div>
+                <p className="text-slate-500">Total</p>
+                <p className="mt-1 font-bold text-emerald-600">
+                  ₹{(demoWorkshopStudentCounts[camp.id] ?? 0) * WORKSHOP_FEE}
+                </p>
+              </div>
             </div>
           </div>
         ))}

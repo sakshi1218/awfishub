@@ -50,6 +50,14 @@ function formatDueShort(dateStr: string) {
   return new Date(y, m - 1, d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
 }
 
+function formatDueTime(timeStr?: string) {
+  if (!timeStr) return '';
+  const [hours, minutes] = timeStr.split(':').map(Number);
+  if (!Number.isInteger(hours) || !Number.isInteger(minutes)) return timeStr;
+  const period = hours >= 12 ? 'PM' : 'AM';
+  return `${hours % 12 || 12}:${String(minutes).padStart(2, '0')} ${period}`;
+}
+
 export function TeamWorkloadView({ onGiveTaskToEmployee }: TeamWorkloadViewProps) {
   const { tasks, getVisibleEmployees } = useApp();
 
@@ -257,6 +265,7 @@ export function TeamWorkloadView({ onGiveTaskToEmployee }: TeamWorkloadViewProps
                               }`}
                             >
                               {overdue ? `Overdue · ${formatDueShort(t.dueDate)}` : formatDueShort(t.dueDate)}
+                              {t.dueTime && ` · ${formatDueTime(t.dueTime)}`}
                             </span>
                           </li>
                         );

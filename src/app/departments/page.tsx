@@ -470,24 +470,36 @@ export default function DepartmentsPage() {
                 setSelectedDept(department.name);
               }}
               aria-label={`Open ${department.name} workspace`}
-              className="group w-full overflow-hidden rounded-2xl border border-slate-200 bg-white p-0 text-left shadow-sm transition duration-200 hover:-translate-y-1 hover:border-violet-300 hover:shadow-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 dark:border-slate-800 dark:bg-slate-900"
+              className="group w-full overflow-hidden rounded-2xl border border-slate-200 bg-white p-0 text-left shadow-sm transition-colors hover:border-violet-400 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 dark:border-slate-800 dark:bg-slate-900"
             >
-              <div className={`h-1.5 bg-gradient-to-r ${department.color}`} />
-              <div className="flex min-h-32 items-start gap-4 bg-gradient-to-br from-white via-white to-slate-50 px-5 py-6 transition group-hover:from-violet-50 group-hover:to-blue-50 dark:from-slate-900 dark:via-slate-900 dark:to-slate-800 dark:group-hover:from-slate-800 dark:group-hover:to-indigo-950">
-                <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border ${department.accent} transition duration-200 group-hover:scale-105`}>
+              <div className={`h-1 bg-gradient-to-r ${department.color}`} />
+              <div className="min-h-44 p-5">
+                <div className="flex items-start justify-between gap-4">
+                <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${department.accent}`}>
                   <Building2 className="h-5 w-5" />
                 </span>
-                <span className="min-w-0">
-                  <span className="block text-base font-black tracking-tight text-slate-800 transition group-hover:text-violet-700 dark:text-white dark:group-hover:text-violet-200">
-                    {department.name}
-                  </span>
-                  <span className="mt-2 block text-xs leading-5 text-slate-500 line-clamp-3 dark:text-slate-400">
-                    {department.description}
-                  </span>
+                <span className="text-[10px] font-semibold text-slate-400">Workspace</span>
+                </div>
+                <span className="mt-5 block min-w-0">
+                  <span className="block text-lg font-bold tracking-tight text-slate-900 transition-colors group-hover:text-violet-700 dark:text-white dark:group-hover:text-violet-200">{department.name}</span>
+                  <span className="mt-2 block text-sm leading-6 text-slate-500 line-clamp-3 dark:text-slate-400">{department.description}</span>
                 </span>
+                <div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-3 text-xs dark:border-slate-800"><span className="font-semibold text-slate-600 dark:text-slate-300">Open workspace</span><span className="text-lg text-slate-400 transition-transform group-hover:translate-x-1">→</span></div>
               </div>
             </button>
         ))}
+        {false && <button
+          type="button"
+          onClick={() => router.push('/media')}
+          aria-label="Open Podcast workspace"
+          className="group w-full overflow-hidden rounded-2xl border border-slate-200 bg-white p-0 text-left shadow-sm transition duration-200 hover:-translate-y-1 hover:border-violet-300 hover:shadow-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 dark:border-slate-800 dark:bg-slate-900"
+        >
+          <div className="h-1.5 bg-gradient-to-r from-rose-500 to-orange-400" />
+          <div className="flex min-h-32 items-start gap-4 bg-gradient-to-br from-white via-white to-slate-50 px-5 py-6 transition group-hover:from-rose-50 group-hover:to-orange-50 dark:from-slate-900 dark:via-slate-900 dark:to-slate-800 dark:group-hover:from-slate-800 dark:group-hover:to-orange-950">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-rose-200 bg-rose-50 text-rose-600 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300">🎙️</span>
+            <span className="min-w-0"><span className="block text-base font-black tracking-tight text-slate-800 transition group-hover:text-rose-700 dark:text-white dark:group-hover:text-rose-200">Podcast</span><span className="mt-2 block text-xs leading-5 text-slate-500 line-clamp-3 dark:text-slate-400">Manage podcast episodes, guests, production and publishing workflows.</span></span>
+          </div>
+        </button>}
       </div>
 
       {selectedDept && (

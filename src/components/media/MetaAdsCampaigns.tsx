@@ -1,7 +1,7 @@
 'use client';
 
 import React, { FormEvent, useEffect, useRef, useState } from 'react';
-import { CalendarDays, FileText, Pencil, Plus, Target, Users, X } from 'lucide-react';
+import { CalendarDays, ExternalLink, FileText, Pencil, Plus, Target, Users, X } from 'lucide-react';
 import { Employee } from '@/types';
 
 type CampaignStatus = 'Draft' | 'Planned' | 'Active' | 'Paused' | 'Completed' | 'Cancelled';
@@ -108,6 +108,21 @@ export default function MetaAdsCampaigns({ employees, projects }: Props) {
 
   return (
     <>
+      <section className="mb-4 rounded-2xl border border-rose-100 bg-white p-5 shadow-sm dark:border-rose-950/50 dark:bg-slate-900">
+        <div className="max-w-2xl">
+          <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-rose-600">Meta Ads workspace</p>
+          <h2 className="mt-1 text-lg font-black text-slate-900 dark:text-white">Campaign planning and integration</h2>
+          <p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">This workspace will connect campaign links, budgets, creatives and performance data in one place.</p>
+        </div>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {[
+            ['Campaign integration', 'Connect Meta campaign URLs and account references.'],
+            ['Budget tracking', 'Plan budget, record spend and monitor remaining funds.'],
+            ['Audience & creative', 'Store targeting details, creative files and campaign objectives.'],
+            ['Performance reports', 'Track reach, impressions, clicks, leads and cost per lead.'],
+          ].map(([title, detail]) => <div key={title} className="rounded-xl border border-slate-100 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-800/60"><p className="text-xs font-bold text-slate-800 dark:text-slate-100">{title}</p><p className="mt-1 text-[11px] leading-4 text-slate-500 dark:text-slate-400">{detail}</p></div>)}
+        </div>
+      </section>
       <div className="flex justify-end"><button type="button" onClick={() => { setMode('list'); setOpen(true); }} className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-rose-700 shadow-sm dark:border-slate-800 dark:bg-slate-900 dark:text-rose-300"><Target className="h-3.5 w-3.5" /> Open Meta Ads Campaigns</button></div>
       {open && (
         <Modal title="Meta Ads Campaigns" onClose={() => setOpen(false)}>
@@ -124,7 +139,7 @@ export default function MetaAdsCampaigns({ employees, projects }: Props) {
                     <div className="mt-3 flex items-center gap-1.5 text-[11px] text-slate-500"><Users className="h-3.5 w-3.5" />Assigned: {employees.find((employee) => employee.permanentId === campaign.employeeId)?.name || 'Unassigned'}</div>
                     <div className="mt-3 grid grid-cols-2 gap-2 border-t border-slate-100 pt-3 text-center dark:border-slate-800"><div><p className="text-[10px] text-slate-400">Budget</p><p className="mt-1 text-xs font-bold">₹{campaign.budget.toLocaleString('en-IN')}</p></div><div><p className="text-[10px] text-slate-400">Spent</p><p className="mt-1 text-xs font-bold">₹{campaign.spent.toLocaleString('en-IN')}</p></div></div>
                     <div className="mt-2 grid grid-cols-2 gap-2 text-center"><div><p className="text-[10px] text-slate-400">Leads</p><p className="mt-1 text-xs font-bold">{campaign.leads.toLocaleString('en-IN')}</p></div><div><p className="text-[10px] text-slate-400">Reach</p><p className="mt-1 text-xs font-bold">{campaign.reach.toLocaleString('en-IN')}</p></div></div>
-                    <button type="button" onClick={() => openView(campaign)} className="mt-3 w-full rounded-xl border border-slate-200 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">View campaign</button>
+                    <div className="mt-3 flex gap-2"><button type="button" onClick={() => openView(campaign)} className="flex-1 rounded-xl border border-slate-200 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">View campaign</button>{campaign.campaignUrl && <a href={campaign.campaignUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-xl bg-rose-600 px-3 py-2 text-xs font-bold text-white hover:bg-rose-700"><ExternalLink className="h-3.5 w-3.5" /> Open link</a>}</div>
                   </article>
                 ))}
               </div>

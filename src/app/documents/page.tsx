@@ -6,6 +6,11 @@ import { useApp } from '@/context/AppContext';
 import { DocumentRecord } from '@/types';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { StatusBadge } from '@/components/shared/StatusBadge';
+import {
+  canEmployeeUploadDocumentCategory,
+  canEmployeeViewDocument,
+  EMPLOYEE_DOCUMENT_UPLOAD_CATEGORIES,
+} from '@/lib/employeeAccess';
 
 export default function DocumentsPage() {
   const { documents, addDocument, currentEmployee, isChairperson } = useApp();
@@ -15,8 +20,11 @@ export default function DocumentsPage() {
   const [showUpload, setShowUpload] = useState(false);
   const [uploadName, setUploadName] = useState('');
   const [uploadCat, setUploadCat] = useState<DocumentRecord['category']>('Course documents');
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const isStaff = currentEmployee.role === 'STAFF';
 
   const visibleDocs = documents.filter((d) => {
+    if (isStaff && !canEmployeeViewDocument(currentEmployee, d)) return false;
     if (d.classification === 'Chairperson Confidential' && !isChairperson) return false;
     const matchSearch = d.name.toLowerCase().includes(search.toLowerCase()) || d.owner.toLowerCase().includes(search.toLowerCase());
     const matchCat = catFilter === 'ALL' || d.category === catFilter;
@@ -25,6 +33,11 @@ export default function DocumentsPage() {
 
   const handleUpload = (e: React.FormEvent) => {
     e.preventDefault();
+    setUploadError(null);
+    if (isStaff && !canEmployeeUploadDocumentCategory(uploadCat)) {
+      setUploadError('Staff uploads are limited to employee and course documents.');
+      return;
+    }
     addDocument({
       name: uploadName || 'New_Mock_Document.pdf',
       category: uploadCat,
@@ -42,12 +55,12 @@ export default function DocumentsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Centralized Document Management"
-        subtitle="Mock document repository with version history, access classifications, and preview drawer."
+        title={isStaff ? 'My Documents' : 'Centralized Document Management'}
+        subtitle={isStaff ? 'View documents available to your employee profile and upload permitted references.' : 'Mock document repository with version history, access classifications, and preview drawer.'}
         icon={FileText}
         actions={
-          <button onClick={() => setShowUpload(true)} className="px-3.5 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold flex items-center gap-1.5">
-            <Upload className="w-4 h-4" /> Upload Mock File
+          <button onClick={() => { setUploadError(null); setShowUpload(true); }} className="px-3.5 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold flex items-center gap-1.5">
+            <Upload className="w-4 h-4" /> {isStaff ? 'Upload permitted document' : 'Upload Mock File'}
           </button>
         }
       />
@@ -59,7 +72,10 @@ export default function DocumentsPage() {
         </div>
         <select value={catFilter} onChange={(e) => setCatFilter(e.target.value)} className="px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
           <option value="ALL">All Categories</option>
-          {(['Employee documents', 'College agreements', 'MoUs', 'Event documents', 'Campaign documents', 'GST files', 'Expense receipts', 'Asset records', 'Course documents'] as const).map((c) => (
+          {(isStaff
+            ? EMPLOYEE_DOCUMENT_UPLOAD_CATEGORIES
+            : ['Employee documents', 'College agreements', 'MoUs', 'Event documents', 'Campaign documents', 'GST files', 'Expense receipts', 'Asset records', 'Course documents'] as const
+          ).map((c) => (
             <option key={c} value={c}>{c}</option>
           ))}
         </select>
@@ -116,15 +132,16 @@ export default function DocumentsPage() {
       {showUpload && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl">
-            <h3 className="text-base font-bold text-slate-900 dark:text-white">Add Mock Document Reference</h3>
+            <h3 className="text-base font-bold text-slate-900 dark:text-white">{isStaff ? 'Add permitted document reference' : 'Add Mock Document Reference'}</h3>
             <form onSubmit={handleUpload} className="mt-4 space-y-3 text-xs">
               <input required placeholder="File Name (e.g. MoU_Draft.pdf)" value={uploadName} onChange={(e) => setUploadName(e.target.value)} className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
               <select value={uploadCat} onChange={(e) => setUploadCat(e.target.value as DocumentRecord['category'])} className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
-                <option value="Course documents">Course documents</option>
-                <option value="MoUs">MoUs</option>
-                <option value="Event documents">Event documents</option>
-                <option value="Campaign documents">Campaign documents</option>
+                {(isStaff
+                  ? EMPLOYEE_DOCUMENT_UPLOAD_CATEGORIES
+                  : ['Course documents', 'MoUs', 'Event documents', 'Campaign documents'] as const
+                ).map((category) => <option key={category} value={category}>{category}</option>)}
               </select>
+              {uploadError && <p role="alert" className="text-xs text-rose-700 dark:text-rose-300">{uploadError}</p>}
               <div className="flex justify-end gap-2 pt-2">
                 <button type="button" onClick={() => setShowUpload(false)} className="px-3 py-1.5 text-slate-500">Cancel</button>
                 <button type="submit" className="px-4 py-1.5 rounded-lg bg-blue-600 text-white font-bold">Save Reference</button>

@@ -48,7 +48,7 @@ const STATUS_TABS: {
   },
   {
     id: 'Returned',
-    label: 'Returned',
+    label: 'Overdue',
     dot: 'bg-rose-600',
     activeCls: 'border-rose-600 bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-500',
     stripeCls: 'border-l-rose-600',
@@ -67,6 +67,14 @@ function formatDueShort(dateStr: string) {
   const [y, m, d] = dateStr.split('-').map(Number);
   if (!y || !m || !d) return dateStr;
   return new Date(y, m - 1, d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+}
+
+function formatDueTime(timeStr?: string) {
+  if (!timeStr) return '';
+  const [hours, minutes] = timeStr.split(':').map(Number);
+  if (!Number.isInteger(hours) || !Number.isInteger(minutes)) return timeStr;
+  const period = hours >= 12 ? 'PM' : 'AM';
+  return `${hours % 12 || 12}:${String(minutes).padStart(2, '0')} ${period}`;
 }
 
 export function TasksView({ defaultMyTasks = false }: { defaultMyTasks?: boolean }) {
@@ -91,7 +99,7 @@ export function TasksView({ defaultMyTasks = false }: { defaultMyTasks?: boolean
   const [personFilter, setPersonFilter] = useState<string>('ALL');
   const [search, setSearch] = useState<string>('');
 
-  // Give a task modal (4 fields: what, who, due date, priority)
+  // Give a task modal
   const areaEmployees = getVisibleEmployees();
   const [showGiveModal, setShowGiveModal] = useState(false);
   const [assignmentMode, setAssignmentMode] = useState<'Individual' | 'Collaborative'>('Individual');
@@ -99,6 +107,7 @@ export function TasksView({ defaultMyTasks = false }: { defaultMyTasks?: boolean
     title: '',
     assignedToId: areaEmployees[0]?.id || '',
     dueDate: '2026-11-30',
+    dueTime: '',
     priority: 'High' as TaskPriority,
   });
   const [collaborativeAssigneeIds, setCollaborativeAssigneeIds] = useState<string[]>([]);
@@ -109,6 +118,7 @@ export function TasksView({ defaultMyTasks = false }: { defaultMyTasks?: boolean
     title: '',
     assignedToId: '',
     dueDate: '',
+    dueTime: '',
     priority: 'High' as TaskPriority,
     status: 'Assigned' as TaskLifecycleStatus,
   });
@@ -214,7 +224,7 @@ export function TasksView({ defaultMyTasks = false }: { defaultMyTasks?: boolean
   const visibleStatusTasks = useMemo(() => {
     return filteredTasks
       .filter((t) => t.status === activeStatus)
-      .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+      .sort((a, b) => a.dueDate.localeCompare(b.dueDate) || (a.dueTime ?? '').localeCompare(b.dueTime ?? ''));
   }, [filteredTasks, activeStatus]);
 
   const handleGiveSubmit = (e: React.FormEvent) => {
@@ -246,6 +256,7 @@ export function TasksView({ defaultMyTasks = false }: { defaultMyTasks?: boolean
       directorPriority: giveForm.priority === 'Critical' ? 'Priority 1' : giveForm.priority === 'High' ? 'Priority 2' : 'Priority 3',
       startDate: '2026-11-27',
       dueDate: giveForm.dueDate,
+      dueTime: giveForm.dueTime || undefined,
       status: 'Assigned',
       progressPct: 0,
       attachments: [],
@@ -268,6 +279,7 @@ export function TasksView({ defaultMyTasks = false }: { defaultMyTasks?: boolean
       title: t.title,
       assignedToId: t.assignedToId,
       dueDate: t.dueDate,
+      dueTime: t.dueTime || '',
       priority: t.priority,
       status: t.status,
     });
@@ -280,6 +292,7 @@ export function TasksView({ defaultMyTasks = false }: { defaultMyTasks?: boolean
       title: editForm.title.trim(),
       assignedToId: editForm.assignedToId,
       dueDate: editForm.dueDate,
+      dueTime: editForm.dueTime,
       priority: editForm.priority,
       status: editForm.status,
     });
@@ -346,7 +359,7 @@ export function TasksView({ defaultMyTasks = false }: { defaultMyTasks?: boolean
                 : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
             }`}
           >
-            Who is free
+            Team Availability
           </button>
         </div>
       )}
@@ -511,6 +524,7 @@ export function TasksView({ defaultMyTasks = false }: { defaultMyTasks?: boolean
 
                       <p className={`text-xs ${overdue ? 'text-rose-600 dark:text-rose-400 font-bold' : 'text-slate-500 dark:text-slate-400'}`}>
                         {overdue ? `Overdue · ${formatDueShort(t.dueDate)}` : `Due ${formatDueShort(t.dueDate)}`}
+                        {t.dueTime && ` · ${formatDueTime(t.dueTime)}`}
                       </p>
                     </div>
 
@@ -683,18 +697,28 @@ export function TasksView({ defaultMyTasks = false }: { defaultMyTasks?: boolean
                   />
                 </div>
                 <div>
-                  <label className="font-semibold block mb-1.5">Priority</label>
-                  <select
-                    value={giveForm.priority}
-                    onChange={(e) => setGiveForm({ ...giveForm, priority: e.target.value as TaskPriority })}
+                  <label className="font-semibold block mb-1.5">Due time</label>
+                  <input
+                    type="time"
+                    value={giveForm.dueTime}
+                    onChange={(e) => setGiveForm({ ...giveForm, dueTime: e.target.value })}
                     className="w-full min-h-[44px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-violet-600"
-                  >
-                    <option value="Critical">Critical</option>
-                    <option value="High">High</option>
-                    <option value="Medium">Medium</option>
-                    <option value="Low">Low</option>
-                  </select>
+                  />
                 </div>
+              </div>
+
+              <div>
+                <label className="font-semibold block mb-1.5">Priority</label>
+                <select
+                  value={giveForm.priority}
+                  onChange={(e) => setGiveForm({ ...giveForm, priority: e.target.value as TaskPriority })}
+                  className="w-full min-h-[44px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-violet-600"
+                >
+                  <option value="Critical">Critical</option>
+                  <option value="High">High</option>
+                  <option value="Medium">Medium</option>
+                  <option value="Low">Low</option>
+                </select>
               </div>
 
               <div className="flex justify-end gap-2 pt-2">
@@ -769,18 +793,28 @@ export function TasksView({ defaultMyTasks = false }: { defaultMyTasks?: boolean
                   />
                 </div>
                 <div>
-                  <label className="font-semibold block mb-1.5">Priority</label>
-                  <select
-                    value={editForm.priority}
-                    onChange={(e) => setEditForm({ ...editForm, priority: e.target.value as TaskPriority })}
+                  <label className="font-semibold block mb-1.5">Due time</label>
+                  <input
+                    type="time"
+                    value={editForm.dueTime}
+                    onChange={(e) => setEditForm({ ...editForm, dueTime: e.target.value })}
                     className="w-full min-h-[44px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-violet-600"
-                  >
-                    <option value="Critical">Critical</option>
-                    <option value="High">High</option>
-                    <option value="Medium">Medium</option>
-                    <option value="Low">Low</option>
-                  </select>
+                  />
                 </div>
+              </div>
+
+              <div>
+                <label className="font-semibold block mb-1.5">Priority</label>
+                <select
+                  value={editForm.priority}
+                  onChange={(e) => setEditForm({ ...editForm, priority: e.target.value as TaskPriority })}
+                  className="w-full min-h-[44px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-violet-600"
+                >
+                  <option value="Critical">Critical</option>
+                  <option value="High">High</option>
+                  <option value="Medium">Medium</option>
+                  <option value="Low">Low</option>
+                </select>
               </div>
 
               <div>

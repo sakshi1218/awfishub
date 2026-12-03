@@ -12,8 +12,8 @@ export interface RoleConfig {
 export const ROLE_CONFIGS: Record<RoleType, RoleConfig> = {
   CHAIRPERSON: {
     id: 'CHAIRPERSON',
-    title: 'Chairperson',
-    shortTitle: 'Chairperson',
+    title: 'Founder',
+    shortTitle: 'Founder',
     hierarchyLevel: 1,
     description: 'Complete company governance, executive approvals, finance, and asset inventory authority.',
     badgeClass: 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/30',

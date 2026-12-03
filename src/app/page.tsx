@@ -40,7 +40,7 @@ export default function MasterDashboardPage() {
   return (
     <div className="space-y-8">
       {renderRoleOverview()}
-      <DashboardModuleLauncher />
+      {currentRole !== 'STAFF' && <DashboardModuleLauncher />}
     </div>
   );
 }

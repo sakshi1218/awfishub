@@ -2,14 +2,14 @@
 
 import React, { useMemo, useState } from 'react';
 import './accounts-workspaces.css';
-import { Radio, BarChart2, Mic, Film, CheckCircle2, Clock, LayoutDashboard, Wallet, Target, CalendarDays, Users, Eye, Heart, MessageCircle, Share2, Trophy, Landmark, Megaphone, ChevronRight } from 'lucide-react';
+import { Radio, BarChart2, Film, CheckCircle2, Clock, LayoutDashboard, Target, CalendarDays, Users, Eye, Heart, MessageCircle, Share2, Trophy, Megaphone, ChevronRight, ArrowLeft } from 'lucide-react';
+import Link from 'next/link';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts';
 import { useApp } from '@/context/AppContext';
 import { PodcastEpisode, ReelItem } from '@/types';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { StatusBadge } from '@/components/shared/StatusBadge';
 import MediaManagementSections, { type MediaTab } from '@/components/media/MediaManagementSections';
-import FundsInformation from '@/components/shared/FundsInformation';
 import MetaAdsCampaigns from '@/components/media/MetaAdsCampaigns';
 
 const REEL_STAGES: ReelItem['stage'][] = ['Assigned', 'Editing', 'Review', 'Approved', 'Posted'];
@@ -29,10 +29,12 @@ export default function MediaPage() {
     events,
     employees,
     currentEmployee,
+    tasks,
     updatePodcastStage,
     updateReelStage,
   } = useApp();
   const [tab, setTab] = useState<MediaTab>('SOCIAL');
+  const [selectedTeamMemberId, setSelectedTeamMemberId] = useState<string | null>(null);
   const socialByPlatform = useMemo(() => Array.from(socialMetrics.reduce((groups, metric) => {
     const current = groups.get(metric.platform) || { platform: metric.platform, posts: 0, reach: 0, views: 0, likes: 0, comments: 0, shares: 0 };
     current.posts += 1;
@@ -64,6 +66,15 @@ export default function MediaPage() {
         title="Media Department Workspace"
         subtitle="Social media engagement analytics, MindLyft Leaders podcast guest pipeline, and reel editing Kanban."
         icon={Radio}
+        actions={(
+          <Link
+            href="/overview"
+            className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 transition hover:border-violet-300 hover:bg-violet-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-violet-800 dark:hover:bg-violet-950/30"
+          >
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            Back to Departments
+          </Link>
+        )}
       />
 
       <div className="relative">
@@ -72,20 +83,14 @@ export default function MediaPage() {
           <button onClick={() => setTab('OVERVIEW')} className={tabButtonClass(tab === 'OVERVIEW')}>
             <LayoutDashboard className="w-3.5 h-3.5" /> Executive Overview
           </button>
+          <button onClick={() => setTab('TEAM')} className={tabButtonClass(tab === 'TEAM')}>
+            <Users className="w-3.5 h-3.5" /> Media Team
+          </button>
           <button onClick={() => setTab('SOCIAL')} className={tabButtonClass(tab === 'SOCIAL')}>
             <BarChart2 className="w-3.5 h-3.5" /> Social Media
           </button>
-          <button onClick={() => setTab('PODCAST')} className={tabButtonClass(tab === 'PODCAST')}>
-            <Mic className="w-3.5 h-3.5" /> Podcasts
-          </button>
           <button onClick={() => setTab('REELS')} className={tabButtonClass(tab === 'REELS')}>
             <Film className="w-3.5 h-3.5" /> Reels
-          </button>
-          <button onClick={() => setTab('FUNDS')} className={tabButtonClass(tab === 'FUNDS')}>
-            <Wallet className="w-3.5 h-3.5" /> Funds
-          </button>
-          <button onClick={() => setTab('MEDIA_FUNDS')} className={tabButtonClass(tab === 'MEDIA_FUNDS')}>
-            <Landmark className="w-3.5 h-3.5" /> Media Funds
           </button>
           <button onClick={() => setTab('META_ADS')} className={tabButtonClass(tab === 'META_ADS')}>
             <Megaphone className="w-3.5 h-3.5" /> Meta Ads
@@ -261,20 +266,33 @@ export default function MediaPage() {
         </div>
       )}
 
-      <div className={tab === 'MEDIA_FUNDS' ? 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4' : 'hidden'}>
-          <FundsInformation
-            scope="Media"
-            employees={employees}
-            projects={campaigns.map((campaign) => campaign.title)}
-          />
-      </div>
-
       <div className={tab === 'META_ADS' ? '' : 'hidden'}>
         <MetaAdsCampaigns
           employees={employees}
           projects={campaigns.map((campaign) => campaign.title)}
         />
       </div>
+
+      {tab === 'TEAM' && (
+        <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <div><h2 className="text-base font-black text-slate-900 dark:text-white">Media Team Details</h2><p className="mt-1 text-xs text-slate-500">People responsible for social media, content, podcasts and campaign delivery.</p></div>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {employees.filter((employee) => employee.department === 'Media' || employee.team.toLowerCase().includes('media')).map((employee) => (
+              <button type="button" key={employee.id} onClick={() => setSelectedTeamMemberId(employee.id)} className="rounded-xl border border-slate-200 p-4 text-left transition hover:border-rose-300 hover:bg-rose-50/40 dark:border-slate-800 dark:hover:border-rose-800 dark:hover:bg-rose-950/20">
+                <div className="flex items-start justify-between gap-3"><div><h3 className="text-sm font-bold text-slate-900 dark:text-white">{employee.name}</h3><p className="mt-1 text-[11px] text-slate-500">{employee.email}</p></div><span className="rounded-full bg-emerald-50 px-2 py-1 text-[10px] font-bold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">{employee.employmentStatus}</span></div>
+                <div className="mt-4 space-y-2 text-xs"><p><span className="text-slate-400">Role:</span> <span className="font-semibold">{employee.designation}</span></p><p><span className="text-slate-400">Team:</span> <span className="font-semibold">{employee.team || 'Media'}</span></p><p><span className="text-slate-400">Manager:</span> <span className="font-semibold">{employee.reportingManagerName || 'Not assigned'}</span></p></div>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {selectedTeamMemberId && (() => {
+        const member = employees.find((employee) => employee.id === selectedTeamMemberId);
+        const memberTasks = tasks.filter((task) => task.assignedToId === selectedTeamMemberId || task.assignedToId === member?.permanentId);
+        if (!member) return null;
+        return <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4" onMouseDown={() => setSelectedTeamMemberId(null)}><div className="max-h-[80vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl dark:bg-slate-900" onMouseDown={(event) => event.stopPropagation()}><div className="flex items-start justify-between gap-4"><div><p className="text-[10px] font-bold uppercase tracking-wide text-rose-600">Media team member</p><h2 className="mt-1 text-lg font-black text-slate-900 dark:text-white">{member.name}</h2><p className="text-xs text-slate-500">{member.designation} · {member.email}</p></div><button type="button" onClick={() => setSelectedTeamMemberId(null)} className="rounded-lg px-3 py-1.5 text-xs font-bold text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800">Close</button></div><div className="mt-5"><h3 className="text-sm font-bold text-slate-900 dark:text-white">Current tasks</h3>{memberTasks.length ? <div className="mt-3 space-y-2">{memberTasks.map((task) => <div key={task.id} className="rounded-xl border border-slate-200 p-3 dark:border-slate-800"><div className="flex justify-between gap-3"><p className="text-xs font-bold text-slate-900 dark:text-white">{task.title}</p><span className="text-[10px] font-semibold text-slate-500">{task.status}</span></div><p className="mt-1 text-[11px] text-slate-500">Priority: {task.priority} · Due: {task.dueDate || 'Not specified'} · Progress: {task.progressPct ?? 0}%</p></div>)}</div> : <div className="mt-3 rounded-xl bg-slate-50 p-6 text-center text-xs text-slate-500 dark:bg-slate-800/60">No tasks are assigned to this team member.</div>}</div></div></div>;
+      })()}
 
       <MediaManagementSections
         activeTab={tab}

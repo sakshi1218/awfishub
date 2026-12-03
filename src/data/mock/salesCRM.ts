@@ -80,8 +80,19 @@ export interface CollegeVisit {
   followUpOwner: string;
   outcome: VisitOutcome;
   attachments: string[];
+  visitedBy?: string;
+  materialsTaken?: string;
+  documents?: VisitDocument[];
   createdAt: string;
   collegeId: string;
+}
+
+export interface VisitDocument {
+  id: string;
+  name: string;
+  type: string;
+  size: number;
+  dataUrl: string;
 }
 
 export interface FDPSession {
@@ -95,6 +106,8 @@ export interface FDPSession {
   assignedEmployee: string;
   assignedEmployeeId: string;
   tpoContact: string;
+  visitedBy?: string;
+  materialsTaken?: string;
   facultyDetails: string;
   proposedOffering: string;
   expectedParticipants: number;
@@ -636,6 +649,7 @@ export const mockFDPSessions: FDPSession[] = [
     assignedEmployee: 'Rutuja Botre',
     assignedEmployeeId: 'AWF-EMP-003',
     tpoContact: 'Ms. Priyanka Joshi - +91-9823456703',
+    materialsTaken: 'FDP brochure and trainer profiles (FDP_brochure.pdf, trainer_profiles.pdf)',
     facultyDetails: '25 faculty members from CS and IT department',
     proposedOffering: '3-day intensive FDP covering ML fundamentals, Python for AI, hands-on with scikit-learn and TensorFlow basics',
     expectedParticipants: 25,

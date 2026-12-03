@@ -36,7 +36,7 @@ import {
   SocialMediaMetric,
 } from '@/types';
 
-export type MediaTab = 'OVERVIEW' | 'SOCIAL' | 'PODCAST' | 'REELS' | 'FUNDS' | 'MEDIA_FUNDS' | 'META_ADS' | 'STRATEGIES' | 'SCHEDULE';
+export type MediaTab = 'OVERVIEW' | 'SOCIAL' | 'PODCAST' | 'REELS' | 'FUNDS' | 'MEDIA_FUNDS' | 'META_ADS' | 'STRATEGIES' | 'SCHEDULE' | 'TEAM';
 
 type Props = {
   activeTab: MediaTab;
