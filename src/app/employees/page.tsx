@@ -8,6 +8,9 @@ import { StatusBadge } from '@/components/shared/StatusBadge';
 import { MOCK_LEAVE_HISTORY } from '@/data/mock/leave-history';
 import { MOCK_ASSETS } from '@/data/mock/financeAssets';
 import { MOCK_DAILY_REPORTS } from '@/data/mock/tasks';
+import { useApp } from '@/context/AppContext';
+import { DepartmentType, RoleType } from '@/types';
+import { createDefaultPermission, ROLE_TEMPLATES, usePermissionStore } from '@/lib/permissions';
 
 const DEMO_EMPLOYEES: EmployeeRow[] = [
   { id: 'demo-counselor', employeeId: 'DEMO-C01', name: 'Meera Kulkarni', email: 'meera.kulkarni@mindlyft.in', designation: 'Student Counselor', role: 'EMPLOYEE', status: 'ACTIVE', avatarUrl: null, department: { id: 'demo-counselor-dept', name: 'Counselor' }, reportingManager: null },
@@ -54,6 +57,27 @@ const EMPLOYEE_GROUPS = [
 ];
 
 export default function EmployeesPage() {
+  const { currentEmployee, employees: appEmployees, addEmployee } = useApp();
+  const { setStore } = usePermissionStore();
+  const isAdmin = currentEmployee.id === 'ADMIN-001';
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [newEmpForm, setNewEmpForm] = useState<{
+    name: string;
+    email: string;
+    phone: string;
+    designation: string;
+    department: DepartmentType;
+    role: RoleType;
+    roleTemplate: string;
+  }>({
+    name: '',
+    email: '',
+    phone: '',
+    designation: '',
+    department: 'Sales Department',
+    role: 'STAFF',
+    roleTemplate: 'Employee',
+  });
   const [employees, setEmployees] = useState<EmployeeRow[]>([]);
   const [departments, setDepartments] = useState<{ id: string; name: string }[]>([]);
   const [loading, setLoading] = useState(true);
@@ -78,14 +102,47 @@ export default function EmployeesPage() {
         const employeeData = await employeeResponse.json();
         const departmentData = departmentResponse.ok ? await departmentResponse.json() : [];
         if (active) {
-          const existingEmployeeIds = new Set(employeeData.map((employee: EmployeeRow) => employee.employeeId));
-          setEmployees([...employeeData, ...DEMO_EMPLOYEES.filter((employee) => !existingEmployeeIds.has(employee.employeeId))]);
+          const existingEmployeeIds = new Set<string>(employeeData.map((employee: EmployeeRow) => employee.employeeId));
+          const customRows: EmployeeRow[] = appEmployees
+            .filter((emp) => !existingEmployeeIds.has(emp.id) && emp.id !== 'ADMIN-001')
+            .map((emp) => ({
+              id: emp.id,
+              employeeId: emp.id,
+              name: emp.name,
+              email: emp.email,
+              designation: emp.designation,
+              role: emp.role,
+              status: emp.employmentStatus === 'Active' ? 'ACTIVE' : 'INACTIVE',
+              avatarUrl: null,
+              department: { id: emp.department, name: emp.department },
+              reportingManager: emp.reportingManagerName ? { id: emp.reportingManagerId || 'mgr', name: emp.reportingManagerName, designation: 'Director' } : null,
+            }));
+          const seen = new Set<string>([
+            ...Array.from(existingEmployeeIds),
+            ...customRows.map((c) => c.employeeId),
+          ]);
+          setEmployees([...customRows, ...employeeData, ...DEMO_EMPLOYEES.filter((employee) => !seen.has(employee.employeeId))]);
           setDepartments(departmentData.filter((d: { isActive?: boolean }) => d.isActive !== false));
         }
       })
       .catch((e: Error) => {
         if (!active) return;
-        setEmployees(DEMO_EMPLOYEES);
+        const customRows: EmployeeRow[] = appEmployees
+          .filter((emp) => emp.id !== 'ADMIN-001')
+          .map((emp) => ({
+            id: emp.id,
+            employeeId: emp.id,
+            name: emp.name,
+            email: emp.email,
+            designation: emp.designation,
+            role: emp.role,
+            status: emp.employmentStatus === 'Active' ? 'ACTIVE' : 'INACTIVE',
+            avatarUrl: null,
+            department: { id: emp.department, name: emp.department },
+            reportingManager: emp.reportingManagerName ? { id: emp.reportingManagerId || 'mgr', name: emp.reportingManagerName, designation: 'Director' } : null,
+          }));
+        const seen = new Set(customRows.map((c) => c.employeeId));
+        setEmployees([...customRows, ...DEMO_EMPLOYEES.filter((employee) => !seen.has(employee.employeeId))]);
         setDepartments([
           { id: 'demo-counselor-dept', name: 'Counselor' },
           { id: 'demo-trainer-dept', name: 'Trainer' },
@@ -193,7 +250,23 @@ export default function EmployeesPage() {
       subtitle="Directory, reporting assignments, historical transitions, and profile records"
       icon={Users}
       badge={`${employees.length} Employees`}
-      actions={<button type="button" disabled title="Administrator authentication is required" className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white opacity-60"><UserPlus className="h-4 w-4" />Add New Employee</button>}
+      actions={
+        isAdmin ? (
+          <button
+            type="button"
+            onClick={() => setShowAddModal(true)}
+            className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground shadow-sm transition hover:opacity-95"
+          >
+            <UserPlus className="h-4 w-4" />
+            Add New Employee
+          </button>
+        ) : (
+          <button type="button" disabled title="Administrator authentication is required" className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white opacity-60">
+            <UserPlus className="h-4 w-4" />
+            Add New Employee
+          </button>
+        )
+      }
     />
     <section aria-label="Employee groups" className="space-y-3">
       <div className="flex items-end justify-between gap-3">
@@ -338,6 +411,116 @@ export default function EmployeesPage() {
           </section>
           <section className="mt-5"><h3 className="text-sm font-bold text-slate-900 dark:text-white">Daily reports</h3>{employeeReports.length ? <div className="mt-2 space-y-2">{employeeReports.slice(0, 3).map((report) => <div key={report.id} className="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60"><div className="flex justify-between gap-2 text-xs"><b>{new Date(report.reportDate).toLocaleDateString()}</b><span className="text-slate-500">{report.status} · {report.timeSpentHours || 0}h</span></div><p className="mt-1 line-clamp-2 text-[11px] text-slate-500">{report.workDescription || 'No description provided.'}</p></div>)}</div> : <p className="mt-2 text-xs text-slate-500">No daily reports available.</p>}</section>
         </section>
+      </div>
+    )}
+
+    {showAddModal && (
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4" onClick={() => setShowAddModal(false)}>
+        <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-slate-800 dark:bg-slate-900" onClick={(e) => e.stopPropagation()}>
+          <div className="flex items-center justify-between">
+            <h2 className="text-base font-bold text-slate-900 dark:text-white">Add New Employee Profile</h2>
+            <button type="button" onClick={() => setShowAddModal(false)} className="rounded-lg p-1 text-slate-400 hover:bg-slate-100"><X className="h-4 w-4" /></button>
+          </div>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const initials = newEmpForm.name.trim().split(/\s+/).map((p) => p[0]).slice(0, 2).join('').toUpperCase() || 'EM';
+              const created = addEmployee({
+                name: newEmpForm.name.trim(),
+                email: newEmpForm.email.trim(),
+                phone: newEmpForm.phone.trim() || '+91 98220 00000',
+                designation: newEmpForm.designation.trim() || 'Executive',
+                role: newEmpForm.role,
+                department: newEmpForm.department,
+                team: newEmpForm.department,
+                employmentType: newEmpForm.role === 'INTERN' ? 'Internship' : 'Full-time',
+                joiningDate: new Date().toISOString().split('T')[0],
+                reportingManagerId: 'AWF-EMP-001',
+                reportingManagerName: 'Pooja Ahire',
+                reportingDirectorId: 'AWF-EMP-001',
+                roleSeatId: `SEAT-${newEmpForm.department.slice(0, 4).toUpperCase()}-NEW`,
+                employmentStatus: 'Active',
+                avatarInitials: initials,
+                avatarColor: 'bg-violet-600',
+                bio: `${newEmpForm.designation.trim() || 'Team member'} in ${newEmpForm.department}.`,
+                responsibilities: [`Deliver assigned ${newEmpForm.department} tasks`],
+                skills: [],
+              });
+              const initialPerm = createDefaultPermission(created.id, newEmpForm.roleTemplate);
+              setStore((prev) => ({
+                permissions: { ...prev.permissions, [created.id]: initialPerm },
+                history: [
+                  {
+                    id: `${Date.now()}-dir-add`,
+                    employeeId: created.id,
+                    employeeName: created.name,
+                    actor: currentEmployee.name,
+                    module: `Profile Created · ${newEmpForm.roleTemplate}`,
+                    previous: 'Not registered',
+                    next: initialPerm.status,
+                    date: new Date().toLocaleString('en-IN'),
+                  },
+                  ...prev.history,
+                ],
+              }));
+              setEmployees((prev) => [
+                {
+                  id: created.id,
+                  employeeId: created.id,
+                  name: created.name,
+                  email: created.email,
+                  designation: created.designation,
+                  role: created.role,
+                  status: 'ACTIVE',
+                  avatarUrl: null,
+                  department: { id: created.department, name: created.department },
+                  reportingManager: { id: 'AWF-EMP-001', name: 'Pooja Ahire', designation: 'Founder' },
+                },
+                ...prev,
+              ]);
+              setShowAddModal(false);
+              setNewEmpForm({ name: '', email: '', phone: '', designation: '', department: 'Sales Department', role: 'STAFF', roleTemplate: 'Employee' });
+            }}
+            className="mt-4 space-y-3 text-xs"
+          >
+            <div>
+              <label className="font-semibold">Full Name *</label>
+              <input required value={newEmpForm.name} onChange={(e) => setNewEmpForm({ ...newEmpForm, name: e.target.value })} placeholder="e.g. Aditya Kulkarni" className="mt-1 h-9 w-full rounded-xl border border-slate-200 bg-transparent px-3 dark:border-slate-700" />
+            </div>
+            <div>
+              <label className="font-semibold">Email *</label>
+              <input required type="email" value={newEmpForm.email} onChange={(e) => setNewEmpForm({ ...newEmpForm, email: e.target.value })} placeholder="aditya.k@mindlyft.in" className="mt-1 h-9 w-full rounded-xl border border-slate-200 bg-transparent px-3 dark:border-slate-700" />
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="font-semibold">Phone</label>
+                <input value={newEmpForm.phone} onChange={(e) => setNewEmpForm({ ...newEmpForm, phone: e.target.value })} placeholder="+91 98220..." className="mt-1 h-9 w-full rounded-xl border border-slate-200 bg-transparent px-3 dark:border-slate-700" />
+              </div>
+              <div>
+                <label className="font-semibold">Designation *</label>
+                <input required value={newEmpForm.designation} onChange={(e) => setNewEmpForm({ ...newEmpForm, designation: e.target.value })} placeholder="Sales Executive" className="mt-1 h-9 w-full rounded-xl border border-slate-200 bg-transparent px-3 dark:border-slate-700" />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="font-semibold">Department</label>
+                <select value={newEmpForm.department} onChange={(e) => setNewEmpForm({ ...newEmpForm, department: e.target.value as DepartmentType })} className="mt-1 h-9 w-full rounded-xl border border-slate-200 bg-transparent px-2.5 dark:border-slate-700">
+                  {(['Sales Department', 'Media', 'Technical Team', 'Trainer', 'Counselor', 'TeleCaller', 'Operation Team', 'Interns'] as DepartmentType[]).map((d) => <option key={d} value={d}>{d}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="font-semibold">Access Template</label>
+                <select value={newEmpForm.roleTemplate} onChange={(e) => setNewEmpForm({ ...newEmpForm, roleTemplate: e.target.value })} className="mt-1 h-9 w-full rounded-xl border border-slate-200 bg-transparent px-2.5 dark:border-slate-700">
+                  {Object.keys(ROLE_TEMPLATES).map((t) => <option key={t} value={t}>{t}</option>)}
+                </select>
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setShowAddModal(false)} className="rounded-xl border border-slate-200 px-4 py-2 font-semibold dark:border-slate-700">Cancel</button>
+              <button type="submit" className="rounded-xl bg-primary px-4 py-2 font-bold text-primary-foreground">Create Profile</button>
+            </div>
+          </form>
+        </div>
       </div>
     )}
   </div>;

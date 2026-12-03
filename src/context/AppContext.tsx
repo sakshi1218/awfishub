@@ -141,7 +141,7 @@ interface AppContextType {
   notifications: NotificationItem[];
 
   // Actions
-  addEmployee: (emp: Omit<Employee, 'id' | 'permanentId' | 'activityHistory'>) => void;
+  addEmployee: (emp: Omit<Employee, 'id' | 'permanentId' | 'activityHistory'>) => Employee;
   updateEmployee: (id: string, updates: Partial<Employee>) => void;
   transferEmployeeDepartment: (id: string, dept: DepartmentType, seatId: string) => void;
   updateOffboardingChecklist: (
@@ -218,9 +218,35 @@ function getDefaultEmployee(role: RoleType, list: Employee[]): Employee {
   return list.find((e) => e.id === map[role]) || list[0];
 }
 
+const EMPLOYEES_STORAGE_KEY = 'awfis-hub-employees-v1';
+
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [darkMode, setDarkMode] = useState(false);
   const [employees, setEmployees] = useState<Employee[]>(MOCK_EMPLOYEES);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      const raw = window.localStorage.getItem(EMPLOYEES_STORAGE_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        setEmployees(parsed);
+      }
+    } catch {
+      // Fallback to seeded MOCK_EMPLOYEES
+    }
+  }, []);
+
+  const persistEmployees = (next: Employee[]) => {
+    if (typeof window !== 'undefined') {
+      try {
+        window.localStorage.setItem(EMPLOYEES_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // Ignore storage errors
+      }
+    }
+  };
   const [roleSeats] = useState<RoleSeat[]>(MOCK_ROLE_SEATS);
   const [permissionMatrix, setPermissionMatrix] = useState<PermissionMatrixRow[]>(INITIAL_PERMISSION_MATRIX);
   const [tasks, setTasks] = useState<TaskItem[]>(MOCK_TASKS);
@@ -481,23 +507,36 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   };
 
   // Actions
-  const addEmployee = (emp: Omit<Employee, 'id' | 'permanentId' | 'activityHistory'>) => {
-    const num = employees.length + 1;
+  const addEmployee = (emp: Omit<Employee, 'id' | 'permanentId' | 'activityHistory'>): Employee => {
     const prefix = emp.role === 'INTERN' ? 'AWF-INT-' : 'AWF-EMP-';
-    const id = `${prefix}${String(num).padStart(3, '0')}`;
-    setEmployees((prev) => [
-      {
-        ...emp,
-        id,
-        permanentId: id,
-        activityHistory: [{ date: new Date().toISOString().split('T')[0], action: 'Onboarded to AWFIS HUB' }],
-      },
-      ...prev,
-    ]);
+    const maxNum = employees.reduce((max, item) => {
+      if (!item.id.startsWith(prefix)) return max;
+      const n = Number.parseInt(item.id.replace(prefix, ''), 10);
+      return Number.isFinite(n) && n > max ? n : max;
+    }, 0);
+    const id = `${prefix}${String(maxNum + 1).padStart(3, '0')}`;
+    const created: Employee = {
+      ...emp,
+      id,
+      permanentId: id,
+      activityHistory: [
+        { date: new Date().toISOString().split('T')[0], action: 'Profile created by Administrator' },
+      ],
+    };
+    setEmployees((prev) => {
+      const next = [created, ...prev];
+      persistEmployees(next);
+      return next;
+    });
+    return created;
   };
 
   const updateEmployee = (id: string, updates: Partial<Employee>) => {
-    setEmployees((prev) => prev.map((e) => (e.id === id ? { ...e, ...updates } : e)));
+    setEmployees((prev) => {
+      const next = prev.map((e) => (e.id === id ? { ...e, ...updates } : e));
+      persistEmployees(next);
+      return next;
+    });
     if (currentEmployee.id === id) setCurrentEmployee((prev) => ({ ...prev, ...updates }));
   };
 

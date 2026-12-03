@@ -16,9 +16,12 @@ import {
   Save,
   Search,
   ShieldAlert,
+  UserPlus,
+  UserRound,
   X,
 } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
+import { DepartmentType, Employee, EmploymentType, RoleType } from '@/types';
 import {
   ACTIONS,
   ACTION_DESCRIPTIONS,
@@ -100,7 +103,7 @@ function ToggleSwitch({
 export default function AdminDashboard() {
   const router = useRouter();
   const pathname = usePathname();
-  const { currentEmployee, employees, switchEmployee } = useApp();
+  const { currentEmployee, employees, switchEmployee, addEmployee, updateEmployee } = useApp();
   const { store, setStore, ready, error } = usePermissionStore();
 
   const [section, setSection] = useState<AdminSection>(
@@ -120,6 +123,49 @@ export default function AdminDashboard() {
     text: string;
   } | null>(null);
   const [revokeDialogOpen, setRevokeDialogOpen] = useState(false);
+
+  // Add / View-Edit Employee Profile modal state
+  const [createProfileOpen, setCreateProfileOpen] = useState(false);
+  const [profileModalEmployee, setProfileModalEmployee] = useState<Employee | null>(null);
+  const [newProfile, setNewProfile] = useState<{
+    name: string;
+    email: string;
+    phone: string;
+    designation: string;
+    role: RoleType;
+    department: DepartmentType;
+    team: string;
+    employmentType: EmploymentType;
+    directorId: string;
+    roleTemplate: string;
+    verticals: string[];
+    bio: string;
+    skills: string;
+  }>({
+    name: '',
+    email: '',
+    phone: '',
+    designation: '',
+    role: 'STAFF',
+    department: 'Sales Department',
+    team: 'Institutional & Open Market Sales',
+    employmentType: 'Full-time',
+    directorId: 'AWF-EMP-003',
+    roleTemplate: 'Sales Executive',
+    verticals: ['Innovation'],
+    bio: '',
+    skills: '',
+  });
+  const [editProfileForm, setEditProfileForm] = useState<{
+    name: string;
+    email: string;
+    phone: string;
+    designation: string;
+    department: DepartmentType;
+    employmentStatus: Employee['employmentStatus'];
+    reportingDirectorId: string;
+    bio: string;
+  } | null>(null);
 
   useEffect(() => {
     if (pathname === '/admin' && section === 'overview') {
@@ -562,6 +608,138 @@ export default function AdminDashboard() {
     router.push('/');
   };
 
+  const directorsList = employees.filter(
+    (emp) => emp.role === 'DIRECTOR' || emp.role === 'CHAIRPERSON'
+  );
+
+  const openCreateProfileModal = () => {
+    setNewProfile({
+      name: '',
+      email: '',
+      phone: '',
+      designation: '',
+      role: 'STAFF',
+      department: 'Sales Department',
+      team: 'Core Operations',
+      employmentType: 'Full-time',
+      directorId: directorsList[1]?.id ?? directorsList[0]?.id ?? 'AWF-EMP-001',
+      roleTemplate: 'Employee',
+      verticals: ['Education'],
+      bio: '',
+      skills: '',
+    });
+    setCreateProfileOpen(true);
+  };
+
+  const handleCreateProfileSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newProfile.name.trim() || !newProfile.email.trim()) return;
+
+    const initials = newProfile.name
+      .trim()
+      .split(/\s+/)
+      .map((part) => part[0])
+      .slice(0, 2)
+      .join('')
+      .toUpperCase();
+
+    const director = employees.find((emp) => emp.id === newProfile.directorId);
+
+    const created = addEmployee({
+      name: newProfile.name.trim(),
+      email: newProfile.email.trim(),
+      phone: newProfile.phone.trim() || '+91 98220 00000',
+      designation: newProfile.designation.trim() || 'Executive',
+      role: newProfile.role,
+      department: newProfile.department,
+      team: newProfile.team.trim() || newProfile.department,
+      employmentType: newProfile.employmentType,
+      joiningDate: new Date().toISOString().split('T')[0],
+      reportingManagerId: director?.id ?? null,
+      reportingManagerName: director?.name ?? 'Pooja Ahire',
+      reportingDirectorId: director?.id ?? null,
+      roleSeatId: `SEAT-${newProfile.department.slice(0, 4).toUpperCase()}-NEW`,
+      employmentStatus: 'Active',
+      avatarInitials: initials || 'EM',
+      avatarColor: 'bg-violet-600',
+      bio:
+        newProfile.bio.trim() ||
+        `${newProfile.designation.trim() || 'Team member'} in ${newProfile.department}.`,
+      responsibilities: [`Deliver assigned ${newProfile.department} tasks`],
+      skills: newProfile.skills
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean),
+    });
+
+    const initialPerm = createDefaultPermission(created.id, newProfile.roleTemplate);
+    initialPerm.verticals = [...newProfile.verticals];
+    initialPerm.updatedAt = new Date().toISOString();
+
+    const nowStr = new Date().toLocaleString('en-IN');
+    const historyEntry: AccessHistoryEntry = {
+      id: `${Date.now()}-create-profile`,
+      employeeId: created.id,
+      employeeName: created.name,
+      actor: currentEmployee.name,
+      module: `Profile Created · ${newProfile.roleTemplate}`,
+      previous: 'Not registered',
+      next: initialPerm.status === 'Active' ? `Active (${newProfile.verticals.join(', ') || 'No verticals'})` : 'Pending',
+      date: nowStr,
+    };
+
+    setStore((prev) => ({
+      permissions: { ...prev.permissions, [created.id]: initialPerm },
+      history: [historyEntry, ...prev.history],
+    }));
+
+    setCreateProfileOpen(false);
+    setSelectedId(created.id);
+    setDraft(structuredClone(initialPerm));
+    setSection('configure');
+    setFeedback({
+      type: 'success',
+      text: `Created profile for ${created.name} (${created.id}) with "${newProfile.roleTemplate}" template. Configure any fine-grained features below.`,
+    });
+  };
+
+  const openProfileViewer = (employee: Employee) => {
+    setProfileModalEmployee(employee);
+    setEditProfileForm({
+      name: employee.name,
+      email: employee.email,
+      phone: employee.phone,
+      designation: employee.designation,
+      department: employee.department,
+      employmentStatus: employee.employmentStatus,
+      reportingDirectorId: employee.reportingDirectorId ?? employee.reportingManagerId ?? '',
+      bio: employee.bio,
+    });
+  };
+
+  const handleSaveEmployeeProfile = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!profileModalEmployee || !editProfileForm) return;
+    const director = employees.find((emp) => emp.id === editProfileForm.reportingDirectorId);
+    updateEmployee(profileModalEmployee.id, {
+      name: editProfileForm.name.trim(),
+      email: editProfileForm.email.trim(),
+      phone: editProfileForm.phone.trim(),
+      designation: editProfileForm.designation.trim(),
+      department: editProfileForm.department,
+      employmentStatus: editProfileForm.employmentStatus,
+      reportingDirectorId: director?.id ?? null,
+      reportingManagerId: director?.id ?? null,
+      reportingManagerName: director?.name ?? profileModalEmployee.reportingManagerName,
+      bio: editProfileForm.bio.trim(),
+    });
+    setProfileModalEmployee(null);
+    setFeedback({
+      type: 'success',
+      text: `Updated employee profile for ${editProfileForm.name.trim()}.`,
+    });
+  };
+
   const filteredHistory = store.history.filter((entry) =>
     `${entry.employeeName} ${entry.employeeId} ${entry.actor} ${entry.module}`
       .toLowerCase()
@@ -691,6 +869,11 @@ export default function AdminDashboard() {
             <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
               {[
                 {
+                  title: 'Add Employee Profile',
+                  desc: 'Create a new staff profile and assign access',
+                  onClick: openCreateProfileModal,
+                },
+                {
                   title: 'Employee Access Management',
                   desc: 'Assign modules and access per employee',
                   onClick: () => setSection('directory'),
@@ -791,6 +974,14 @@ export default function AdminDashboard() {
                 <option>Pending</option>
                 <option>Revoked</option>
               </select>
+              <button
+                type="button"
+                onClick={openCreateProfileModal}
+                className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-primary px-3.5 text-xs font-semibold text-primary-foreground shadow-sm transition hover:opacity-95"
+              >
+                <UserPlus className="h-3.5 w-3.5" />
+                Add Employee Profile
+              </button>
             </div>
           </div>
 
@@ -849,13 +1040,22 @@ export default function AdminDashboard() {
                           </span>
                         </td>
                         <td className="px-5 py-4 text-right">
-                          <button
-                            type="button"
-                            onClick={() => openEmployeeEditor(employee.id)}
-                            className="rounded-lg border border-primary/30 bg-accent/40 px-3 py-1.5 text-xs font-semibold text-primary transition hover:bg-primary hover:text-primary-foreground"
-                          >
-                            Manage Access
-                          </button>
+                          <div className="inline-flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => openProfileViewer(employee)}
+                              className="rounded-lg border border-border px-2.5 py-1.5 text-xs font-semibold text-foreground transition hover:bg-muted"
+                            >
+                              Profile
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => openEmployeeEditor(employee.id)}
+                              className="rounded-lg border border-primary/30 bg-accent/40 px-3 py-1.5 text-xs font-semibold text-primary transition hover:bg-primary hover:text-primary-foreground"
+                            >
+                              Manage Access
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     );
@@ -924,6 +1124,14 @@ export default function AdminDashboard() {
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => openProfileViewer(selectedEmployee)}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-border px-3.5 text-xs font-semibold text-foreground transition hover:bg-muted"
+                >
+                  <UserRound className="h-3.5 w-3.5 text-primary" />
+                  View / Edit Profile
+                </button>
                 <button
                   type="button"
                   onClick={simulateEmployeeLogin}
@@ -1417,6 +1625,446 @@ export default function AdminDashboard() {
                 Confirm Revoke
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* ADD NEW EMPLOYEE PROFILE MODAL */}
+      {createProfileOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="add-profile-title"
+        >
+          <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-border bg-card p-6 shadow-2xl">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 id="add-profile-title" className="text-lg font-bold text-foreground">
+                  Add New Employee Profile
+                </h3>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  Create a profile and assign initial role template and company vertical access.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCreateProfileOpen(false)}
+                className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted"
+                aria-label="Close modal"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateProfileSubmit} className="mt-5 space-y-4 text-xs">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="font-semibold text-foreground">Full Name *</label>
+                  <input
+                    required
+                    value={newProfile.name}
+                    onChange={(e) => setNewProfile({ ...newProfile, name: e.target.value })}
+                    placeholder="e.g. Aditya Kulkarni"
+                    className="mt-1 h-9 w-full rounded-xl border border-border bg-background px-3 outline-none focus:border-primary"
+                  />
+                </div>
+                <div>
+                  <label className="font-semibold text-foreground">Work Email *</label>
+                  <input
+                    required
+                    type="email"
+                    value={newProfile.email}
+                    onChange={(e) => setNewProfile({ ...newProfile, email: e.target.value })}
+                    placeholder="e.g. aditya.k@mindlyft.in"
+                    className="mt-1 h-9 w-full rounded-xl border border-border bg-background px-3 outline-none focus:border-primary"
+                  />
+                </div>
+                <div>
+                  <label className="font-semibold text-foreground">Phone</label>
+                  <input
+                    value={newProfile.phone}
+                    onChange={(e) => setNewProfile({ ...newProfile, phone: e.target.value })}
+                    placeholder="+91 98220 12345"
+                    className="mt-1 h-9 w-full rounded-xl border border-border bg-background px-3 outline-none focus:border-primary"
+                  />
+                </div>
+                <div>
+                  <label className="font-semibold text-foreground">Designation *</label>
+                  <input
+                    required
+                    value={newProfile.designation}
+                    onChange={(e) => setNewProfile({ ...newProfile, designation: e.target.value })}
+                    placeholder="e.g. Sales Executive"
+                    className="mt-1 h-9 w-full rounded-xl border border-border bg-background px-3 outline-none focus:border-primary"
+                  />
+                </div>
+                <div>
+                  <label className="font-semibold text-foreground">Department</label>
+                  <select
+                    value={newProfile.department}
+                    onChange={(e) =>
+                      setNewProfile({
+                        ...newProfile,
+                        department: e.target.value as DepartmentType,
+                      })
+                    }
+                    className="mt-1 h-9 w-full rounded-xl border border-border bg-background px-3 outline-none focus:border-primary"
+                  >
+                    {(
+                      [
+                        'Sales Department',
+                        'Media',
+                        'Technical Team',
+                        'Trainer',
+                        'Counselor',
+                        'TeleCaller',
+                        'Operation Team',
+                        'Interns',
+                      ] as DepartmentType[]
+                    ).map((dept) => (
+                      <option key={dept} value={dept}>
+                        {dept}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="font-semibold text-foreground">System Role</label>
+                  <select
+                    value={newProfile.role}
+                    onChange={(e) =>
+                      setNewProfile({ ...newProfile, role: e.target.value as RoleType })
+                    }
+                    className="mt-1 h-9 w-full rounded-xl border border-border bg-background px-3 outline-none focus:border-primary"
+                  >
+                    <option value="STAFF">Staff</option>
+                    <option value="TEAM_LEAD">Team Lead</option>
+                    <option value="FACULTY">Faculty</option>
+                    <option value="INTERN">Intern</option>
+                    <option value="OPERATION_HEAD">Operation Head</option>
+                    <option value="DIRECTOR">Director</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="font-semibold text-foreground">Assigned Director</label>
+                  <select
+                    value={newProfile.directorId}
+                    onChange={(e) => setNewProfile({ ...newProfile, directorId: e.target.value })}
+                    className="mt-1 h-9 w-full rounded-xl border border-border bg-background px-3 outline-none focus:border-primary"
+                  >
+                    {directorsList.map((dir) => (
+                      <option key={dir.id} value={dir.id}>
+                        {dir.name} ({dir.designation})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="font-semibold text-foreground">Employment Type</label>
+                  <select
+                    value={newProfile.employmentType}
+                    onChange={(e) =>
+                      setNewProfile({
+                        ...newProfile,
+                        employmentType: e.target.value as EmploymentType,
+                      })
+                    }
+                    className="mt-1 h-9 w-full rounded-xl border border-border bg-background px-3 outline-none focus:border-primary"
+                  >
+                    <option value="Full-time">Full-time</option>
+                    <option value="Internship">Internship</option>
+                    <option value="Contract">Contract</option>
+                    <option value="Part-time">Part-time</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid gap-3 border-t border-border pt-4 sm:grid-cols-2">
+                <div>
+                  <label className="font-semibold text-foreground">Initial Role Template</label>
+                  <select
+                    value={newProfile.roleTemplate}
+                    onChange={(e) => {
+                      const tmplName = e.target.value;
+                      const tmpl = ROLE_TEMPLATES[tmplName];
+                      setNewProfile({
+                        ...newProfile,
+                        roleTemplate: tmplName,
+                        verticals: tmpl ? [...tmpl.verticals] : [],
+                      });
+                    }}
+                    className="mt-1 h-9 w-full rounded-xl border border-border bg-background px-3 outline-none focus:border-primary"
+                  >
+                    {Object.keys(ROLE_TEMPLATES).map((tmpl) => (
+                      <option key={tmpl} value={tmpl}>
+                        {tmpl}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="font-semibold text-foreground">Company Verticals</label>
+                  <div className="mt-1 flex flex-wrap gap-1.5">
+                    {COMPANY_VERTICALS.map((v) => {
+                      const checked = newProfile.verticals.includes(v);
+                      return (
+                        <button
+                          key={v}
+                          type="button"
+                          onClick={() =>
+                            setNewProfile({
+                              ...newProfile,
+                              verticals: checked
+                                ? newProfile.verticals.filter((item) => item !== v)
+                                : [...newProfile.verticals, v],
+                            })
+                          }
+                          className={`inline-flex h-9 items-center gap-1 rounded-xl border px-2.5 text-xs font-semibold transition ${
+                            checked
+                              ? 'border-primary bg-accent text-accent-foreground'
+                              : 'border-border bg-background text-muted-foreground'
+                          }`}
+                        >
+                          {checked && <Check className="h-3 w-3 text-primary" />}
+                          {v}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <label className="font-semibold text-foreground">Skills (comma separated)</label>
+                <input
+                  value={newProfile.skills}
+                  onChange={(e) => setNewProfile({ ...newProfile, skills: e.target.value })}
+                  placeholder="e.g. Institutional Sales, CRM, Negotiations"
+                  className="mt-1 h-9 w-full rounded-xl border border-border bg-background px-3 outline-none focus:border-primary"
+                />
+              </div>
+
+              <div>
+                <label className="font-semibold text-foreground">Profile Bio / Notes</label>
+                <textarea
+                  rows={2}
+                  value={newProfile.bio}
+                  onChange={(e) => setNewProfile({ ...newProfile, bio: e.target.value })}
+                  placeholder="Brief overview of role and responsibilities..."
+                  className="mt-1 w-full rounded-xl border border-border bg-background p-3 outline-none focus:border-primary"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setCreateProfileOpen(false)}
+                  className="rounded-xl border border-border px-4 py-2 font-semibold text-foreground hover:bg-muted"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="rounded-xl bg-primary px-4 py-2 font-bold text-primary-foreground shadow-sm"
+                >
+                  Create Profile & Configure Access
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* VIEW / EDIT EMPLOYEE PROFILE MODAL */}
+      {profileModalEmployee && editProfileForm && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="view-profile-title"
+        >
+          <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-border bg-card p-6 shadow-2xl">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-accent text-sm font-bold text-primary">
+                  {profileModalEmployee.avatarInitials}
+                </span>
+                <div>
+                  <h3 id="view-profile-title" className="text-base font-bold text-foreground">
+                    {profileModalEmployee.name}
+                  </h3>
+                  <p className="text-xs text-muted-foreground">
+                    {profileModalEmployee.id} · Joined {profileModalEmployee.joiningDate}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setProfileModalEmployee(null)}
+                className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted"
+                aria-label="Close profile"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveEmployeeProfile} className="mt-5 space-y-3 text-xs">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="font-semibold text-foreground">Full Name</label>
+                  <input
+                    required
+                    value={editProfileForm.name}
+                    onChange={(e) =>
+                      setEditProfileForm({ ...editProfileForm, name: e.target.value })
+                    }
+                    className="mt-1 h-9 w-full rounded-xl border border-border bg-background px-3 outline-none focus:border-primary"
+                  />
+                </div>
+                <div>
+                  <label className="font-semibold text-foreground">Email</label>
+                  <input
+                    required
+                    type="email"
+                    value={editProfileForm.email}
+                    onChange={(e) =>
+                      setEditProfileForm({ ...editProfileForm, email: e.target.value })
+                    }
+                    className="mt-1 h-9 w-full rounded-xl border border-border bg-background px-3 outline-none focus:border-primary"
+                  />
+                </div>
+                <div>
+                  <label className="font-semibold text-foreground">Phone</label>
+                  <input
+                    value={editProfileForm.phone}
+                    onChange={(e) =>
+                      setEditProfileForm({ ...editProfileForm, phone: e.target.value })
+                    }
+                    className="mt-1 h-9 w-full rounded-xl border border-border bg-background px-3 outline-none focus:border-primary"
+                  />
+                </div>
+                <div>
+                  <label className="font-semibold text-foreground">Designation</label>
+                  <input
+                    required
+                    value={editProfileForm.designation}
+                    onChange={(e) =>
+                      setEditProfileForm({ ...editProfileForm, designation: e.target.value })
+                    }
+                    className="mt-1 h-9 w-full rounded-xl border border-border bg-background px-3 outline-none focus:border-primary"
+                  />
+                </div>
+                <div>
+                  <label className="font-semibold text-foreground">Department</label>
+                  <select
+                    value={editProfileForm.department}
+                    onChange={(e) =>
+                      setEditProfileForm({
+                        ...editProfileForm,
+                        department: e.target.value as DepartmentType,
+                      })
+                    }
+                    className="mt-1 h-9 w-full rounded-xl border border-border bg-background px-3 outline-none focus:border-primary"
+                  >
+                    {(
+                      [
+                        'Sales Department',
+                        'Media',
+                        'Technical Team',
+                        'Trainer',
+                        'Counselor',
+                        'TeleCaller',
+                        'Operation Team',
+                        'Interns',
+                      ] as DepartmentType[]
+                    ).map((dept) => (
+                      <option key={dept} value={dept}>
+                        {dept}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="font-semibold text-foreground">Employment Status</label>
+                  <select
+                    value={editProfileForm.employmentStatus}
+                    onChange={(e) =>
+                      setEditProfileForm({
+                        ...editProfileForm,
+                        employmentStatus: e.target.value as Employee['employmentStatus'],
+                      })
+                    }
+                    className="mt-1 h-9 w-full rounded-xl border border-border bg-background px-3 outline-none focus:border-primary"
+                  >
+                    <option value="Active">Active</option>
+                    <option value="Notice Period">Notice Period</option>
+                    <option value="Offboarded">Offboarded</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="font-semibold text-foreground">Assigned Director</label>
+                <select
+                  value={editProfileForm.reportingDirectorId}
+                  onChange={(e) =>
+                    setEditProfileForm({
+                      ...editProfileForm,
+                      reportingDirectorId: e.target.value,
+                    })
+                  }
+                  className="mt-1 h-9 w-full rounded-xl border border-border bg-background px-3 outline-none focus:border-primary"
+                >
+                  {directorsList.map((dir) => (
+                    <option key={dir.id} value={dir.id}>
+                      {dir.name} ({dir.designation})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="font-semibold text-foreground">Bio</label>
+                <textarea
+                  rows={2}
+                  value={editProfileForm.bio}
+                  onChange={(e) =>
+                    setEditProfileForm({ ...editProfileForm, bio: e.target.value })
+                  }
+                  className="mt-1 w-full rounded-xl border border-border bg-background p-3 outline-none focus:border-primary"
+                />
+              </div>
+
+              <div className="flex justify-between gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const empId = profileModalEmployee.id;
+                    setProfileModalEmployee(null);
+                    openEmployeeEditor(empId);
+                  }}
+                  className="rounded-xl border border-primary/30 bg-accent/50 px-3.5 py-2 font-semibold text-primary hover:bg-accent"
+                >
+                  Configure Permissions
+                </button>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setProfileModalEmployee(null)}
+                    className="rounded-xl border border-border px-4 py-2 font-semibold text-foreground hover:bg-muted"
+                  >
+                    Close
+                  </button>
+                  <button
+                    type="submit"
+                    className="rounded-xl bg-primary px-4 py-2 font-bold text-primary-foreground"
+                  >
+                    Save Profile
+                  </button>
+                </div>
+              </div>
+            </form>
           </div>
         </div>
       )}
