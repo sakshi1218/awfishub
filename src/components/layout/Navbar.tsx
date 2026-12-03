@@ -2,7 +2,7 @@
 
 import React, { useState, useMemo } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import {
   Menu,
   Bell,
@@ -37,6 +37,7 @@ export default function Navbar({ onMenuClick }: NavbarProps) {
   } = useApp();
 
   const pathname = usePathname();
+  const router = useRouter();
 
   const userNotifications = useMemo(
     () => notifications.filter(
@@ -253,6 +254,9 @@ export default function Navbar({ onMenuClick }: NavbarProps) {
                       onClick={() => {
                         switchRole(opt.role, opt.empId);
                         setRoleOpen(false);
+                        if (opt.empId === 'ADMIN-001') {
+                          router.push('/');
+                        }
                       }}
                       className={`flex w-full items-center justify-between px-4 py-2.5 text-left transition-colors hover:bg-muted/60 ${
                         selected ? 'bg-accent/50' : ''

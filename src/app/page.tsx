@@ -1,5 +1,6 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import React from 'react';
 import { useApp } from '@/context/AppContext';
 import FounderDashboard from '@/modules/founder-dashboard/FounderDashboard';
@@ -11,9 +12,17 @@ import StaffDashboard from '@/components/dashboard/StaffDashboard';
 import InternDashboard from '@/components/dashboard/InternDashboard';
 import DashboardModuleLauncher from '@/components/dashboard/DashboardModuleLauncher';
 
-export default function MasterDashboardPage() {
-  const { currentRole } = useApp();
+const AdminDashboard = dynamic(
+  () => import('@/components/admin/AdminDashboard'),
+  { ssr: false }
+);
 
+export default function MasterDashboardPage() {
+  const { currentRole, currentEmployee } = useApp();
+
+  if (currentEmployee.id === 'ADMIN-001') {
+    return <AdminDashboard />;
+  }
   if (currentRole === 'CHAIRPERSON') {
     return <FounderDashboard />;
   }

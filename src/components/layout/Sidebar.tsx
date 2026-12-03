@@ -32,6 +32,7 @@ import {
   Landmark,
   ArrowLeft,
   Clock3,
+  ShieldCheck,
 } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 
@@ -58,6 +59,8 @@ export default function Sidebar({
   const unreadCount = notifications.filter(
     (n) => (!n.userId || n.userId === currentEmployee.id) && !n.isRead
   ).length;
+  const isAdmin = currentEmployee.id === 'ADMIN-001';
+  const useAdminConsoleSidebar = isAdmin && pathname !== '/tasks';
   const accountsNavItems = [
     { label: 'Executive Overview', section: 'OVERVIEW', icon: Building2 },
     { label: 'Department Budgets', section: 'BUDGETS', icon: Wallet },
@@ -102,6 +105,26 @@ export default function Sidebar({
     },
     { label: 'Settings & Roles', href: '/settings', icon: Settings, visible: true },
   ];
+  const adminNavSections: { title: string; items: typeof navItems }[] = [
+    {
+      title: 'Admin Console',
+      items: [
+        { label: 'Admin Dashboard', href: '/', icon: LayoutDashboard, visible: true },
+        { label: 'Employee Access', href: '/admin', icon: ShieldCheck, visible: true },
+        { label: 'System Settings', href: '/settings', icon: Settings, visible: true },
+      ],
+    },
+    {
+      title: 'Workspaces',
+      items: [
+        { label: 'Media', href: '/media', icon: Megaphone, visible: true },
+        { label: 'Sales', href: '/sales', icon: ShoppingCart, visible: true },
+        { label: 'Technical Team', href: '/technical/dashboard', icon: HardDrive, visible: true },
+        { label: 'Accounts', href: '/accounts', icon: BadgeDollarSign, visible: true },
+        { label: 'HR', href: '/hr', icon: Users, visible: true },
+      ],
+    },
+  ];
   const employeeNavItems = [
     { label: 'Overview', href: '/dashboard', icon: LayoutDashboard, visible: true },
     { label: 'My Profile', href: '/my-profile', icon: UserRound, visible: true },
@@ -125,16 +148,20 @@ export default function Sidebar({
     if (showAccountsSidebar) setActiveAccountsSection('OVERVIEW');
   }, [pathname, showAccountsSidebar]);
   const useWorkspaceSidebar = showBusinessPillarsSidebar || isPodcastWorkspace;
-  const displayedNavItems = isEmployee
+  const displayedNavItems = useAdminConsoleSidebar
+    ? []
+    : isEmployee
     ? employeeNavItems
     : useWorkspaceSidebar
     ? overviewNavItems
-    : navItems;
+    : navItems.filter((item) => !isAdmin || item.href !== '/overview');
 
   const renderNavItem = (item: (typeof navItems)[number]) => {
     const Icon = item.icon;
     const isActive =
-      item.href === '/overview'
+      item.href === '/'
+        ? pathname === '/' || pathname === '/dashboard'
+        : item.href === '/overview'
         ? pathname === '/' || pathname === '/dashboard' || pathname === '/overview'
         : pathname === item.href || pathname.startsWith(item.href + '/');
 
@@ -236,7 +263,7 @@ export default function Sidebar({
 
         {/* Nav List */}
         <nav className="custom-scrollbar flex-1 space-y-1 overflow-y-auto px-3 py-4">
-          {!collapsed && (
+          {!collapsed && !useAdminConsoleSidebar && (
             <p className="px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground/70">
               {showAccountsSidebar ? 'Accounts' : isEmployee ? 'Employee Workspace' : useWorkspaceSidebar ? 'Workspace' : 'Main Menu'}
             </p>
@@ -257,7 +284,16 @@ export default function Sidebar({
             </button>
           )}
 
-          {showAccountsSidebar ? accountsNavItems.map((item) => {
+          {useAdminConsoleSidebar ? adminNavSections.map((section) => (
+            <div key={section.title} className="space-y-1">
+              {!collapsed && (
+                <p className="px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground/70">
+                  {section.title}
+                </p>
+              )}
+              {section.items.map(renderNavItem)}
+            </div>
+          )) : showAccountsSidebar ? accountsNavItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeAccountsSection === item.section;
             return (

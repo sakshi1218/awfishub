@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useState, useMemo, useEffect } from 'react';
-import { Plus, Search, AlertTriangle, X } from 'lucide-react';
+import Link from 'next/link';
+import { ArrowLeft, Plus, Search, AlertTriangle, X } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import {
   TaskItem,
@@ -313,6 +314,7 @@ export function TasksView({ defaultMyTasks = false }: { defaultMyTasks?: boolean
 
   const pageTitle = defaultMyTasks ? 'My Tasks' : 'Task Management';
   const tasksTabLabel = isChairperson ? "Everyone's tasks" : 'Team tasks';
+  const isAdmin = currentEmployee.id === 'ADMIN-001';
 
   return (
     <div className="space-y-5 max-w-6xl mx-auto">
@@ -325,15 +327,25 @@ export function TasksView({ defaultMyTasks = false }: { defaultMyTasks?: boolean
           <p className="text-sm text-slate-600 dark:text-slate-300 mt-1">{summarySentence}</p>
         </div>
 
-        {canManageArea && !defaultMyTasks && (
-          <button
-            type="button"
-            onClick={() => setShowGiveModal(true)}
-            className="min-h-[44px] px-5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-sm font-semibold flex items-center gap-1.5 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-600 focus-visible:ring-offset-2"
-          >
-            <Plus className="w-4 h-4" /> Give a task
-          </button>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {isAdmin && !defaultMyTasks && (
+            <Link
+              href="/"
+              className="min-h-[44px] px-4 rounded-xl border border-slate-200 bg-white text-slate-700 hover:border-violet-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 text-sm font-semibold flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-600 focus-visible:ring-offset-2"
+            >
+              <ArrowLeft className="w-4 h-4" /> Back to Admin Dashboard
+            </Link>
+          )}
+          {canManageArea && !defaultMyTasks && (
+            <button
+              type="button"
+              onClick={() => setShowGiveModal(true)}
+              className="min-h-[44px] px-5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-sm font-semibold flex items-center gap-1.5 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-600 focus-visible:ring-offset-2"
+            >
+              <Plus className="w-4 h-4" /> Give a task
+            </button>
+          )}
+        </div>
       </header>
 
       {/* Two Tabs on /tasks */}
