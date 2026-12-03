@@ -19,7 +19,8 @@ const ROLES: RoleType[] = [
 ];
 
 export default function SettingsAndPermissionsPage() {
-  const { permissionMatrix, togglePermission, currentRole, darkMode, toggleDarkMode, employees } = useApp();
+  const { permissionMatrix, togglePermission, currentRole, currentEmployee, darkMode, toggleDarkMode, employees } = useApp();
+  const isAdmin = currentEmployee.id === 'ADMIN-001';
   const [selectedRole, setSelectedRole] = useState<RoleType>(currentRole);
   const [accessMode, setAccessMode] = useState<'role' | 'employee'>('role');
   const [selectedEmployeeId, setSelectedEmployeeId] = useState(employees[0]?.id ?? '');
@@ -141,8 +142,16 @@ export default function SettingsAndPermissionsPage() {
                       <input
                         type="checkbox"
                         checked={p[field]}
-                        onChange={() => accessMode === 'employee' ? toggleEmployeePermission(row.module, field, p[field]) : togglePermission(row.module, selectedRole, field)}
-                        className="rounded text-blue-600 cursor-pointer"
+                        disabled={!isAdmin}
+                        onChange={() => {
+                          if (!isAdmin) return;
+                          if (accessMode === 'employee') {
+                            toggleEmployeePermission(row.module, field, p[field]);
+                          } else {
+                            togglePermission(row.module, selectedRole, field);
+                          }
+                        }}
+                        className="rounded text-blue-600 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                       />
                     </td>
                   ))}

@@ -1,6 +1,5 @@
 'use client';
 
-import React from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
@@ -21,8 +20,24 @@ import {
   ChevronRight,
   Sparkles,
   Clock3,
+  ShieldCheck,
+  TrendingUp,
+  Radio,
+  Code2,
+  BadgeDollarSign,
+  FolderKanban,
+  BarChart3,
+  Lightbulb,
+  UserCheck,
 } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
+import {
+  MODULES,
+  MODULE_ROUTES,
+  PermissionModule,
+  canViewModule,
+  usePermissionStore,
+} from '@/lib/permissions';
 
 interface SidebarProps {
   collapsed: boolean;
@@ -31,6 +46,35 @@ interface SidebarProps {
   setMobileOpen: (open: boolean) => void;
   showBusinessPillarsSidebar: boolean;
 }
+
+type NavEntry = {
+  id: string;
+  label: string;
+  href: string;
+  icon: React.ElementType;
+  badge?: string;
+  exact?: boolean;
+};
+
+const MODULE_ICONS: Record<PermissionModule, React.ElementType> = {
+  Education: BookOpen,
+  Innovation: Lightbulb,
+  'AI IT Solutions': Code2,
+  Media: Radio,
+  Sales: TrendingUp,
+  'Technical Team': Code2,
+  Accounts: BadgeDollarSign,
+  HR: UserCheck,
+  'Overall Employees': Users,
+  'Employee Directory': Users,
+  'Organization Structure': GitFork,
+  'Department Management': Building2,
+  'Director and Team Management': ShieldCheck,
+  'Employee Roles': Settings,
+  'My Tasks': ListTodo,
+  Projects: FolderKanban,
+  Reports: BarChart3,
+};
 
 export default function Sidebar({
   collapsed,
@@ -41,64 +85,134 @@ export default function Sidebar({
 }: SidebarProps) {
   const pathname = usePathname();
   const router = useRouter();
-  const { currentEmployee, isChairperson, isDirector, isOperationHead, notifications } = useApp();
+  const { currentEmployee, isChairperson, notifications } = useApp();
+  const { store, ready } = usePermissionStore();
+
+  const isAdmin = currentEmployee.id === 'ADMIN-001';
+  const isFounder = isChairperson && !isAdmin;
+  const employeePermission = store.permissions[currentEmployee.id];
+
   const unreadCount = notifications.filter(
     (n) => (!n.userId || n.userId === currentEmployee.id) && !n.isRead
   ).length;
 
-  const navItems = [
-    { label: 'MindLyft Verticals', href: '/overview', icon: LayoutDashboard, visible: true },
-    { label: 'My Tasks', href: '/my-tasks', icon: ListTodo, visible: !isChairperson },
-    { label: 'My Attendance', href: '/attendance', icon: Clock3, visible: !isChairperson },
-    { label: 'My Leave', href: '/leave', icon: CalendarDays, visible: !isChairperson },
-    { label: 'Task Management', href: '/tasks', icon: CheckSquare, visible: isChairperson || isDirector || isOperationHead },
-    { label: 'Employees', href: '/employees', icon: Users, visible: true },
-    { label: 'Department Dashboard', href: '/departments', icon: Building2, visible: true },
-    { label: 'Organization Chart', href: '/organization', icon: GitFork, visible: true },
-    { label: 'Workshops', href: '/campaigns', icon: Megaphone, visible: true },
-    { label: 'LMS Dashboard', href: '/learning/dashboard', icon: BookOpen, visible: true },
-    { label: 'Placement Drives', href: '/placement-drives', icon: BriefcaseBusiness, visible: isChairperson },
-    { label: 'Events & Expos', href: '/events', icon: CalendarDays, visible: true },
-    {
-      label: 'Assets',
-      href: '/assets',
-      icon: HardDrive,
-      badge: isChairperson ? 'Full' : 'My Assets',
-      visible: true,
-    },
-    {
-      label: 'Notifications',
-      href: '/notifications',
-      icon: Bell,
-      badge: unreadCount > 0 ? String(unreadCount) : undefined,
-      visible: true,
-    },
-    { label: 'Settings & Roles', href: '/settings', icon: Settings, visible: true },
-  ];
-  const overviewNavItems: typeof navItems = [
-    { label: 'MindLyft Verticals', href: '/overview', icon: LayoutDashboard, visible: true },
-    { label: 'MindLyft Employee', href: '/overall-employees', icon: Users, visible: isChairperson },
-  ];
   const isPodcastWorkspace = pathname === '/podcast' || pathname.startsWith('/podcast/');
-  const useWorkspaceSidebar = showBusinessPillarsSidebar || isPodcastWorkspace;
-  const displayedNavItems = useWorkspaceSidebar ? overviewNavItems : navItems;
+  const useWorkspaceSidebar = isFounder && (showBusinessPillarsSidebar || isPodcastWorkspace);
 
-  const renderNavItem = (item: (typeof navItems)[number]) => {
+  // Build grouped nav sections depending on role
+  const sections: { title: string; items: NavEntry[] }[] = [];
+
+  if (isAdmin) {
+    sections.push(
+      {
+        title: 'Admin Console',
+        items: [
+          { id: 'admin-home', label: 'Admin Dashboard', href: '/', icon: LayoutDashboard, exact: true },
+          { id: 'admin-access', label: 'Employee Access', href: '/admin', icon: ShieldCheck },
+          { id: 'admin-settings', label: 'System Settings', href: '/settings', icon: Settings },
+        ],
+      },
+      {
+        title: 'Company Pillars',
+        items: (['Education', 'Innovation', 'AI IT Solutions'] as PermissionModule[]).map((mod) => ({
+          id: `pillar-${mod}`,
+          label: mod,
+          href: MODULE_ROUTES[mod],
+          icon: MODULE_ICONS[mod],
+        })),
+      },
+      {
+        title: 'Workspaces',
+        items: (['Media', 'Sales', 'Technical Team', 'Accounts', 'HR'] as PermissionModule[]).map(
+          (mod) => ({
+            id: `biz-${mod}`,
+            label: mod,
+            href: MODULE_ROUTES[mod],
+            icon: MODULE_ICONS[mod],
+          })
+        ),
+      }
+    );
+  } else if (isFounder) {
+    const founderItems: NavEntry[] = useWorkspaceSidebar
+      ? [
+          { id: 'f-vert', label: 'MindLyft Verticals', href: '/overview', icon: LayoutDashboard },
+          { id: 'f-emp', label: 'MindLyft Employee', href: '/overall-employees', icon: Users },
+        ]
+      : [
+          { id: 'f-vert', label: 'MindLyft Verticals', href: '/overview', icon: LayoutDashboard },
+          { id: 'f-tasks', label: 'Task Management', href: '/tasks', icon: CheckSquare },
+          { id: 'f-emps', label: 'Employees', href: '/employees', icon: Users },
+          { id: 'f-dept', label: 'Department Dashboard', href: '/departments', icon: Building2 },
+          { id: 'f-org', label: 'Organization Chart', href: '/organization', icon: GitFork },
+          { id: 'f-camp', label: 'Workshops', href: '/campaigns', icon: Megaphone },
+          { id: 'f-lms', label: 'LMS Dashboard', href: '/learning/dashboard', icon: BookOpen },
+          { id: 'f-place', label: 'Placement Drives', href: '/placement-drives', icon: BriefcaseBusiness },
+          { id: 'f-events', label: 'Events & Expos', href: '/events', icon: CalendarDays },
+          { id: 'f-assets', label: 'Assets', href: '/assets', icon: HardDrive, badge: 'Full' },
+          {
+            id: 'f-notif',
+            label: 'Notifications',
+            href: '/notifications',
+            icon: Bell,
+            badge: unreadCount > 0 ? String(unreadCount) : undefined,
+          },
+          { id: 'f-set', label: 'Settings & Roles', href: '/settings', icon: Settings },
+        ];
+    sections.push({
+      title: useWorkspaceSidebar ? 'Workspace' : 'Main Menu',
+      items: founderItems,
+    });
+  } else {
+    // Regular Employee: STRICTLY see Home + Assigned Authorized Modules only
+    const authorizedModules = ready
+      ? MODULES.filter((mod) => canViewModule(employeePermission, mod))
+      : [];
+
+    sections.push({
+      title: 'My Workspace',
+      items: [
+        { id: 'emp-home', label: 'My Dashboard', href: '/', icon: LayoutDashboard, exact: true },
+        {
+          id: 'emp-notif',
+          label: 'Notifications',
+          href: '/notifications',
+          icon: Bell,
+          badge: unreadCount > 0 ? String(unreadCount) : undefined,
+        },
+      ],
+    });
+
+    if (authorizedModules.length > 0) {
+      sections.push({
+        title: 'Authorized Modules',
+        items: authorizedModules.map((mod) => ({
+          id: `emp-mod-${mod}`,
+          label: mod,
+          href: MODULE_ROUTES[mod],
+          icon: MODULE_ICONS[mod] ?? Clock3,
+        })),
+      });
+    }
+  }
+
+  const renderNavItem = (item: NavEntry) => {
     const Icon = item.icon;
-    const isActive =
-      item.href === '/overview'
+    const isActive = item.exact
+      ? pathname === item.href || pathname === '/dashboard'
+      : item.href === '/overview'
         ? pathname === '/' || pathname === '/dashboard' || pathname === '/overview'
         : pathname === item.href || pathname.startsWith(item.href + '/');
 
     return (
       <Link
-        key={item.label}
+        key={item.id}
         href={item.href}
         onClick={() => setMobileOpen(false)}
         onMouseEnter={() => router.prefetch(item.href)}
         onFocus={() => router.prefetch(item.href)}
         title={collapsed ? item.label : undefined}
-        className={`group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-medium transition-all duration-200 ${
+        className={`group relative flex items-center gap-3 rounded-xl px-3 py-2 text-[13px] font-medium transition-all duration-200 ${
           isActive
             ? 'bg-primary text-primary-foreground shadow-sm shadow-primary/25'
             : 'text-slate-600 dark:text-slate-300 hover:bg-accent hover:text-accent-foreground'
@@ -115,9 +229,7 @@ export default function Sidebar({
             {item.badge && (
               <span
                 className={`shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-bold leading-none ${
-                  isActive
-                    ? 'bg-white/20 text-white'
-                    : 'bg-accent text-accent-foreground'
+                  isActive ? 'bg-white/20 text-white' : 'bg-accent text-accent-foreground'
                 }`}
               >
                 {item.badge}
@@ -162,7 +274,7 @@ export default function Sidebar({
                   </span>
                 </span>
                 <span className="block truncate text-[11px] text-muted-foreground">
-                  Enterprise Operations
+                  {isAdmin ? 'Admin Control Center' : 'Enterprise Operations'}
                 </span>
               </div>
             </Link>
@@ -187,14 +299,17 @@ export default function Sidebar({
         </div>
 
         {/* Nav List */}
-        <nav className="custom-scrollbar flex-1 space-y-1 overflow-y-auto px-3 py-4">
-          {!collapsed && (
-            <p className="px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground/70">
-              {useWorkspaceSidebar ? 'Workspace' : 'Main Menu'}
-            </p>
-          )}
-
-          {displayedNavItems.filter((item) => item.visible).map(renderNavItem)}
+        <nav className="custom-scrollbar flex-1 space-y-4 overflow-y-auto px-3 py-4">
+          {sections.map((section) => (
+            <div key={section.title} className="space-y-1">
+              {!collapsed && (
+                <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground/70">
+                  {section.title}
+                </p>
+              )}
+              {section.items.map(renderNavItem)}
+            </div>
+          ))}
 
           {collapsed && (
             <button
@@ -211,7 +326,7 @@ export default function Sidebar({
           <div className="shrink-0 border-t border-border p-3">
             <div className="flex items-center justify-center gap-1.5 rounded-lg bg-muted/60 py-2 text-[11px] font-medium text-muted-foreground">
               <Sparkles className="h-3.5 w-3.5 text-primary" />
-              <span>MindLyft · Mock UI State</span>
+              <span>MindLyft · Frontend Simulation</span>
             </div>
           </div>
         )}

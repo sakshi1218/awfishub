@@ -17,6 +17,7 @@ import {
 import { useApp } from '@/context/AppContext';
 import { RoleType } from '@/types';
 import { getNavigationEntry } from '@/lib/navigation';
+import { usePermissionStore, MODULES, canViewModule } from '@/lib/permissions';
 
 interface NavbarProps {
   onMenuClick: () => void;
@@ -26,7 +27,9 @@ export default function Navbar({ onMenuClick }: NavbarProps) {
   const {
     currentRole,
     currentEmployee,
+    employees,
     switchRole,
+    switchEmployee,
     darkMode,
     toggleDarkMode,
     notifications,
@@ -35,6 +38,7 @@ export default function Navbar({ onMenuClick }: NavbarProps) {
     activeToast,
     dismissToast,
   } = useApp();
+  const { store } = usePermissionStore();
 
   const pathname = usePathname();
 
@@ -45,6 +49,7 @@ export default function Navbar({ onMenuClick }: NavbarProps) {
 
   const [roleOpen, setRoleOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
+  const [roleSearch, setRoleSearch] = useState('');
 
   const unreadCount = userNotifications.filter((n) => !n.isRead).length;
 
@@ -69,23 +74,30 @@ export default function Navbar({ onMenuClick }: NavbarProps) {
     name: string;
     empId: string;
     dept: string;
+    isAdminOption?: boolean;
   }[] = [
+    { role: 'CHAIRPERSON', label: 'Administrator', name: 'Administrator', empId: 'ADMIN-001', dept: 'Full system access & permissions', isAdminOption: true },
     { role: 'CHAIRPERSON', label: 'Founder', name: 'Pooja Ahire', empId: 'AWF-EMP-001', dept: 'Executive Board' },
-    { role: 'CHAIRPERSON', label: 'Administrator', name: 'Administrator', empId: 'ADMIN-001', dept: 'All company modules' },
-    { role: 'DIRECTOR', label: 'Education Director', name: 'Anchal Agawane', empId: 'AWF-EMP-002', dept: 'Trainer, Counselor, TeleCaller' },
-    { role: 'DIRECTOR', label: 'Innovation Director', name: 'Rutuja Botre', empId: 'AWF-EMP-003', dept: 'Sales, Media, Interns' },
-    { role: 'DIRECTOR', label: 'Director (Tech & Accounts)', name: 'Shubham Jadhav', empId: 'AWF-EMP-004', dept: 'Technical Team & Accounts' },
-    { role: 'OPERATION_HEAD', label: 'Operation Head', name: 'Jayendra Walunj', empId: 'AWF-EMP-005', dept: 'Operation Team' },
-    { role: 'TEAM_LEAD', label: 'Team Lead', name: 'Tanvi Patil', empId: 'AWF-EMP-008', dept: 'Technical Team' },
-    { role: 'FACULTY', label: 'Faculty', name: 'Dr. Kunal More', empId: 'AWF-EMP-011', dept: 'Assigned Batches Only' },
-    { role: 'STAFF', label: 'Staff Member', name: 'Sneha Shinde', empId: 'AWF-EMP-013', dept: 'Technical Team' },
-    { role: 'INTERN', label: 'Intern', name: 'Aarav Sharma', empId: 'AWF-INT-001', dept: 'Interns' },
+    ...employees
+      .filter((emp) => emp.id !== 'AWF-EMP-001' && emp.id !== 'ADMIN-001')
+      .map((emp) => ({
+        role: emp.role,
+        label: emp.designation,
+        name: emp.name,
+        empId: emp.id,
+        dept: emp.department,
+      })),
   ];
 
   // Enforce Director isolation in the switcher: when viewing as a Director, hide other Directors
-  const visibleRoleOptions = roleOptions.filter(
-    (opt) => !(currentRole === 'DIRECTOR' && opt.role === 'DIRECTOR' && opt.empId !== currentEmployee.id)
-  );
+  const visibleRoleOptions = roleOptions.filter((opt) => {
+    if (currentRole === 'DIRECTOR' && opt.role === 'DIRECTOR' && opt.empId !== currentEmployee.id) {
+      return false;
+    }
+    const q = roleSearch.trim().toLowerCase();
+    if (!q) return true;
+    return `${opt.name} ${opt.label} ${opt.empId} ${opt.dept}`.toLowerCase().includes(q);
+  });
 
   return (
     <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-border bg-card/80 px-4 backdrop-blur-xl lg:px-6">
@@ -227,21 +239,40 @@ export default function Navbar({ onMenuClick }: NavbarProps) {
               <div className="border-b border-border px-4 py-3">
                 <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wide text-foreground">
                   <ShieldCheck className="h-4 w-4 text-primary" />
-                  Mock Role Simulation
+                  Admin & Employee Login Simulation
                 </div>
                 <p className="mt-0.5 text-[10px] text-muted-foreground">
-                  Visual UI role preview only (not real backend security). Directors are isolated from viewing each other.
+                  Switch between Administrator, Founder, or any Employee to preview their assigned access.
                 </p>
+                <div className="relative mt-2">
+                  <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+                  <input
+                    value={roleSearch}
+                    onChange={(e) => setRoleSearch(e.target.value)}
+                    placeholder="Find employee or role..."
+                    className="h-8 w-full rounded-lg border border-border bg-background pl-8 pr-2.5 text-xs outline-none focus:border-primary"
+                  />
+                </div>
               </div>
 
               <div className="max-h-80 divide-y divide-border overflow-y-auto">
                 {visibleRoleOptions.map((opt) => {
                   const selected = currentEmployee.id === opt.empId;
+                  const perm = store.permissions[opt.empId];
+                  const modCount =
+                    opt.empId === 'ADMIN-001' || opt.empId === 'AWF-EMP-001'
+                      ? 'All'
+                      : `${MODULES.filter((m) => canViewModule(perm, m)).length} mods`;
+
                   return (
                     <button
                       key={`${opt.empId}-${opt.label}`}
                       onClick={() => {
-                        switchRole(opt.role, opt.empId);
+                        if (opt.empId === 'ADMIN-001' || opt.empId === 'AWF-EMP-001') {
+                          switchRole(opt.role, opt.empId);
+                        } else {
+                          switchEmployee(opt.empId);
+                        }
                         setRoleOpen(false);
                       }}
                       className={`flex w-full items-center justify-between px-4 py-2.5 text-left transition-colors hover:bg-muted/60 ${
@@ -256,7 +287,7 @@ export default function Navbar({ onMenuClick }: NavbarProps) {
                           </span>
                         </div>
                         <p className="mt-0.5 text-[10px] text-muted-foreground">
-                          {opt.dept} • {opt.empId}
+                          {opt.dept} · {opt.empId} · {modCount}
                         </p>
                       </div>
                       {selected && <Check className="h-4 w-4 shrink-0 text-primary" />}
