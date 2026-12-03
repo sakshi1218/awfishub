@@ -342,7 +342,7 @@ export const FOUNDER_PILLARS: Record<string, CompanyPillar> = {
 
   'ai-it-solutions': {
     id: 'ai-it-solutions',
-    name: 'AI IT SOLUTIONS',
+    name: 'AI & IT SOLUTIONS',
     subtitle: 'Enterprise Software & Applied AI Systems',
     description: 'Manage AI solutions, software development and technology projects.',
     stats: [
