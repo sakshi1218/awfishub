@@ -19,7 +19,6 @@ import {
   X,
 } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
-import { FOUNDER_PILLARS } from '@/data/mock/founderPillars';
 import {
   ACTIONS,
   ACTION_DESCRIPTIONS,
@@ -60,12 +59,6 @@ const MODULE_SUMMARIES: Record<PermissionModule, string> = {
   Projects: 'Active projects and milestone tracking',
   Reports: 'Daily work logs and department reports',
 };
-
-const ADMIN_VERTICALS = [
-  { pillar: FOUNDER_PILLARS.education, href: '/tasks', action: 'Open Education' },
-  { pillar: FOUNDER_PILLARS.innovation, href: '/innovation', action: 'Open Innovation' },
-  { pillar: FOUNDER_PILLARS['ai-it-solutions'], href: '/tech', action: 'Open AI & IT Solutions' },
-];
 
 function ToggleSwitch({
   checked,
@@ -661,31 +654,7 @@ export default function AdminDashboard() {
       {/* SECTION 1: OVERVIEW (Clean Grouped Cards, No Card-in-Card Clutter) */}
       {section === 'overview' && (
         <div className="space-y-8">
-          <section className="space-y-3">
-            <h2 className="text-base font-bold tracking-tight text-foreground">MindLyft Verticals</h2>
-            <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
-              {ADMIN_VERTICALS.map(({ pillar, href, action }) => (
-                <Link
-                  key={pillar.id}
-                  href={href}
-                  aria-label={`${action}: ${pillar.name}`}
-                  className="group flex items-center justify-between gap-4 rounded-2xl border border-border bg-card p-5 transition hover:border-primary/50 hover:bg-accent/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                >
-                  <div className="min-w-0">
-                    <h3 className="text-sm font-bold text-foreground group-hover:text-primary">
-                      {pillar.name}
-                    </h3>
-                    <p className="mt-1 truncate text-xs text-muted-foreground">
-                      {pillar.description}
-                    </p>
-                  </div>
-                  <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />
-                </Link>
-              ))}
-            </div>
-          </section>
-
-          {MODULE_GROUPS.slice(1, 3).map((group) => (
+          {MODULE_GROUPS.slice(0, 3).map((group) => (
             <section key={group.title} className="space-y-3">
               <div className="flex items-baseline justify-between">
                 <h2 className="text-base font-bold text-foreground">{group.title}</h2>

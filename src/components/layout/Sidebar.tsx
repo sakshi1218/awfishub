@@ -33,6 +33,8 @@ import {
   ArrowLeft,
   Clock3,
   ShieldCheck,
+  Lightbulb,
+  Code2,
 } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 
@@ -112,6 +114,14 @@ export default function Sidebar({
         { label: 'Admin Dashboard', href: '/', icon: LayoutDashboard, visible: true },
         { label: 'Employee Access', href: '/admin', icon: ShieldCheck, visible: true },
         { label: 'System Settings', href: '/settings', icon: Settings, visible: true },
+      ],
+    },
+    {
+      title: 'Company Pillars',
+      items: [
+        { label: 'Education', href: '/education', icon: BookOpen, visible: true },
+        { label: 'Innovation', href: '/innovation', icon: Lightbulb, visible: true },
+        { label: 'AI IT Solutions', href: '/tech', icon: Code2, visible: true },
       ],
     },
     {
@@ -237,7 +247,7 @@ export default function Sidebar({
                   </span>
                 </span>
                 <span className="block truncate text-[11px] text-muted-foreground">
-                  Enterprise Operations
+                  {isAdmin ? 'Admin Control Center' : 'Enterprise Operations'}
                 </span>
               </div>
             </Link>
