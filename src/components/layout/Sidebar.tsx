@@ -112,6 +112,7 @@ export default function Sidebar({
     { label: 'My Meetings', href: '/meetings', icon: CalendarDays, visible: true },
     { label: 'My Documents', href: '/documents', icon: FileText, visible: true },
     { label: 'My Learning', href: '/my-learning', icon: BookOpen, visible: true },
+    { label: 'Announcements', href: '/announcements', icon: Megaphone, visible: true },
     { label: 'My Reports', href: '/my-reports', icon: FileBarChart, visible: true },
     { label: 'Notifications', href: '/notifications', icon: Bell, visible: true },
   ];

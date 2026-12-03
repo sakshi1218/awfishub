@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import './globals.css';
+import '@/components/employee-workspace/codexr-employee.css';
 import { AppProvider } from '@/context/AppContext';
 import AppLayout from '@/components/layout/AppLayout';
 import localFont from "next/font/local";

@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { useApp } from '@/context/AppContext';
 import Sidebar from './Sidebar';
 import Navbar from './Navbar';
+import CodexrEmployeeWorkspace from '@/components/employee-workspace/CodexrEmployeeWorkspace';
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
@@ -40,6 +41,28 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     pathname.startsWith('/technical/') ||
     isPodcastModule ||
     (isChairperson && (pathname === '/' || pathname === '/dashboard' || isBusinessPillarsModule));
+
+  const isTrainerEmployee =
+    currentEmployee.department === 'Trainer' &&
+    (currentEmployee.role === 'STAFF' || currentEmployee.role === 'FACULTY');
+  const isCounselorEmployee =
+    currentEmployee.department === 'Counselor' &&
+    (currentEmployee.role === 'STAFF' || currentEmployee.role === 'TEAM_LEAD');
+  const isTelecallerEmployee =
+    currentEmployee.department === 'TeleCaller' &&
+    (currentEmployee.role === 'STAFF' || currentEmployee.role === 'TEAM_LEAD');
+  const isInternEmployee =
+    currentEmployee.department === 'Interns' && currentEmployee.role === 'INTERN';
+
+  if (
+    currentEmployee.role === 'STAFF' ||
+    isTrainerEmployee ||
+    isCounselorEmployee ||
+    isTelecallerEmployee ||
+    isInternEmployee
+  ) {
+    return <CodexrEmployeeWorkspace />;
+  }
 
   return (
     <div className="min-h-screen bg-muted/40 dark:bg-background flex">

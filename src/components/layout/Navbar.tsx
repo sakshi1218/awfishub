@@ -57,6 +57,7 @@ export default function Navbar({ onMenuClick }: NavbarProps) {
     '/my-profile': 'My Profile',
     '/my-projects': 'My Projects',
     '/my-learning': 'My Learning',
+    '/announcements': 'Announcements',
   };
   const pageTitle =
     pageEntry?.label ??
@@ -87,8 +88,10 @@ export default function Navbar({ onMenuClick }: NavbarProps) {
     { role: 'DIRECTOR', label: 'Director (Tech & Accounts)', name: 'Shubham Jadhav', empId: 'AWF-EMP-004', dept: 'Technical Team & Accounts' },
     { role: 'OPERATION_HEAD', label: 'Operation Head', name: 'Jayendra Walunj', empId: 'AWF-EMP-005', dept: 'Operation Team' },
     { role: 'TEAM_LEAD', label: 'Team Lead', name: 'Tanvi Patil', empId: 'AWF-EMP-008', dept: 'Technical Team' },
+    { role: 'TEAM_LEAD', label: 'Counselor Lead', name: 'Neha Gupta', empId: 'AWF-EMP-012', dept: 'Counselor' },
     { role: 'FACULTY', label: 'Faculty', name: 'Dr. Kunal More', empId: 'AWF-EMP-011', dept: 'Assigned Batches Only' },
     { role: 'STAFF', label: 'Staff Member', name: 'Sneha Shinde', empId: 'AWF-EMP-013', dept: 'Technical Team' },
+    { role: 'STAFF', label: 'Telecaller', name: 'Amit Patel', empId: 'AWF-EMP-014', dept: 'TeleCaller' },
     { role: 'INTERN', label: 'Intern', name: 'Aarav Sharma', empId: 'AWF-INT-001', dept: 'Interns' },
   ];
 

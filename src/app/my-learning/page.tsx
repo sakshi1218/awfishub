@@ -14,7 +14,7 @@ export default function MyLearningPage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader title="My Learning" subtitle="Continue courses enrolled in your employee learning plan." icon={BookOpen} />
+      <PageHeader title="My Learning" subtitle="Track your progress, continue your next lesson, and explore learning opportunities." icon={BookOpen} />
       <EmployeeLearningPanel />
     </div>
   );

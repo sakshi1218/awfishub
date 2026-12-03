@@ -51,6 +51,8 @@ export const MOCK_EMPLOYEE_ANNOUNCEMENTS = [
     title: 'December all-hands meeting',
     description: 'Join the company update and year-end planning session on December 8.',
     publishedDate: '2026-12-01',
+    publisher: 'People Operations',
+    category: 'Company',
     priority: 'High',
   },
   {
@@ -58,6 +60,8 @@ export const MOCK_EMPLOYEE_ANNOUNCEMENTS = [
     title: 'Learning hours are open',
     description: 'Use the learning hub to continue your enrolled courses and share progress with your manager.',
     publishedDate: '2026-11-28',
+    publisher: 'Learning & Development',
+    category: 'Department',
     priority: 'Normal',
   },
 ] as const;
