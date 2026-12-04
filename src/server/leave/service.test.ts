@@ -108,6 +108,17 @@ describe('apply', () => {
   });
 });
 
+describe('double submit', () => {
+  it('creates only one request when the same application is sent twice at once', async () => {
+    const { deps, repo } = makeDeps();
+    const body = paid('2026-12-21', '2026-12-22');
+    const results = await Promise.allSettled([applyForLeave(rep, body, deps), applyForLeave(rep, body, deps)]);
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    expect(((results.find((r) => r.status === 'rejected') as PromiseRejectedResult).reason as ApiError).code).toBe('OVERLAPPING_LEAVE');
+    expect(repo.rows).toHaveLength(1);
+  });
+});
+
 describe('cancel', () => {
   it('lets the applicant cancel their own pending request', async () => {
     const { deps, repo } = makeDeps();
@@ -164,6 +175,29 @@ describe('approve and reject', () => {
     await expectApiError(approveLeave(engineer, repsLeave.id, {}, deps), 403, 'FORBIDDEN');
     await expectApiError(approveLeave(manager, engineersLeave.id, {}, deps), 404, 'NOT_FOUND');
     expect((await approveLeave(hr, engineersLeave.id, {}, deps)).status).toBe('APPROVED');
+  });
+
+  it('never lets a manager decide for their own director or a peer manager (Founder/HR/director do)', async () => {
+    const { deps, repo } = makeDeps();
+    const director = actorOf(PEOPLE.director);
+    const directorsLeave = repo.seed(director.id, 'PAID', '2026-12-21', '2026-12-21');
+    const peersLeave = repo.seed(PEOPLE.peer.id, 'PAID', '2026-12-22', '2026-12-22');
+    await expectApiError(approveLeave(manager, directorsLeave.id, {}, deps), 403, 'FORBIDDEN');
+    await expectApiError(rejectLeave(manager, peersLeave.id, { reason: 'Busy' }, deps), 403, 'FORBIDDEN');
+    expect((await approvalQueue(manager, { limit: 25 }, deps)).data).toHaveLength(0);
+    expect((await leaveDetail(manager, directorsLeave.id, deps)).canDecide).toBe(false); // visible, not decidable
+    expect((await approveLeave(director, peersLeave.id, {}, deps)).status).toBe('APPROVED'); // direct report
+    expect((await approveLeave(hr, directorsLeave.id, {}, deps)).status).toBe('APPROVED');
+  });
+
+  it('two simultaneous approvals cannot overspend the balance together', async () => {
+    const { deps, repo } = makeDeps();
+    const a = repo.seed(rep.id, 'PAID', '2026-11-02', '2026-11-11'); // 10 days
+    const b = repo.seed(rep.id, 'PAID', '2026-12-14', '2026-12-23'); // 10 days (seeded past the apply check)
+    const results = await Promise.allSettled([approveLeave(manager, a.id, {}, deps), approveLeave(hr, b.id, {}, deps)]);
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    const failed = results.find((r) => r.status === 'rejected') as PromiseRejectedResult;
+    expect((failed.reason as ApiError).code).toBe('INSUFFICIENT_BALANCE');
   });
 
   it('only decides pending requests', async () => {

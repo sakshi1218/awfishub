@@ -1,6 +1,6 @@
 import type { z } from 'zod';
 import type { Actor } from '@/server/common/actor';
-import { canViewOthers, employeeInScope, teamScope } from '@/server/common/access';
+import { approvalScope, canViewOthers, employeeInScope, teamScope } from '@/server/common/access';
 import { ApiError, conflict, forbidden, notFound, validationError } from '@/server/common/errors';
 import { inclusiveDays, localDate } from '@/server/common/time';
 import {
@@ -12,7 +12,7 @@ import {
   yearsCovered,
   type LeavePolicy,
 } from './policy';
-import type { LeaveEmployee, LeaveRepository, LeaveRow } from './repository';
+import type { LeaveEmployee, LeaveGuard, LeaveRepository, LeaveRow } from './repository';
 import type { applyBody, approvalsQuery, approveBody, balanceQuery, listQuery, myLeaveQuery, rejectBody } from './schemas';
 
 export type LeaveDeps = { repo: LeaveRepository; now: () => Date; policy: LeavePolicy };
@@ -139,12 +139,17 @@ export async function applyForLeave(actor: Actor, input: z.infer<typeof applyBod
     }
   }
 
-  const existing = await deps.repo.listForEmployee(actor.id, ACTIVE_STATUSES);
-  const clash = existing.find((other) => overlaps(draft, other));
-  if (clash) {
-    throw conflict('OVERLAPPING_LEAVE', `These dates overlap your ${clash.status.toLowerCase()} request ${clash.leaveNumber}.`);
-  }
-  assertBalance(employee, existing, draft, true, deps);
+  // Overlap and balance are checked inside the write transaction (safe against double submits).
+  const guard: LeaveGuard = {
+    statuses: ACTIVE_STATUSES,
+    check: (existing) => {
+      const clash = existing.find((other) => overlaps(draft, other));
+      if (clash) {
+        throw conflict('OVERLAPPING_LEAVE', `These dates overlap your ${clash.status.toLowerCase()} request ${clash.leaveNumber}.`);
+      }
+      assertBalance(employee, existing, draft, true, deps);
+    },
+  };
 
   const totalDays = requestDays(leaveType, startDate, endDate);
   const summary = summarize({ leaveType, startDate, endDate, totalDays });
@@ -154,6 +159,7 @@ export async function applyForLeave(actor: Actor, input: z.infer<typeof applyBod
       audit: { actorId: actor.id, action: 'CREATE', details: { status: 'PENDING', leaveType, halfDayPortion, startDate, endDate, totalDays } },
       notify: { recipientIds: await approverRecipients(deps, employee), title: `New leave request: ${employee.name}`, message: `${employee.name} requested ${summary}.` },
     },
+    guard,
   );
   return toDto(row);
 }
@@ -214,15 +220,19 @@ async function loadForDecision(actor: Actor, id: string, deps: LeaveDeps) {
   }
   const applicant = await requireEmployee(deps, leave.employee.id);
   if (!employeeInScope(teamScope(actor), applicant)) throw notFound('Leave request not found.');
+  // Visible but not decidable (e.g. a manager and their own director's request): Founder/HR decide.
+  if (!employeeInScope(approvalScope(actor), applicant)) {
+    throw forbidden('This request must be approved by HR or the founder.');
+  }
   if (leave.status !== 'PENDING') throw conflict('INVALID_STATE', `This request is already ${leave.status.toLowerCase()}.`);
   return { leave, applicant };
 }
 
 export async function approveLeave(actor: Actor, id: string, input: z.infer<typeof approveBody>, deps: LeaveDeps) {
   const { leave, applicant } = await loadForDecision(actor, id, deps);
-  // Re-check the balance against approved requests only (another approval may have used it).
-  const approved = await deps.repo.listForEmployee(applicant.id, ['APPROVED']);
-  assertBalance(applicant, approved, leave, false, deps);
+  // Re-check the balance against approved requests only (another approval may have used it),
+  // inside the write transaction so two simultaneous approvals cannot both pass.
+  const guard: LeaveGuard = { statuses: ['APPROVED'], check: (approved) => assertBalance(applicant, approved, leave, false, deps) };
 
   const updated = await deps.repo.decide(
     id,
@@ -231,6 +241,7 @@ export async function approveLeave(actor: Actor, id: string, input: z.infer<type
       audit: { actorId: actor.id, action: 'APPROVE', details: { from: 'PENDING', to: 'APPROVED', ...(input.comment ? { comment: input.comment } : {}) } },
       notify: { recipientIds: [applicant.id], title: 'Leave request approved', message: `Your leave request ${leave.leaveNumber} (${summarize(leave)}) was approved by ${actor.name}.` },
     },
+    guard,
   );
   if (!updated) throw conflict('INVALID_STATE', 'This request was already decided.');
   return toDto(updated);
@@ -252,7 +263,7 @@ export async function rejectLeave(actor: Actor, id: string, input: z.infer<typeo
 
 export async function approvalQueue(actor: Actor, query: z.infer<typeof approvalsQuery>, deps: LeaveDeps) {
   if (!canViewOthers(actor)) throw forbidden('You are not allowed to approve leave.');
-  const page = await deps.repo.listInScope(teamScope(actor), { status: 'PENDING', excludeEmployeeId: actor.id }, query);
+  const page = await deps.repo.listInScope(approvalScope(actor), { status: 'PENDING', excludeEmployeeId: actor.id }, query);
   return { data: page.rows.map(toDto), nextCursor: page.nextCursor };
 }
 
@@ -270,16 +281,18 @@ export async function listLeave(actor: Actor, query: z.infer<typeof listQuery>, 
 export async function leaveDetail(actor: Actor, id: string, deps: LeaveDeps) {
   const leave = await deps.repo.findById(id);
   if (!leave) throw notFound('Leave request not found.');
+  let canDecide = false;
   if (leave.employee.id !== actor.id) {
     const applicant = await deps.repo.getEmployee(leave.employee.id);
     if (!canViewOthers(actor) || !applicant || !employeeInScope(teamScope(actor), applicant)) {
       throw notFound('Leave request not found.');
     }
+    canDecide = leave.status === 'PENDING' && employeeInScope(approvalScope(actor), applicant);
   }
   const history = await deps.repo.history(id);
   return {
     leave: toDto(leave),
     history: history.map((h) => ({ ...h, at: h.at.toISOString() })),
-    canDecide: leave.status === 'PENDING' && leave.employee.id !== actor.id && canViewOthers(actor),
+    canDecide,
   };
 }

@@ -5,7 +5,9 @@ import type { EmployeeScope } from './access';
 export function employeeScopeWhere(scope: EmployeeScope): Prisma.EmployeeWhereInput {
   if (scope.kind === 'ALL') return {};
   const or: Prisma.EmployeeWhereInput[] = [{ id: scope.actorId }];
-  if (scope.departmentIds.length) or.push({ departmentId: { in: scope.departmentIds } });
+  if (scope.departmentIds.length) {
+    or.push({ departmentId: { in: scope.departmentIds }, ...(scope.departmentRoles ? { role: { in: scope.departmentRoles } } : {}) });
+  }
   if (scope.reportsToId) {
     or.push({ reportingManagerId: scope.reportsToId }, { reportingDirectorId: scope.reportsToId });
   }

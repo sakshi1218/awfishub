@@ -5,10 +5,10 @@
 import type { Actor } from '@/server/common/actor';
 import { employeeInScope, type EmployeeScope } from '@/server/common/access';
 import { LEAVE_POLICY } from './policy';
-import type { LeaveDecision, LeaveEffects, LeaveEmployee, LeaveFilters, LeaveRepository, LeaveRow, NewLeave } from './repository';
+import type { LeaveDecision, LeaveEffects, LeaveEmployee, LeaveFilters, LeaveGuard, LeaveRepository, LeaveRow, NewLeave } from './repository';
 import type { LeaveDeps } from './service';
 
-type Person = LeaveEmployee & { role: string; departmentCode: string | null };
+type Person = LeaveEmployee & { departmentCode: string | null };
 
 const person = (
   id: string,
@@ -34,7 +34,9 @@ const person = (
 export const PEOPLE = {
   founder: person('founder', 'FOUNDER', null, null, '2020-01-01'),
   hr: person('hr', 'EMPLOYEE', 'd-hr', 'HR_ADMIN', '2022-01-01'),
-  manager: person('manager', 'MANAGER', 'd-sales', 'SALES_BD', '2023-01-01'),
+  director: person('director', 'DIRECTOR', 'd-sales', 'SALES_BD', '2021-01-01'),
+  manager: person('manager', 'MANAGER', 'd-sales', 'SALES_BD', '2023-01-01', 'director'),
+  peer: person('peer', 'MANAGER', 'd-sales', 'SALES_BD', '2023-02-01', 'director'), // same department, same level as manager
   rep: person('rep', 'EMPLOYEE', 'd-sales', 'SALES_BD', '2024-01-15', 'manager'),
   newbie: person('newbie', 'EMPLOYEE', 'd-sales', 'SALES_BD', '2026-10-01', 'manager'), // probation until 2027-04-01
   engineer: person('engineer', 'EMPLOYEE', 'd-tech', 'TECH_DEV', '2023-03-01'), // no manager -> HR is notified
@@ -118,7 +120,12 @@ export class FakeLeaveRepository implements LeaveRepository {
     return this.rows.find((r) => r.id === id) ?? null;
   }
 
-  async create(data: NewLeave, effects: LeaveEffects) {
+  private runGuard(employeeId: string, guard?: LeaveGuard) {
+    guard?.check(this.rows.filter((r) => r.employee.id === employeeId && guard.statuses.includes(r.status)));
+  }
+
+  async create(data: NewLeave, effects: LeaveEffects, guard?: LeaveGuard) {
+    this.runGuard(data.employeeId, guard);
     const row = this.seed(data.employeeId, data.leaveType, data.startDate, data.endDate, 'PENDING', data.halfDayPortion);
     row.totalDays = data.totalDays;
     row.reason = data.reason;
@@ -126,9 +133,10 @@ export class FakeLeaveRepository implements LeaveRepository {
     return row;
   }
 
-  async decide(id: string, decision: LeaveDecision, effects: LeaveEffects) {
+  async decide(id: string, decision: LeaveDecision, effects: LeaveEffects, guard?: LeaveGuard) {
     const row = this.rows.find((r) => r.id === id);
     if (!row || row.status !== 'PENDING') return null;
+    this.runGuard(row.employee.id, guard);
     row.status = decision.status;
     row.decidedBy = decision.decidedById ? summary(this.find(decision.decidedById)) : null;
     row.decidedAt = decision.decidedAt ?? null;

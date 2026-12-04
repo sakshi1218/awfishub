@@ -16,10 +16,19 @@ export const HR_DEPARTMENT_CODE = 'HR_ADMIN';
 /** Which employees an actor may see records for. */
 export type EmployeeScope =
   | { kind: 'ALL' }
-  | { kind: 'SCOPED'; actorId: string; departmentIds: string[]; reportsToId: string | null };
+  | {
+      kind: 'SCOPED';
+      actorId: string;
+      departmentIds: string[];
+      reportsToId: string | null;
+      /** If set, department members count only when their role is in this list (direct reports always count). */
+      departmentRoles?: string[];
+    };
 
 const DIRECTOR_ROLES = new Set(['DIRECTOR', 'SALES_DIRECTOR']);
 const MANAGER_ROLES = new Set(['MANAGER']);
+/** Roles without approval rights (Employee.role values from the schema comment). */
+export const REGULAR_ROLES = ['EMPLOYEE', 'SALES_EMPLOYEE'];
 
 export function isHr(actor: Actor) {
   return actor.departmentCode === HR_DEPARTMENT_CODE;
@@ -38,6 +47,17 @@ export function teamScope(actor: Actor): EmployeeScope {
   return { kind: 'SCOPED', actorId: actor.id, departmentIds: [], reportsToId: null };
 }
 
+/**
+ * Whose requests the actor may approve or reject. Same as teamScope, except that
+ * inside their department a manager/director may decide only for regular employees,
+ * never for their own superiors or peers; direct reports always count.
+ * Founder and HR keep scope ALL.
+ */
+export function approvalScope(actor: Actor): EmployeeScope {
+  const scope = teamScope(actor);
+  return scope.kind === 'ALL' ? scope : { ...scope, departmentRoles: REGULAR_ROLES };
+}
+
 /** True when the actor can see other employees' records at all. */
 export function canViewOthers(actor: Actor) {
   const scope = teamScope(actor);
@@ -47,11 +67,12 @@ export function canViewOthers(actor: Actor) {
 /** In-memory scope check (used by tests and by repositories without SQL filtering). */
 export function employeeInScope(
   scope: EmployeeScope,
-  employee: { id: string; departmentId: string | null; reportingManagerId: string | null; reportingDirectorId: string | null },
+  employee: { id: string; departmentId: string | null; reportingManagerId: string | null; reportingDirectorId: string | null; role?: string },
 ) {
   if (scope.kind === 'ALL') return true;
   if (employee.id === scope.actorId) return true;
-  if (employee.departmentId && scope.departmentIds.includes(employee.departmentId)) return true;
+  const roleAllowed = !scope.departmentRoles || (employee.role !== undefined && scope.departmentRoles.includes(employee.role));
+  if (employee.departmentId && scope.departmentIds.includes(employee.departmentId) && roleAllowed) return true;
   if (scope.reportsToId && (employee.reportingManagerId === scope.reportsToId || employee.reportingDirectorId === scope.reportsToId)) {
     return true;
   }

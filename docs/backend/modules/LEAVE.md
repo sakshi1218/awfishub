@@ -10,9 +10,10 @@ Authentication, authorization scope, error format, same-origin POST check and th
 | Item | Rule |
 |---|---|
 | Identity | The applicant is always the caller. `employeeId`, `status`, `totalDays` or any unknown key in a body → 400. |
-| Approvers | Founder, HR (`HR_ADMIN`), and DIRECTOR / SALES_DIRECTOR / MANAGER within their scope (own department + direct reports). Temporary rule in [access.ts](../../../src/server/common/access.ts) until Member 1's RBAC. |
+| Approvers | Founder and HR (`HR_ADMIN`): anyone. DIRECTOR / SALES_DIRECTOR / MANAGER: their direct reports, plus **regular employees** (`EMPLOYEE`, `SALES_EMPLOYEE`) of their own department. A manager can **see** but not decide a request from their own director or a peer manager (403, "must be approved by HR or the founder"); those go to the Founder/HR. `approvalScope()` in [access.ts](../../../src/server/common/access.ts), temporary until Member 1's RBAC. |
 | Self-approval | Never allowed (403 `SELF_APPROVAL_FORBIDDEN`), even for the Founder. |
 | State changes | Only `PENDING` can be cancelled, approved or rejected. Done with a conditional update, so two simultaneous approvals give one 200 and one 409. |
+| Concurrency | Overlap and balance are re-checked **inside** a serializable write transaction (retried on write conflict), so a double-clicked "Apply" stores one request, and two simultaneous approvals cannot overspend the balance. |
 | History | Every create/cancel/approve/reject writes an `AuditLog` row (entity `LeaveRequest`) in the same transaction as the change. |
 | Notifications | Apply → reporting manager, else reporting director, else HR. Cancel → the same approvers. Approve/reject → the applicant. Type `LEAVE`, link `/leave`. Same transaction. |
 | Database models | `LeaveRequest` (read/write), `AuditLog` (write/read), `Notification` (write), `Employee` (read, safe fields only). **No schema change.** |
@@ -72,10 +73,14 @@ Retired: the old `PATCH /api/leave` (anyone could set any status).
 |---|---|
 | `npx tsc --noEmit` | exit 0 |
 | `npx next lint --file src/server --file src/app/api/leave --file src/app/api/attendance` | No ESLint warnings or errors |
-| `npm test` | 7 files, 75 tests passed (leave: policy, service, routes) |
-| Integration check on a **copy** of `prisma/dev.db` | 22/22 passed: apply, half-day storage, overlap, approve, self/applicant approval blocked, cancel, reject, simultaneous approvals (one wins), audit + notifications, legacy rows load, no password in output. Original `dev.db` checksum unchanged; copy deleted. |
+| `npm test` (run from PowerShell) | 7 files, 78 tests passed (leave: policy, service, routes) |
+| Integration check on a **copy** of `prisma/dev.db` | 29/29 passed: apply, half-day storage, overlap, approve, self/applicant approval blocked, cancel, reject, simultaneous approvals (one wins), double submit (one stored), simultaneous approvals over the balance (one refused), manager vs own director (403), audit + notifications, legacy rows load, no password in output. Original `dev.db` checksum unchanged; copy deleted. |
+| HTTP smoke test (`next dev` on a **copy** of `dev.db`) | 39/39 passed for attendance + leave: 401 without identity, 403 cross-site/no Origin, 400 for client `employeeId`/`status`, bad JSON, impossible dates; 409 duplicates; 404 out of scope; 405 for the retired PATCH; no `password` in any response; no server errors in the log. |
+| `next build` | Not run (your dev server was using `.next`). |
 
-Known limits: approval scope is the temporary rule (open question: department vs direct reports only); no holidays calendar (weekends and holidays count as leave days); no email notifications.
+Self-review fixes (2026-12-04): manager could approve their own director's / a peer manager's leave (High, fixed); double submit or simultaneous approvals could bypass overlap/balance checks (Medium, fixed).
+
+Known limits: approval scope is still the temporary rule (open question: department vs direct reports only; any HR employee can approve the Founder's leave); weekends and holidays count as leave days (no holiday calendar); no email notifications; if the applicant's reporting manager is inactive, the notification still goes to them (HR/Founder can still decide).
 
 ## 6. Manual test (PowerShell, dev server)
 
