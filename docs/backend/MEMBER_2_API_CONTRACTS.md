@@ -137,6 +137,11 @@ The codes follow the `module.action` style of Member 1's `permissions.code`. Sco
 
 ## 4. Attendance
 
+> **IMPLEMENTED 2026-12-04.** See [modules/ATTENDANCE.md](./modules/ATTENDANCE.md) for the final endpoints. Differences from this draft:
+> - A4 is now `GET /api/attendance/roster` (statuses include `NOT_CHECKED_IN`).
+> - `GET /api/attendance/summary` was added for monthly summaries.
+> - Permissions use the temporary `access.ts` rules instead of permission codes.
+
 ```ts
 type AttendanceStatus = 'PRESENT' | 'LATE' | 'HALF_DAY' | 'ABSENT' | 'ON_LEAVE';
 type AttendanceRecord = {
