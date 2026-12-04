@@ -1,15 +1,14 @@
 import { Prisma } from '@prisma/client';
 import prisma from '@/lib/prisma';
 import type { EmployeeScope } from '@/server/common/access';
+import {
+  employeeScopeWhere as scopeWhere,
+  employeeSummarySelect as employeeSelect,
+  toEmployeeSummary as toSummary,
+  type EmployeeSummary,
+} from '@/server/common/employee';
 
-/** Safe employee projection. Never return full Employee rows (they contain a password column). */
-export type EmployeeSummary = {
-  id: string;
-  employeeNumber: string;
-  name: string;
-  designation: string;
-  departmentId: string | null;
-};
+export type { EmployeeSummary };
 
 export type ScopedEmployee = EmployeeSummary & {
   status: string;
@@ -43,14 +42,6 @@ export interface AttendanceRepository {
   employeesOnApprovedLeave(employeeIds: string[], workDate: string): Promise<Set<string>>;
 }
 
-const employeeSelect = {
-  id: true,
-  employeeId: true,
-  name: true,
-  designation: true,
-  departmentId: true,
-} satisfies Prisma.EmployeeSelect;
-
 const attendanceSelect = {
   id: true,
   employeeId: true,
@@ -62,16 +53,7 @@ const attendanceSelect = {
   employee: { select: employeeSelect },
 } satisfies Prisma.AttendanceSelect;
 
-type EmployeeRecord = Prisma.EmployeeGetPayload<{ select: typeof employeeSelect }>;
 type AttendanceRecord = Prisma.AttendanceGetPayload<{ select: typeof attendanceSelect }>;
-
-const toSummary = (e: EmployeeRecord): EmployeeSummary => ({
-  id: e.id,
-  employeeNumber: e.employeeId,
-  name: e.name,
-  designation: e.designation,
-  departmentId: e.departmentId,
-});
 
 const toRow = (r: AttendanceRecord): AttendanceRow => ({
   id: r.id,
@@ -83,16 +65,6 @@ const toRow = (r: AttendanceRecord): AttendanceRow => ({
   location: r.location,
   employee: toSummary(r.employee),
 });
-
-function scopeWhere(scope: EmployeeScope): Prisma.EmployeeWhereInput {
-  if (scope.kind === 'ALL') return {};
-  const or: Prisma.EmployeeWhereInput[] = [{ id: scope.actorId }];
-  if (scope.departmentIds.length) or.push({ departmentId: { in: scope.departmentIds } });
-  if (scope.reportsToId) {
-    or.push({ reportingManagerId: scope.reportsToId }, { reportingDirectorId: scope.reportsToId });
-  }
-  return { OR: or };
-}
 
 export const prismaAttendanceRepository: AttendanceRepository = {
   async findForDay(employeeId, workDate) {

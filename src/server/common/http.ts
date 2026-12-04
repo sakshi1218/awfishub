@@ -32,13 +32,15 @@ export function toErrorResponse(error: unknown) {
   return json({ error: { code: 'INTERNAL', message: 'Something went wrong. Please try again.' } }, 500);
 }
 
-type Handler = (request: Request) => Promise<Response>;
+/** Next.js passes dynamic URL segments (e.g. [id]) in the second argument. */
+export type RouteContext = { params: Record<string, string> };
+type Handler = (request: Request, context: RouteContext) => Promise<Response>;
 
 /** Wraps a route handler so every failure returns the standard error envelope. */
-export function route(handler: Handler): Handler {
-  return async (request) => {
+export function route(handler: Handler) {
+  return async (request: Request, context: RouteContext = { params: {} }) => {
     try {
-      return await handler(request);
+      return await handler(request, context);
     } catch (error) {
       return toErrorResponse(error);
     }

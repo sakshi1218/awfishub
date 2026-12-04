@@ -165,6 +165,8 @@ There are **no update or delete endpoints**, per the agreed rule that submitted 
 
 ## 5. Leave
 
+> **IMPLEMENTED 2026-12-04 (Policy A).** See [modules/LEAVE.md](./modules/LEAVE.md) for the final endpoints. Differences from this draft: `totalDays` is a number (multiple of 0.5); `decisionComment` is replaced by `rejectionReason` (the approve comment is kept in the history); L7 is `GET /api/leave/balance?year&employeeId` (approvers can ask for in-scope employees); new `GET /api/leave/{id}` returns detail + history; paging uses `{ data, nextCursor }`; extra 409 `NOT_ELIGIBLE` during probation. No schema change (see LEAVE.md §4).
+
 ```ts
 type LeaveType   = 'PAID' | 'UNPAID' | 'HALF_DAY' | 'WEEKLY_OFF';      // pending L1. Legacy DB values: CASUAL/SICK/PRIVILEGE/UNPAID
 type LeaveStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED';  // UI shows REJECTED as "Declined"

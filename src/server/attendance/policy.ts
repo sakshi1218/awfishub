@@ -2,6 +2,10 @@
  * Attendance time rules. All "calendar day" decisions use the company
  * timezone, never the server's or browser's local timezone.
  */
+import { COMPANY_TIME_ZONE, inclusiveDays, localDate, localMinutes } from '@/server/common/time';
+
+export { inclusiveDays, localDate, localMinutes };
+
 export type AttendancePolicy = {
   /** IANA timezone used to decide which calendar day an instant belongs to. */
   timeZone: string;
@@ -15,35 +19,10 @@ export type AttendancePolicy = {
 };
 
 export const ATTENDANCE_POLICY: AttendancePolicy = {
-  timeZone: 'Asia/Kolkata', // confirmed by the user on 2026-12-04
+  timeZone: COMPANY_TIME_ZONE,
   lateAfter: null, // pending: office start time + grace period
   maxRangeDays: 93,
 };
-
-function parts(instant: Date, timeZone: string) {
-  const formatted = new Intl.DateTimeFormat('en-CA', {
-    timeZone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  }).formatToParts(instant);
-  const get = (type: string) => formatted.find((p) => p.type === type)?.value ?? '';
-  return { date: `${get('year')}-${get('month')}-${get('day')}`, hour: Number(get('hour')), minute: Number(get('minute')) };
-}
-
-/** Calendar date ("YYYY-MM-DD") of an instant in the given timezone. */
-export function localDate(instant: Date, timeZone: string) {
-  return parts(instant, timeZone).date;
-}
-
-/** Minutes since local midnight of an instant in the given timezone. */
-export function localMinutes(instant: Date, timeZone: string) {
-  const { hour, minute } = parts(instant, timeZone);
-  return hour * 60 + minute;
-}
 
 export function isLate(checkIn: Date, policy: AttendancePolicy) {
   if (!policy.lateAfter) return false;
@@ -55,12 +34,6 @@ export function isLate(checkIn: Date, policy: AttendancePolicy) {
 export function workedMinutes(checkIn: Date | null, checkOut: Date | null) {
   if (!checkIn || !checkOut) return null;
   return Math.max(0, Math.floor((checkOut.getTime() - checkIn.getTime()) / 60000));
-}
-
-/** Number of calendar days from `from` to `to`, inclusive ("YYYY-MM-DD" inputs). */
-export function inclusiveDays(from: string, to: string) {
-  const ms = Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`);
-  return Math.round(ms / 86400000) + 1;
 }
 
 /** First and last calendar day of a "YYYY-MM" month. */
