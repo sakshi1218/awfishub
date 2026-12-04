@@ -162,6 +162,7 @@ export interface TaskItem {
   directorPriority: DirectorPriority;
   startDate: string;
   dueDate: string;
+  dueTime?: string;
   expectedCompletionDate?: string;
   reasonForUrgency?: string;
   completionDate?: string;
@@ -464,6 +465,8 @@ export interface CompanyEvent {
   date: string;
   venue: string;
   organizer: string;
+  externalOrganizerName: string;
+  externalOrganizerOrganization: string;
   participatingDepartments: DepartmentType[];
   boothDetails?: string;
   leadsCollected: number;

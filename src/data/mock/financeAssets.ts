@@ -13,7 +13,10 @@ export const MOCK_ASSETS: CompanyAsset[] = [
     assignedToName: 'Pooja Ahire',
     issueDate: '2025-01-20',
     status: 'In Use',
-    custodyHistory: [{ employeeName: 'Pooja Ahire', issued: '2025-01-20' }],
+    custodyHistory: [
+      { employeeName: 'Pooja Ahire', issued: '2025-01-20' },
+      { employeeName: 'Rutuja Botre', issued: '2024-06-15', returned: '2025-01-19' },
+    ],
   },
   {
     id: 'AST-LAP-002',
@@ -27,7 +30,10 @@ export const MOCK_ASSETS: CompanyAsset[] = [
     assignedToName: 'Rutuja Botre',
     issueDate: '2025-02-12',
     status: 'In Use',
-    custodyHistory: [{ employeeName: 'Rutuja Botre', issued: '2025-02-12' }],
+    custodyHistory: [
+      { employeeName: 'Rutuja Botre', issued: '2025-02-12' },
+      { employeeName: 'Pooja Ahire', issued: '2024-08-01', returned: '2025-02-11' },
+    ],
   },
   {
     id: 'AST-LAP-008',
@@ -42,7 +48,10 @@ export const MOCK_ASSETS: CompanyAsset[] = [
     issueDate: '2026-06-02',
     expectedReturnDate: '2026-11-30',
     status: 'Return Pending',
-    custodyHistory: [{ employeeName: 'Aarav Sharma', issued: '2026-06-02' }],
+    custodyHistory: [
+      { employeeName: 'Aarav Sharma', issued: '2026-06-02' },
+      { employeeName: 'Jayendra Walunj', issued: '2025-05-01', returned: '2026-06-01' },
+    ],
   },
   {
     id: 'AST-CAM-001',
@@ -56,7 +65,10 @@ export const MOCK_ASSETS: CompanyAsset[] = [
     assignedToName: 'Rohan Kulkarni',
     issueDate: '2025-03-10',
     status: 'In Use',
-    custodyHistory: [{ employeeName: 'Rohan Kulkarni', issued: '2025-03-10' }],
+    custodyHistory: [
+      { employeeName: 'Rohan Kulkarni', issued: '2025-03-10' },
+      { employeeName: 'Tanvi Patil', issued: '2024-10-01', returned: '2025-03-09' },
+    ],
   },
   {
     id: 'AST-SIM-001',
@@ -70,7 +82,10 @@ export const MOCK_ASSETS: CompanyAsset[] = [
     assignedToName: 'Amit Patel',
     issueDate: '2024-06-01',
     status: 'In Use',
-    custodyHistory: [{ employeeName: 'Amit Patel', issued: '2024-06-01' }],
+    custodyHistory: [
+      { employeeName: 'Amit Patel', issued: '2024-06-01' },
+      { employeeName: 'Pooja Ahire', issued: '2023-06-01', returned: '2024-05-31' },
+    ],
   },
   {
     id: 'AST-PHN-001',
@@ -84,7 +99,10 @@ export const MOCK_ASSETS: CompanyAsset[] = [
     assignedToName: 'Pooja Ahire',
     issueDate: '2025-03-15',
     status: 'In Use',
-    custodyHistory: [{ employeeName: 'Pooja Ahire', issued: '2025-03-15' }],
+    custodyHistory: [
+      { employeeName: 'Pooja Ahire', issued: '2025-03-15' },
+      { employeeName: 'Anchal Agawane', issued: '2024-03-15', returned: '2025-03-14' },
+    ],
   },
   {
     id: 'AST-PHN-002',
@@ -98,7 +116,10 @@ export const MOCK_ASSETS: CompanyAsset[] = [
     assignedToName: 'Rutuja Botre',
     issueDate: '2025-04-04',
     status: 'In Use',
-    custodyHistory: [{ employeeName: 'Rutuja Botre', issued: '2025-04-04' }],
+    custodyHistory: [
+      { employeeName: 'Rutuja Botre', issued: '2025-04-04' },
+      { employeeName: 'Pooja Ahire', issued: '2024-04-04', returned: '2025-04-03' },
+    ],
   },
   {
     id: 'AST-SIM-002',
@@ -112,7 +133,10 @@ export const MOCK_ASSETS: CompanyAsset[] = [
     assignedToName: 'Rohan Kulkarni',
     issueDate: '2025-02-12',
     status: 'In Use',
-    custodyHistory: [{ employeeName: 'Rohan Kulkarni', issued: '2025-02-12' }],
+    custodyHistory: [
+      { employeeName: 'Rohan Kulkarni', issued: '2025-02-12' },
+      { employeeName: 'Tanvi Patil', issued: '2024-02-12', returned: '2025-02-11' },
+    ],
   },
   {
     id: 'AST-SIM-003',
@@ -126,7 +150,10 @@ export const MOCK_ASSETS: CompanyAsset[] = [
     assignedToName: 'Pooja Ahire',
     issueDate: '2025-03-05',
     status: 'In Use',
-    custodyHistory: [{ employeeName: 'Pooja Ahire', issued: '2025-03-05' }],
+    custodyHistory: [
+      { employeeName: 'Pooja Ahire', issued: '2025-03-05' },
+      { employeeName: 'Ritesh Deshmukh', issued: '2024-03-05', returned: '2025-03-04' },
+    ],
   },
   {
     id: 'AST-SIM-004',
@@ -139,7 +166,7 @@ export const MOCK_ASSETS: CompanyAsset[] = [
     assignedToId: null,
     assignedToName: null,
     status: 'Available',
-    custodyHistory: [],
+    custodyHistory: [{ employeeName: 'Amit Patel', issued: '2025-07-08', returned: '2026-06-30' }],
   },
   {
     id: 'AST-ACC-001',
@@ -152,7 +179,7 @@ export const MOCK_ASSETS: CompanyAsset[] = [
     assignedToId: null,
     assignedToName: null,
     status: 'Available',
-    custodyHistory: [],
+    custodyHistory: [{ employeeName: 'Rohan Kulkarni', issued: '2025-02-02', returned: '2025-11-30' }],
   },
   {
     id: 'AST-ACC-002',
@@ -165,7 +192,7 @@ export const MOCK_ASSETS: CompanyAsset[] = [
     assignedToId: null,
     assignedToName: null,
     status: 'Available',
-    custodyHistory: [],
+    custodyHistory: [{ employeeName: 'Kavita Nair', issued: '2025-02-02', returned: '2025-12-01' }],
   },
   {
     id: 'AST-LIC-001',
@@ -178,7 +205,10 @@ export const MOCK_ASSETS: CompanyAsset[] = [
     assignedToId: null,
     assignedToName: null,
     status: 'Available',
-    custodyHistory: [{ employeeName: 'Ishita Roy', issued: '2026-08-15', returned: '2026-10-30' }],
+    custodyHistory: [
+      { employeeName: 'Ishita Roy', issued: '2026-08-15', returned: '2026-10-30' },
+      { employeeName: 'Tanvi Patil', issued: '2025-08-15', returned: '2026-08-14' },
+    ],
   },
 ];
 

@@ -6,6 +6,7 @@ import { CheckSquare, Calendar, Send, Bell, User, AlertTriangle, Lock } from 'lu
 import { useApp } from '@/context/AppContext';
 import { DashboardMetricCard } from '@/components/shared/DashboardMetricCard';
 import { StatusBadge } from '@/components/shared/StatusBadge';
+import EmployeeDashboardOverview from '@/components/dashboard/EmployeeDashboardOverview';
 
 type EmployeeTaskFilter =
   | 'ALL'
@@ -72,6 +73,7 @@ export default function StaffDashboard() {
 
   return (
     <div className="space-y-6">
+      <EmployeeDashboardOverview />
       <div className="rounded-2xl p-6 bg-gradient-to-r from-violet-600 via-fuchsia-600 to-blue-600 text-white shadow-lg shadow-purple-600/20 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <span className="text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full bg-white/20 text-white border border-white/30">

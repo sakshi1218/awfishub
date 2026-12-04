@@ -1,5 +1,6 @@
 import ModulePage from '@/components/ui/ModulePage';
 import ProgrammeCatalogue from '@/components/learning/ProgrammeCatalogue';
+import CounselorCRM from '@/components/counselor/CounselorCRM';
 import CounselorDashboard from '@/components/counselor/CounselorDashboard';
 import TrainerDashboard from '@/components/trainer/TrainerDashboard';
 import { allCourses } from '@/lib/course-catalogue';
@@ -32,6 +33,10 @@ export default function CatchAllPage({ params }: CatchAllPageProps) {
 
   if (pathname === '/counselor/dashboard') {
     return <CounselorDashboard />;
+  }
+
+  if (pathname === '/counselor/crm') {
+    return <CounselorCRM />;
   }
 
   const course = pathname.startsWith('/learning/courses/')

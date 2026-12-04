@@ -1,7 +1,7 @@
 'use client';
 
 import React, { FormEvent, useEffect, useMemo, useState } from 'react';
-import { CalendarDays } from 'lucide-react';
+import { CalendarDays, XCircle } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { PaidLeaveBalance } from '@/components/leave/PaidLeaveBalance';
@@ -26,6 +26,7 @@ const statusClass: Record<LeaveStatus, string> = {
   Pending: 'bg-amber-50 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300',
   Approved: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300',
   Declined: 'bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300',
+  Cancelled: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300',
 };
 
 function formatDate(value: string) {
@@ -165,6 +166,30 @@ export default function LeavePage() {
       setFeedback('Your leave request has been submitted to HR.');
     } catch {
       setSubmitError('Your request could not be saved in this browser. Check browser storage availability and try again.');
+    }
+  };
+
+  const cancelPendingRequest = (requestId: string) => {
+    setSubmitError(null);
+    setFeedback('');
+    try {
+      const currentRequests = readLeaveRequests();
+      const target = currentRequests.find(
+        (request) => request.id === requestId && request.employeeId === currentEmployee.id
+      );
+      if (!target || target.status !== 'Pending') {
+        setSubmitError('Only your pending leave requests can be cancelled.');
+        return;
+      }
+
+      const nextRequests = currentRequests.map((request) =>
+        request.id === requestId ? { ...request, status: 'Cancelled' as const } : request
+      );
+      writeLeaveRequests(nextRequests);
+      setRequests(nextRequests);
+      setFeedback('Your pending leave request has been cancelled.');
+    } catch {
+      setSubmitError('Your request could not be cancelled in this browser. Check browser storage availability and try again.');
     }
   };
 
@@ -335,9 +360,21 @@ export default function LeavePage() {
                       {request.portion ? ` · ${request.portion}` : ''}
                     </p>
                   </div>
-                  <span className={`inline-flex rounded-full px-2.5 py-1 text-[11px] font-semibold ${statusClass[request.status]}`}>
-                    {request.status}
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className={`inline-flex rounded-full px-2.5 py-1 text-[11px] font-semibold ${statusClass[request.status]}`}>
+                      {request.status}
+                    </span>
+                    {currentEmployee.role === 'STAFF' && request.status === 'Pending' && (
+                      <button
+                        type="button"
+                        onClick={() => cancelPendingRequest(request.id)}
+                        aria-label={`Cancel ${request.leaveType} request`}
+                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-[10px] font-semibold text-slate-600 transition hover:border-rose-200 hover:text-rose-700 dark:border-slate-700 dark:text-slate-300 dark:hover:border-rose-900 dark:hover:text-rose-300"
+                      >
+                        <XCircle className="h-3 w-3" /> Cancel
+                      </button>
+                    )}
+                  </div>
                 </div>
                 <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-slate-600 dark:text-slate-300">{request.reason}</p>
               </article>

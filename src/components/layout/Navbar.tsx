@@ -2,7 +2,7 @@
 
 import React, { useState, useMemo } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import {
   Menu,
   Bell,
@@ -41,10 +41,15 @@ export default function Navbar({ onMenuClick }: NavbarProps) {
   const { store } = usePermissionStore();
 
   const pathname = usePathname();
+  const router = useRouter();
 
   const userNotifications = useMemo(
-    () => notifications.filter((n) => !n.userId || n.userId === currentEmployee.id),
-    [notifications, currentEmployee.id]
+    () => notifications.filter(
+      (notification) =>
+        (!notification.userId || notification.userId === currentEmployee.id) &&
+        !(currentEmployee.role === 'STAFF' && notification.category === 'Finance')
+    ),
+    [notifications, currentEmployee.id, currentEmployee.role]
   );
 
   const [roleOpen, setRoleOpen] = useState(false);
@@ -54,8 +59,14 @@ export default function Navbar({ onMenuClick }: NavbarProps) {
   const unreadCount = userNotifications.filter((n) => !n.isRead).length;
 
   const pageEntry = getNavigationEntry(pathname);
+  const employeePageTitles: Record<string, string> = {
+    '/my-profile': 'My Profile',
+    '/my-projects': 'My Projects',
+    '/my-learning': 'My Learning',
+  };
   const pageTitle =
     pageEntry?.label ??
+    employeePageTitles[pathname] ??
     (pathname === '/' || pathname === '/dashboard'
       ? 'Overview'
       : pathname.split('/').filter(Boolean).pop()?.replace(/-/g, ' ') ?? 'Dashboard');
@@ -154,7 +165,7 @@ export default function Navbar({ onMenuClick }: NavbarProps) {
                   Notifications <span className="text-muted-foreground">({unreadCount} unread)</span>
                 </span>
                 <button
-                  onClick={markAllNotificationsRead}
+                  onClick={() => markAllNotificationsRead(currentEmployee.role === 'STAFF' ? currentEmployee.id : undefined)}
                   className="text-[11px] font-semibold text-primary hover:underline"
                 >
                   Mark all read
@@ -274,6 +285,9 @@ export default function Navbar({ onMenuClick }: NavbarProps) {
                           switchEmployee(opt.empId);
                         }
                         setRoleOpen(false);
+                        if (opt.empId === 'ADMIN-001') {
+                          router.push('/');
+                        }
                       }}
                       className={`flex w-full items-center justify-between px-4 py-2.5 text-left transition-colors hover:bg-muted/60 ${
                         selected ? 'bg-accent/50' : ''

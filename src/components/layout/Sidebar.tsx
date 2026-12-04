@@ -1,5 +1,6 @@
 'use client';
 
+import React from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
@@ -19,12 +20,21 @@ import {
   ChevronLeft,
   ChevronRight,
   Sparkles,
+  BadgeDollarSign,
+  FileCheck2,
+  Receipt,
+  Wallet,
+  ShoppingCart,
+  UserRound,
+  FileBarChart,
+  CheckCircle2,
+  Landmark,
+  ArrowLeft,
   Clock3,
   ShieldCheck,
   TrendingUp,
   Radio,
   Code2,
-  BadgeDollarSign,
   FolderKanban,
   BarChart3,
   Lightbulb,
@@ -45,6 +55,7 @@ interface SidebarProps {
   mobileOpen: boolean;
   setMobileOpen: (open: boolean) => void;
   showBusinessPillarsSidebar: boolean;
+  showAccountsSidebar: boolean;
 }
 
 type NavEntry = {
@@ -82,6 +93,7 @@ export default function Sidebar({
   mobileOpen,
   setMobileOpen,
   showBusinessPillarsSidebar,
+  showAccountsSidebar,
 }: SidebarProps) {
   const pathname = usePathname();
   const router = useRouter();
@@ -96,10 +108,28 @@ export default function Sidebar({
     (n) => (!n.userId || n.userId === currentEmployee.id) && !n.isRead
   ).length;
 
+  const accountsNavItems = [
+    { label: 'Executive Overview', section: 'OVERVIEW', icon: Building2 },
+    { label: 'Department Budgets', section: 'BUDGETS', icon: Wallet },
+    { label: 'Purchases & Costing', section: 'PURCHASES', icon: ShoppingCart },
+    { label: 'Employee Allowances', section: 'ALLOWANCES', icon: UserRound },
+    { label: 'Rent Management', section: 'RENT', icon: Landmark },
+    { label: 'Expense Claims', section: 'CLAIMS', icon: Receipt },
+    { label: 'Recurring Bills', section: 'BILLS', icon: BadgeDollarSign },
+    { label: 'Approvals', section: 'APPROVALS', icon: CheckCircle2 },
+    { label: 'Reports', section: 'REPORTS', icon: FileBarChart },
+    { label: 'GST Repository', section: 'GST', icon: FileCheck2 },
+    { label: 'TDS Filing', section: 'TDS', icon: FileCheck2 },
+  ] as const;
+  const [activeAccountsSection, setActiveAccountsSection] = React.useState('OVERVIEW');
+
+  React.useEffect(() => {
+    if (showAccountsSidebar) setActiveAccountsSection('OVERVIEW');
+  }, [pathname, showAccountsSidebar]);
+
   const isPodcastWorkspace = pathname === '/podcast' || pathname.startsWith('/podcast/');
   const useWorkspaceSidebar = isFounder && (showBusinessPillarsSidebar || isPodcastWorkspace);
 
-  // Build grouped nav sections depending on role
   const sections: { title: string; items: NavEntry[] }[] = [];
 
   if (isAdmin) {
@@ -164,7 +194,6 @@ export default function Sidebar({
       items: founderItems,
     });
   } else {
-    // Regular Employee: STRICTLY see Home + Assigned Authorized Modules only
     const authorizedModules = ready
       ? MODULES.filter((mod) => canViewModule(employeePermission, mod))
       : [];
@@ -300,16 +329,70 @@ export default function Sidebar({
 
         {/* Nav List */}
         <nav className="custom-scrollbar flex-1 space-y-4 overflow-y-auto px-3 py-4">
-          {sections.map((section) => (
-            <div key={section.title} className="space-y-1">
+          {showAccountsSidebar && (
+            <div className="space-y-1">
               {!collapsed && (
                 <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground/70">
-                  {section.title}
+                  Accounts
                 </p>
               )}
-              {section.items.map(renderNavItem)}
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileOpen(false);
+                  router.push('/overview');
+                }}
+                title={collapsed ? 'Back to workspace' : undefined}
+                className="mb-2 flex w-full items-center gap-3 rounded-xl border border-border px-3 py-2 text-left text-[13px] font-semibold text-slate-600 transition-colors hover:bg-accent hover:text-primary dark:text-slate-300"
+              >
+                <ArrowLeft className="h-[18px] w-[18px] shrink-0" />
+                {!collapsed && <span>Back to workspace</span>}
+              </button>
+              {accountsNavItems.map((item) => {
+                const Icon = item.icon;
+                const isActive = activeAccountsSection === item.section;
+                return (
+                  <button
+                    key={item.section}
+                    type="button"
+                    onClick={() => {
+                      setActiveAccountsSection(item.section);
+                      window.dispatchEvent(
+                        new CustomEvent('accounts-section-change', { detail: item.section })
+                      );
+                      setMobileOpen(false);
+                    }}
+                    title={collapsed ? item.label : undefined}
+                    aria-current={isActive ? 'page' : undefined}
+                    className={`group relative flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-[13px] font-medium transition-all duration-200 ${
+                      isActive
+                        ? 'bg-primary text-primary-foreground shadow-sm shadow-primary/25'
+                        : 'text-slate-600 dark:text-slate-300 hover:bg-accent hover:text-accent-foreground'
+                    }`}
+                  >
+                    <Icon
+                      className={`h-[18px] w-[18px] shrink-0 ${
+                        isActive ? 'text-primary-foreground' : 'text-slate-400 group-hover:text-primary'
+                      }`}
+                    />
+                    {!collapsed && <span className="truncate">{item.label}</span>}
+                  </button>
+                );
+              })}
             </div>
-          ))}
+          )}
+
+          {!showAccountsSidebar &&
+            sections.map((section) => (
+              <div key={section.title} className="space-y-1">
+                {!collapsed && (
+                  <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground/70">
+                    {section.title}
+                  </p>
+                )}
+                {section.items.map(renderNavItem)}
+              </div>
+            ))}
 
           {collapsed && (
             <button

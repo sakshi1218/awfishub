@@ -162,6 +162,7 @@ interface AppContextType {
       title?: string;
       assignedToId?: string;
       dueDate?: string;
+      dueTime?: string;
       priority?: TaskPriority;
       status?: TaskLifecycleStatus;
     }
@@ -200,7 +201,7 @@ interface AppContextType {
   markBillPaid: (billId: string) => void;
   addDocument: (doc: Omit<DocumentRecord, 'id'>) => void;
   markNotificationRead: (id: string) => void;
-  markAllNotificationsRead: () => void;
+  markAllNotificationsRead: (userId?: string) => void;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
@@ -783,6 +784,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       title?: string;
       assignedToId?: string;
       dueDate?: string;
+      dueTime?: string;
       priority?: TaskPriority;
       status?: TaskLifecycleStatus;
     }
@@ -803,6 +805,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           assignedToName: nextAssignee ? nextAssignee.name : t.assignedToName,
           department: nextAssignee ? nextAssignee.department : t.department,
           dueDate: updates.dueDate ?? t.dueDate,
+          dueTime: updates.dueTime ?? t.dueTime,
           priority: updates.priority ?? t.priority,
           status: updates.status ?? t.status,
           employeeResponse:
@@ -1049,17 +1052,30 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const returnAsset = (assetId: string, status: AssetLifecycleStatus) => {
     const today = new Date().toISOString().split('T')[0];
     setAssets((prev) =>
-      prev.map((a) =>
-        a.id === assetId
-          ? {
-              ...a,
-              status,
-              actualReturnDate: status === 'Returned' || status === 'Available' ? today : a.actualReturnDate,
-              assignedToId: status === 'Available' ? null : a.assignedToId,
-              assignedToName: status === 'Available' ? null : a.assignedToName,
-            }
-          : a
-      )
+      prev.map((a) => {
+        if (a.id !== assetId) return a;
+        const isCompletedReturn = status === 'Returned' || status === 'Available';
+        const activeHistoryIndex = isCompletedReturn
+          ? a.custodyHistory.findIndex(
+              (entry) => !entry.returned && entry.employeeName === a.assignedToName
+            )
+          : -1;
+        const custodyHistory =
+          activeHistoryIndex >= 0
+            ? a.custodyHistory.map((entry, index) =>
+                index === activeHistoryIndex ? { ...entry, returned: today } : entry
+              )
+            : a.custodyHistory;
+
+        return {
+          ...a,
+          status,
+          actualReturnDate: isCompletedReturn ? today : a.actualReturnDate,
+          assignedToId: status === 'Available' ? null : a.assignedToId,
+          assignedToName: status === 'Available' ? null : a.assignedToName,
+          custodyHistory,
+        };
+      })
     );
   };
 
@@ -1088,8 +1104,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, isRead: true } : n)));
   };
 
-  const markAllNotificationsRead = () => {
-    setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
+  const markAllNotificationsRead = (userId?: string) => {
+    setNotifications((prev) =>
+      prev.map((notification) =>
+        userId
+          ? notification.userId === userId
+            ? { ...notification, isRead: true }
+            : notification
+          : { ...notification, isRead: true }
+      )
+    );
   };
 
   return (

@@ -3,12 +3,14 @@
 import React, { useState } from 'react';
 import { ArrowRight, CalendarDays, CirclePlay, Search, Users, X } from 'lucide-react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useApp } from '@/context/AppContext';
 import { FOUNDER_PILLARS } from '@/data/mock/founderPillars';
 import VerticalDetailView from './VerticalDetailView';
 
 export default function FounderDashboard() {
   const [selectedVertical, setSelectedVertical] = useState<string | null>(null);
+  const router = useRouter();
   if (selectedVertical && FOUNDER_PILLARS[selectedVertical]) {
     return (
       <VerticalDetailView
@@ -58,12 +60,22 @@ export default function FounderDashboard() {
           {pillarsList.map((pillar) => (
             <div
               key={pillar.id}
-              onClick={() => setSelectedVertical(pillar.id)}
+              onClick={() => {
+                if (pillar.id === 'education') {
+                  router.push('/tasks');
+                  return;
+                }
+                setSelectedVertical(pillar.id);
+              }}
               role="button"
               tabIndex={0}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') {
                   e.preventDefault();
+                  if (pillar.id === 'education') {
+                    router.push('/tasks');
+                    return;
+                  }
                   setSelectedVertical(pillar.id);
                 }
               }}
@@ -87,7 +99,7 @@ export default function FounderDashboard() {
               {/* Simple Text Link at the bottom */}
               <div className="mt-8 pt-4 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between">
                 <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors flex items-center gap-1.5">
-                  Open {pillar.name === 'AI IT SOLUTIONS' ? 'AI IT Solutions' : pillar.name.charAt(0) + pillar.name.slice(1).toLowerCase()}
+                  Open {pillar.name === 'AI & IT SOLUTIONS' ? 'AI & IT Solutions' : pillar.name.charAt(0) + pillar.name.slice(1).toLowerCase()}
                 </span>
                 <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-blue-600 dark:group-hover:text-blue-400 group-hover:translate-x-1 transition-all" />
               </div>

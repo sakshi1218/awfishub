@@ -1,19 +1,19 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   BadgeDollarSign,
+  ArrowLeft,
   FileCheck2,
   Receipt,
   Download,
   Search,
-  TrendingUp,
   Wallet,
-  PiggyBank,
   Landmark,
   Clock3,
   CircleAlert,
 } from 'lucide-react';
+import Link from 'next/link';
 import * as XLSX from 'xlsx';
 import {
   Bar,
@@ -33,7 +33,6 @@ import { DashboardMetricCard } from '@/components/shared/DashboardMetricCard';
 import { StatusBadge } from '@/components/shared/StatusBadge';
 import FinanceWorkflowSections from '@/components/accounts/FinanceWorkflowSections';
 import TdsFilingWorkspace from '@/components/accounts/TdsFilingWorkspace';
-import FundsInformation from '@/components/shared/FundsInformation';
 
 export default function AccountsAndFinancePage() {
   const {
@@ -43,19 +42,29 @@ export default function AccountsAndFinancePage() {
     expenseClaims,
     recurringBills,
     gstRecords,
-    campaigns,
     submitExpenseClaim,
     updateExpenseClaimStatus,
     markBillPaid,
   } = useApp();
 
-  const [tab, setTab] = useState<'OVERVIEW' | 'CLAIMS' | 'BILLS' | 'GST' | 'TDS' | 'BUDGETS' | 'PURCHASES' | 'ALLOWANCES' | 'RENT_GST' | 'REPORTS' | 'APPROVALS'>('OVERVIEW');
+  const [tab, setTab] = useState<'OVERVIEW' | 'CLAIMS' | 'BILLS' | 'GST' | 'TDS' | 'BUDGETS' | 'PURCHASES' | 'ALLOWANCES' | 'RENT' | 'REPORTS' | 'APPROVALS'>('OVERVIEW');
   const [claimSearch, setClaimSearch] = useState('');
   const [claimStatus, setClaimStatus] = useState('All statuses');
   const [claimCategory, setClaimCategory] = useState('All categories');
   const [showClaimForm, setShowClaimForm] = useState(false);
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
+
+  useEffect(() => {
+    const handleSectionChange = (event: Event) => {
+      const section = (event as CustomEvent<string>).detail;
+      if (['OVERVIEW', 'CLAIMS', 'BILLS', 'GST', 'TDS', 'BUDGETS', 'PURCHASES', 'ALLOWANCES', 'RENT', 'REPORTS', 'APPROVALS'].includes(section)) {
+        setTab(section as typeof tab);
+      }
+    };
+    window.addEventListener('accounts-section-change', handleSectionChange);
+    return () => window.removeEventListener('accounts-section-change', handleSectionChange);
+  }, []);
 
   const recordedClaims = expenseClaims.filter((claim) => claim.status === 'Paid');
   const paidBills = recurringBills.filter((bill) => bill.paymentStatus === 'Paid');
@@ -67,11 +76,12 @@ export default function AccountsAndFinancePage() {
     + recurringBills.filter((bill) => bill.paymentStatus !== 'Paid').reduce((total, bill) => total + bill.amount, 0);
   const pendingApprovalCount = expenseClaims.filter((claim) => claim.status === 'Submitted' || claim.status === 'Under Review').length;
   const overdueBillCount = recurringBills.filter((bill) => bill.paymentStatus === 'Overdue').length;
-  const demoIncome = 180000;
-  const demoBudget = 500000;
-  const demoCashBalance = 425000;
-  const demoNetProfit = demoIncome - recordedExpenditure;
-  const demoRemainingBudget = demoBudget - recordedExpenditure - outstandingExpenditure;
+  const pendingClaimAmount = expenseClaims
+    .filter((claim) => claim.status === 'Submitted' || claim.status === 'Under Review')
+    .reduce((total, claim) => total + claim.amount, 0);
+  const unpaidBillAmount = recurringBills
+    .filter((bill) => bill.paymentStatus !== 'Paid')
+    .reduce((total, bill) => total + bill.amount, 0);
   const filteredClaims = expenseClaims.filter((claim) => {
     const matchesSearch = `${claim.id} ${claim.claimantName} ${claim.claimantId} ${claim.description}`.toLowerCase().includes(claimSearch.toLowerCase());
     const matchesStatus = claimStatus === 'All statuses' || claim.status === claimStatus;
@@ -98,9 +108,14 @@ export default function AccountsAndFinancePage() {
     return (
       <div className="accounts-workspace space-y-5 text-slate-700 dark:text-slate-200">
         <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex items-center gap-3">
-            <span className="rounded-xl bg-rose-50 p-2.5 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300"><FileCheck2 className="h-5 w-5" /></span>
-            <div><h1 className="text-lg font-semibold text-slate-900 dark:text-white">TDS Filing</h1><p className="text-xs text-slate-500">Secure filing records workspace</p></div>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <span className="rounded-xl bg-rose-50 p-2.5 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300"><FileCheck2 className="h-5 w-5" /></span>
+              <div><h1 className="text-lg font-semibold text-slate-900 dark:text-white">TDS Filing</h1><p className="text-xs text-slate-500">Secure filing records workspace</p></div>
+            </div>
+            <Link href="/overview" className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 hover:border-violet-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
+              <ArrowLeft className="h-4 w-4" /> Back to Departments
+            </Link>
           </div>
         </div>
         <TdsFilingWorkspace />
@@ -142,11 +157,14 @@ export default function AccountsAndFinancePage() {
     <div className="accounts-workspace space-y-6 text-slate-700 dark:text-slate-200">
       <PageHeader
         title="Accounts & Finance Interface (Chairperson Only)"
-        subtitle="Finance overview from available prototype records — income, approved budgets and bank balances are not present in the source data."
+        subtitle="Track finance workflows and monitor key figures from the available prototype records."
         icon={BadgeDollarSign}
         badge="Mock Finance Prototype"
         actions={
           <>
+            <Link href="/overview" className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 hover:border-violet-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
+              <ArrowLeft className="h-4 w-4" /> Back to Departments
+            </Link>
             <button onClick={exportFinanceExcel} className="px-3.5 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold flex items-center gap-1.5">
               <Download className="w-4 h-4" /> Export Excel
             </button>
@@ -154,70 +172,20 @@ export default function AccountsAndFinancePage() {
         }
       />
 
-      <div className="flex max-w-full flex-nowrap gap-1.5 overflow-x-auto rounded-2xl border border-slate-200 bg-white/80 p-1.5 shadow-sm dark:border-slate-800 dark:bg-slate-900/80">
-        {(
-          [
-            ['OVERVIEW', 'Executive Overview'],
-            ['BUDGETS', 'Department Budgets'],
-            ['PURCHASES', 'Purchases & Costing'],
-            ['ALLOWANCES', 'Employee Allowances'],
-            ['RENT_GST', 'Rent & GST'],
-            ['CLAIMS', `Expense Claims (${expenseClaims.length})`],
-            ['BILLS', `Recurring Bills (${recurringBills.length})`],
-            ['APPROVALS', 'Approvals'],
-            ['REPORTS', 'Reports'],
-            ['GST', 'GST Repository'],
-            ['TDS', 'TDS Filing'],
-          ] as const
-        ).map(([id, label]) => (
-          <button
-            key={id}
-            onClick={() => setTab(id)}
-            className={`shrink-0 px-3.5 py-2 rounded-xl text-xs font-bold transition-colors ${
-              tab === id
-                ? 'bg-violet-600 text-white shadow-sm shadow-violet-500/25'
-                : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300'
-            }`}
-          >
-            {id === 'TDS' && <FileCheck2 className="mr-1 inline h-3.5 w-3.5" />}{label}
-          </button>
-        ))}
-      </div>
+      <div className="min-w-0 space-y-5">
 
       {tab === 'OVERVIEW' && (
         <div className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
-            <FundsInformation
-              scope="Accounts"
-              employees={employees}
-              projects={campaigns.map((campaign) => campaign.title)}
-            />
-          </div>
           <div className="p-3 rounded-xl border border-amber-200 bg-amber-50 dark:bg-amber-950/20 dark:border-amber-900 text-[11px] text-amber-800 dark:text-amber-200">
-            Prototype data only. Figures below are derived from existing mock records; income, approved budgets and cash/bank balances are unavailable and are intentionally not estimated.
+            Prototype data only. KPIs are calculated from available claims and bills; income, approved budgets and bank balances are not available.
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4">
-            <div className="lg:col-span-2 min-h-28 p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm flex items-center justify-between gap-3">
-              <div>
-                <h3 className="text-base font-bold text-slate-900 dark:text-white">Welcome back, CFO</h3>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Here&apos;s your financial overview for today.</p>
-              </div>
-              <div className="relative w-16 h-16 shrink-0 rounded-2xl bg-gradient-to-br from-violet-100 to-indigo-100 dark:from-violet-950/60 dark:to-indigo-950/60 flex items-center justify-center">
-                <TrendingUp className="w-8 h-8 text-violet-600 dark:text-violet-300" />
-                <BadgeDollarSign className="absolute -bottom-1 -right-1 w-7 h-7 p-1 rounded-full bg-violet-600 text-white" />
-              </div>
-            </div>
-            <DashboardMetricCard label="Total Income" value={formatCurrency(demoIncome)} subtext="Demo income records" icon={BadgeDollarSign} tone="blue" />
-            <DashboardMetricCard label="Net Profit" value={formatCurrency(demoNetProfit)} subtext="Demo income less expenditure" icon={TrendingUp} tone="emerald" />
-            <DashboardMetricCard label="Total Expenditure" value={formatCurrency(recordedExpenditure)} subtext="Paid claims and bills" icon={Receipt} tone="rose" />
-            <DashboardMetricCard label="Cash Balance" value={formatCurrency(demoCashBalance)} subtext="Demo closing balance" icon={Wallet} tone="purple" />
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-            <DashboardMetricCard label="Total Company Budget" value={formatCurrency(demoBudget)} subtext="Demo approved budget" icon={Wallet} tone="purple" />
-            <DashboardMetricCard label="Remaining Budget" value={formatCurrency(demoRemainingBudget)} subtext="After expenditure and payables" icon={PiggyBank} tone="indigo" />
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            <DashboardMetricCard label="Paid Expenditure" value={formatCurrency(recordedExpenditure)} subtext="Paid claims and bills" icon={Receipt} tone="rose" />
             <DashboardMetricCard label="Outstanding Payables" value={formatCurrency(outstandingExpenditure)} subtext="Approved claims and unpaid bills" icon={Landmark} tone="blue" />
-            <DashboardMetricCard label="Pending Approvals" value={pendingApprovalCount.toLocaleString('en-IN')} subtext="Expense claims awaiting review" icon={Clock3} tone="amber" />
+            <DashboardMetricCard label="Pending Claim Value" value={formatCurrency(pendingClaimAmount)} subtext={`${pendingApprovalCount} claims awaiting review`} icon={Clock3} tone="amber" />
+            <DashboardMetricCard label="Unpaid Bills" value={formatCurrency(unpaidBillAmount)} subtext={`${recurringBills.filter((bill) => bill.paymentStatus !== 'Paid').length} bills awaiting payment`} icon={Wallet} tone="purple" />
             <DashboardMetricCard label="Overdue Bills" value={overdueBillCount.toLocaleString('en-IN')} subtext="Unpaid bills past due" icon={CircleAlert} tone="rose" />
+            <DashboardMetricCard label="Claims Recorded" value={expenseClaims.length.toLocaleString('en-IN')} subtext="All claim statuses" icon={FileCheck2} tone="indigo" />
           </div>
           <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
             <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
@@ -306,7 +274,15 @@ export default function AccountsAndFinancePage() {
       )}
 
       {tab === 'GST' && (
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-x-auto shadow-sm">
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <DashboardMetricCard label="GST Records" value={gstRecords.length} subtext="Documents in the repository" icon={FileCheck2} tone="blue" />
+            <DashboardMetricCard label="Filed or Verified" value={gstRecords.filter((record) => record.complianceStatus !== 'Pending').length} subtext="Completed compliance records" icon={BadgeDollarSign} tone="emerald" />
+            <DashboardMetricCard label="Pending Review" value={gstRecords.filter((record) => record.complianceStatus === 'Pending').length} subtext="Records requiring follow-up" icon={Clock3} tone="amber" />
+          </div>
+          <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-[11px] text-amber-800 dark:border-amber-900 dark:bg-amber-950/20 dark:text-amber-200">GST tax amounts and input tax credit values are not available in the current records. This repository tracks document references and filing status.</p>
+          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-x-auto shadow-sm">
+          <h2 className="px-4 pt-4 text-sm font-bold text-slate-900 dark:text-white">GST Filing Repository</h2>
           <table className="w-full text-left text-xs">
             <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-[10px] font-bold uppercase text-slate-500">
               <tr>
@@ -329,13 +305,16 @@ export default function AccountsAndFinancePage() {
               ))}
             </tbody>
           </table>
+          {gstRecords.length === 0 && <p className="p-8 text-center text-xs text-slate-500">No GST filing records are available.</p>}
+          </div>
         </div>
       )}
 
       {tab === 'TDS' && <TdsFilingWorkspace />}
-      {(['BUDGETS', 'PURCHASES', 'ALLOWANCES', 'RENT_GST', 'REPORTS', 'APPROVALS'] as const).map((section) => (
+      {(['BUDGETS', 'PURCHASES', 'ALLOWANCES', 'RENT', 'REPORTS', 'APPROVALS'] as const).map((section) => (
         <FinanceWorkflowSections key={section} activeSection={section} active={tab === section} departmentSpending={departmentSpending} />
       ))}
+      </div>
     </div>
   );
 }

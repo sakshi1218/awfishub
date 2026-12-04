@@ -67,6 +67,25 @@ import {
 type ModalName = 'batch' | 'student' | 'studentDetails' | 'assessment' | 'faculty' | null;
 type StudentSortKey = 'name' | 'progress' | 'attendance';
 
+function getBatchRevenue(batchId: string, courseFee: number, students: LearningStudent[]) {
+  const batchStudents = students.filter((student) => student.batchId === batchId);
+  const collectedRevenue = batchStudents.reduce(
+    (total, student) =>
+      total +
+      (student.status === 'Completed'
+        ? courseFee
+        : student.status === 'Upcoming'
+        ? 0
+        : Math.round(courseFee * 0.5)),
+    0
+  );
+  return {
+    learnerCount: batchStudents.length,
+    expectedRevenue: batchStudents.length * courseFee,
+    collectedRevenue,
+  };
+}
+
 const lmsDashboardTabs = [
   { id: 'overview', label: 'Overview', icon: Users, href: '/learning/dashboard' },
   { id: 'programmes', label: 'Programme Catalogue', icon: BookOpen, href: '/learning/programmes' },
@@ -243,6 +262,9 @@ function MetricSummary({
 }: {
   items: Array<{ label: string; value: string | number; icon: typeof Users; tone?: 'violet' | 'blue' | 'emerald' | 'amber'; href?: string }>;
 }) {
+  const gridColumns = items.length === 3
+    ? 'grid-cols-1 sm:grid-cols-3'
+    : 'grid-cols-2 sm:grid-cols-4 xl:grid-cols-8';
   const tones = {
     violet: 'text-violet-600',
     blue: 'text-blue-600',
@@ -252,17 +274,17 @@ function MetricSummary({
 
   return (
     <section className="rounded-xl border border-slate-200 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900" aria-label="Summary">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:divide-x sm:divide-slate-200 dark:sm:divide-slate-800">
+      <div className={`grid ${gridColumns} gap-1 xl:divide-x xl:divide-slate-200 dark:xl:divide-slate-800`}>
         {items.map(({ label, value, icon: Icon, tone = 'violet', href }) => (
-          <div key={label} className="sm:flex-1 sm:px-4 first:sm:pl-0 last:sm:pr-0">
-            {href ? <Link href={href} className="flex items-center gap-2.5 rounded-lg px-1 py-1 transition hover:bg-slate-50 dark:hover:bg-slate-800/60">
+          <div key={label} className="min-w-0 xl:px-3">
+            {href ? <Link href={href} className="flex min-w-0 items-center gap-2 rounded-lg px-1 py-1 transition hover:bg-slate-50 dark:hover:bg-slate-800/60">
               <Icon className={`h-4 w-4 shrink-0 ${tones[tone]}`} aria-hidden="true" />
-              <span className="text-xs text-slate-500 dark:text-slate-400">{label}</span>
-              <strong className="ml-auto text-lg text-slate-950 dark:text-white">{value}</strong>
+              <span className="min-w-0 flex-1 break-words text-xs leading-4 text-slate-500 dark:text-slate-400">{label}</span>
+              <strong className="shrink-0 text-lg text-slate-950 dark:text-white">{value}</strong>
             </Link> : <div className="flex items-center gap-2.5 px-1 py-1">
             <Icon className={`h-4 w-4 shrink-0 ${tones[tone]}`} aria-hidden="true" />
-            <span className="text-xs text-slate-500 dark:text-slate-400">{label}</span>
-            <strong className="ml-auto text-lg text-slate-950 dark:text-white">{value}</strong>
+            <span className="min-w-0 flex-1 break-words text-xs leading-4 text-slate-500 dark:text-slate-400">{label}</span>
+            <strong className="ml-auto shrink-0 text-lg text-slate-950 dark:text-white">{value}</strong>
             </div>}
           </div>
         ))}
@@ -773,6 +795,33 @@ function LearningManagement({ pathname }: { pathname: string }) {
     const averageAttendance = students.length
       ? Math.round(students.reduce((total, student) => total + student.attendance, 0) / students.length)
       : 0;
+    const courseRevenue = allCourses.map((course) => {
+      const relatedBatches = batches.filter((batch) => batch.courseSlug === course.slug);
+      const revenue = relatedBatches.reduce(
+        (total, batch) => {
+          const batchRevenue = getBatchRevenue(batch.id, course.fee, students);
+          return {
+            learnerCount: total.learnerCount + batchRevenue.learnerCount,
+            expectedRevenue: total.expectedRevenue + batchRevenue.expectedRevenue,
+            generatedRevenue: total.generatedRevenue + batchRevenue.collectedRevenue,
+          };
+        },
+        { learnerCount: 0, expectedRevenue: 0, generatedRevenue: 0 }
+      );
+      return { ...course, batchCount: relatedBatches.length, ...revenue };
+    }).sort((left, right) =>
+      right.generatedRevenue - left.generatedRevenue ||
+      right.expectedRevenue - left.expectedRevenue ||
+      left.course.localeCompare(right.course)
+    );
+    const revenueTotals = courseRevenue.reduce(
+      (total, course) => ({
+        learnerCount: total.learnerCount + course.learnerCount,
+        expectedRevenue: total.expectedRevenue + course.expectedRevenue,
+        generatedRevenue: total.generatedRevenue + course.generatedRevenue,
+      }),
+      { learnerCount: 0, expectedRevenue: 0, generatedRevenue: 0 }
+    );
 
     return (
       <LmsShell
@@ -835,6 +884,86 @@ function LearningManagement({ pathname }: { pathname: string }) {
             </div>
           </Panel>
         </div>
+
+        <Panel
+          title="Course revenue overview"
+          subtitle={`Estimated revenue across all ${allCourses.length} courses · demo batch and learner data`}
+          action={<Link className="text-xs font-semibold text-violet-700 hover:text-violet-900 dark:text-violet-300" href="/learning/courses">View course catalogue <ArrowRight className="ml-1 inline h-3.5 w-3.5" /></Link>}
+        >
+          <div className="grid gap-3 border-b border-slate-100 p-4 dark:border-slate-800 sm:grid-cols-3 sm:p-5">
+            <MetricCard
+              label="Revenue generated (est.)"
+              value={`₹${revenueTotals.generatedRevenue.toLocaleString('en-IN')}`}
+              detail="Based on demo learner payment status"
+              icon={BadgeDollarSign}
+              tone="violet"
+            />
+            <MetricCard
+              label="Expected revenue"
+              value={`₹${revenueTotals.expectedRevenue.toLocaleString('en-IN')}`}
+              detail={`${revenueTotals.learnerCount} enrolled learners across all courses`}
+              icon={BarChart3}
+              tone="blue"
+            />
+            <MetricCard
+              label="Courses with generated revenue"
+              value={`${courseRevenue.filter((course) => course.generatedRevenue > 0).length} / ${allCourses.length}`}
+              detail={`${batches.length} demo batches linked to the catalogue`}
+              icon={BookOpen}
+              tone="emerald"
+            />
+          </div>
+          <div className="grid gap-3 p-4 sm:grid-cols-2 sm:p-5">
+            {courseRevenue.map((course, index) => {
+              const revenueRate = course.expectedRevenue
+                ? Math.round((course.generatedRevenue / course.expectedRevenue) * 100)
+                : 0;
+              return (
+                <Link
+                  key={course.slug}
+                  href={`/learning/courses/${course.slug}`}
+                  className="group flex min-h-44 flex-col rounded-xl border border-slate-200 bg-gradient-to-br from-white to-slate-50/70 p-4 transition hover:border-violet-300 hover:shadow-sm dark:border-slate-800 dark:from-slate-900 dark:to-slate-900/60 dark:hover:border-violet-800"
+                >
+                  <span className="flex items-start gap-3">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-violet-100 text-xs font-bold text-violet-700 dark:bg-violet-950/60 dark:text-violet-300">{String(index + 1).padStart(2, '0')}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-start justify-between gap-2">
+                        <span className="min-w-0">
+                          <span className="block text-[10px] font-bold uppercase tracking-wide text-violet-700 dark:text-violet-300">{course.provider}</span>
+                          <span className="mt-1 block text-xs font-bold leading-5 text-slate-900 dark:text-white">{course.course}</span>
+                        </span>
+                        <ArrowUpRight className="mt-0.5 h-4 w-4 shrink-0 text-slate-400 transition group-hover:text-violet-600 dark:group-hover:text-violet-300" aria-hidden="true" />
+                      </span>
+                      <span className="mt-2 flex flex-wrap gap-x-2 gap-y-1 text-[10px] text-slate-500 dark:text-slate-400">
+                        <span>{course.batchCount} {course.batchCount === 1 ? 'batch' : 'batches'}</span>
+                        <span aria-hidden="true">·</span>
+                        <span>{course.learnerCount} {course.learnerCount === 1 ? 'learner' : 'learners'}</span>
+                        <span aria-hidden="true">·</span>
+                        <span>Fee ₹{course.fee.toLocaleString('en-IN')}</span>
+                      </span>
+                    </span>
+                  </span>
+                  <span className="mt-auto block pt-5">
+                    <span className="flex items-end justify-between gap-3">
+                      <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400">Revenue generated (est.)</span>
+                      <strong className="text-sm font-extrabold tracking-tight text-slate-900 dark:text-white">₹{course.generatedRevenue.toLocaleString('en-IN')}</strong>
+                    </span>
+                    <span className="mt-2 flex items-center justify-between gap-3 text-[10px] text-slate-500 dark:text-slate-400">
+                      <span>Expected ₹{course.expectedRevenue.toLocaleString('en-IN')}</span>
+                      <span>{revenueRate}% of expected</span>
+                    </span>
+                    <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800" role="progressbar" aria-label={`${course.course} revenue generated versus expected`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={revenueRate}>
+                      <span className="block h-full rounded-full bg-gradient-to-r from-violet-600 to-blue-500 transition-all" style={{ width: `${revenueRate}%` }} />
+                    </span>
+                  </span>
+                </Link>
+              );
+            })}
+          </div>
+          <p className="px-4 pb-4 text-[10px] text-slate-500 dark:text-slate-400 sm:px-5">
+            Demo estimate: completed learners count at 100% of the fee, active or at-risk learners at 50%, and upcoming learners at 0%.
+          </p>
+        </Panel>
 
         <Panel title="Workspace shortcuts" subtitle="Open the detailed LMS workspaces">
           <div className="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -1043,10 +1172,22 @@ function LearningManagement({ pathname }: { pathname: string }) {
   function renderCourseDetails(courseOverride = detailCourse) {
     if (!courseOverride) return <LmsShell title="Course not found" description="This course is not part of the supplied demo catalogue."><EmptyState title="Course not found" description="Return to the course catalogue to select a listed course." /></LmsShell>;
     const courseBatches = batches.filter((batch) => batch.courseSlug === courseOverride?.slug);
+    const batchRevenue = courseBatches.map((batch) => ({
+      batch,
+      revenue: getBatchRevenue(batch.id, courseOverride.fee, students),
+    }));
+    const courseRevenue = batchRevenue.reduce(
+      (total, item) => ({
+        learnerCount: total.learnerCount + item.revenue.learnerCount,
+        expectedRevenue: total.expectedRevenue + item.revenue.expectedRevenue,
+        collectedRevenue: total.collectedRevenue + item.revenue.collectedRevenue,
+      }),
+      { learnerCount: 0, expectedRevenue: 0, collectedRevenue: 0 }
+    );
     const courseCurriculum = courseCurricula[courseOverride.course];
     return (
       <LmsShell
-        title={<span className="flex flex-wrap items-center gap-3">{courseOverride.course}<span className="rounded-lg bg-violet-100 px-2.5 py-1 text-xs font-bold text-violet-700 dark:bg-violet-950/50 dark:text-violet-300">₹{courseOverride.fee.toLocaleString('en-IN')}</span></span>}
+        title={<span className="flex flex-wrap items-center gap-3">{courseOverride.course}<span className="inline-flex items-baseline gap-2 rounded-xl bg-violet-100 px-4 py-2 text-violet-700 dark:bg-violet-950/50 dark:text-violet-300"><span className="text-[10px] font-bold uppercase tracking-wide">Course fee</span><strong className="text-lg font-extrabold">₹{courseOverride.fee.toLocaleString('en-IN')}</strong></span></span>}
         description="Review available batches and assigned trainers for this course."
         showBack={false}
         action={<button type="button" onClick={() => { setSelectedCourseSlug(null); setActiveLmsTab('courses'); }} className={secondaryButtonClass}><ArrowLeft className="h-3.5 w-3.5" /> Course catalogue</button>}
@@ -1078,6 +1219,58 @@ function LearningManagement({ pathname }: { pathname: string }) {
             ) : (
               <div className="p-5"><EmptyState title="No demo batches" description="There are no sample batches linked to this course yet." /></div>
             )}
+        </Panel>
+        <Panel
+          title="Revenue by batch"
+          subtitle="Estimated using this course fee and each batch's demo learner payment status."
+        >
+          <div className="grid gap-3 p-4 sm:grid-cols-2">
+            <MetricCard
+              label="Expected revenue"
+              value={`₹${courseRevenue.expectedRevenue.toLocaleString('en-IN')}`}
+              detail={`${courseRevenue.learnerCount} enrolled learners across ${courseBatches.length} batches`}
+              icon={BadgeDollarSign}
+              tone="blue"
+            />
+            <MetricCard
+              label="Estimated revenue generated"
+              value={`₹${courseRevenue.collectedRevenue.toLocaleString('en-IN')}`}
+              detail="Based on each learner's demo status"
+              icon={BadgeDollarSign}
+              tone="emerald"
+            />
+          </div>
+          {batchRevenue.length ? (
+            <div className="grid gap-3 border-t border-slate-100 p-4 dark:border-slate-800 sm:grid-cols-2 xl:grid-cols-3">
+              {batchRevenue.map(({ batch, revenue }) => (
+                <Link
+                  key={batch.id}
+                  href={`/learning/batches/${batch.id}`}
+                  className="rounded-xl border border-slate-200 p-4 transition hover:border-violet-300 hover:bg-violet-50/40 dark:border-slate-800 dark:hover:border-violet-800 dark:hover:bg-violet-950/20"
+                >
+                  <span className="flex items-start justify-between gap-2">
+                    <span className="min-w-0">
+                      <span className="block text-[10px] font-bold uppercase tracking-wide text-violet-700 dark:text-violet-300">{batch.id}</span>
+                      <span className="mt-1 block text-xs font-semibold text-slate-900 dark:text-white">{batch.name}</span>
+                    </span>
+                    <StatusBadge value={batch.status} />
+                  </span>
+                  <span className="mt-4 grid grid-cols-2 gap-3 text-[10px]">
+                    <span className="text-slate-500">Learners<strong className="mt-1 block text-xs text-slate-800 dark:text-slate-200">{revenue.learnerCount} / {batch.capacity}</strong></span>
+                    <span className="text-slate-500">Expected<strong className="mt-1 block text-xs text-slate-800 dark:text-slate-200">₹{revenue.expectedRevenue.toLocaleString('en-IN')}</strong></span>
+                    <span className="col-span-2 text-slate-500">Revenue generated (est.)<strong className="mt-1 block text-xs text-emerald-700 dark:text-emerald-300">₹{revenue.collectedRevenue.toLocaleString('en-IN')}</strong></span>
+                  </span>
+                </Link>
+              ))}
+            </div>
+          ) : (
+            <div className="border-t border-slate-100 p-5 dark:border-slate-800">
+              <EmptyState title="No batch revenue yet" description="Revenue will be calculated when batches and learner records are available." />
+            </div>
+          )}
+          <p className="px-4 pb-4 text-[10px] text-slate-500 dark:text-slate-400">
+            Demo estimate: completed learners count at 100% of the fee, active or at-risk learners at 50%, and upcoming learners at 0%.
+          </p>
         </Panel>
         <Panel
           title="Course curriculum"
@@ -1197,8 +1390,7 @@ function LearningManagement({ pathname }: { pathname: string }) {
     const batchPlacementApplications = demoPlacementApplications.filter((application) => application.batchId === detailBatch.id);
     const assignedFaculty = faculty.find((member) => member.id === detailBatch.facultyId);
     const batchCourseFee = allCourses.find((course) => course.course === detailBatch.course)?.fee ?? 0;
-    const expectedRevenue = batchStudents.length * batchCourseFee;
-    const collectedRevenue = batchStudents.reduce((total, student) => total + (student.status === 'Completed' ? batchCourseFee : student.status === 'Upcoming' ? 0 : Math.round(batchCourseFee * 0.5)), 0);
+    const { expectedRevenue, collectedRevenue } = getBatchRevenue(detailBatch.id, batchCourseFee, students);
     const tabs = ['Overview', 'Students', 'Faculty', 'Attendance', 'Progress', 'Assessments', 'Placement'];
     const placementStudents = batchStudents.map((student) => ({
       student,

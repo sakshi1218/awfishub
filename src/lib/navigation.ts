@@ -77,7 +77,8 @@ export const navigationSections: NavigationSection[] = [
         label: 'Counselor',
         icon: 'people',
         children: [
-          { label: 'Counselor Dashboard', href: '/counselor/dashboard', description: 'Counselor workspace overview.' },
+          { label: 'Counselor Dashboard', href: '/counselor/dashboard', description: 'Daily counselor overview of enquiries, sessions and follow-ups.' },
+          { label: 'Counselor CRM', href: '/counselor/crm', description: 'Manage counselor enquiries, sessions, admissions and reports.' },
           { label: 'Student Enquiries', href: '/counselor/enquiries', description: 'Student enquiry overview.' },
           { label: 'Counselling Sessions', href: '/counselor/counselling-sessions', description: 'Counselling session overview.' },
           { label: 'Follow-ups', href: '/counselor/follow-ups', description: 'Counselor follow-up overview.' },

@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { jsPDF } from 'jspdf';
-import { CalendarDays, Download, Lock, MapPin, Search, X } from 'lucide-react';
+import { CalendarDays, ChevronDown, Download, Lock, MapPin, Search, Users, X } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { StatusBadge } from '@/components/shared/StatusBadge';
@@ -88,6 +88,7 @@ export default function EventsPage() {
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'Upcoming' | 'Ongoing' | 'Completed'>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedEvent, setSelectedEvent] = useState<(typeof events)[number] | null>(null);
+  const [showTeamMembers, setShowTeamMembers] = useState(false);
   const demoTeamMembers: Record<string, string[]> = {
     'EVT-401': ['Jayendra Walunj', 'Kavita Nair', 'Ritesh Deshmukh'],
     'EVT-402': ['Tanvi Patil', 'Kunal More', 'Neha Gupta'],
@@ -95,6 +96,14 @@ export default function EventsPage() {
     'EVT-404': ['Ritesh Deshmukh', 'Jayendra Walunj', 'Rutuja Botre'],
     'EVT-405': ['Amit Verma', 'Pooja Verma'],
     'EVT-406': ['Tanvi Patil', 'Rohan Kulkarni', 'Neha Gupta'],
+  };
+  const demoTeamLeads: Record<string, string> = {
+    'EVT-401': 'Jayendra Walunj',
+    'EVT-402': 'Tanvi Patil',
+    'EVT-403': 'Anchal Agawane',
+    'EVT-404': 'Ritesh Deshmukh',
+    'EVT-405': 'Amit Verma',
+    'EVT-406': 'Rohan Kulkarni',
   };
 
   const filtered = events.filter((e) => {
@@ -106,7 +115,10 @@ export default function EventsPage() {
     const matchesStatus = statusFilter === 'ALL' || e.status === statusFilter;
     const query = searchQuery.trim().toLowerCase();
     const matchesSearch =
-      !query || `${e.name} ${e.venue} ${e.organizer} ${e.eventType}`.toLowerCase().includes(query);
+      !query ||
+      `${e.name} ${e.venue} ${e.organizer} ${e.externalOrganizerName} ${e.externalOrganizerOrganization} ${demoTeamLeads[e.id] ?? ''} ${e.eventType}`
+        .toLowerCase()
+        .includes(query);
 
     return matchesType && matchesStatus && matchesSearch;
   });
@@ -138,8 +150,16 @@ export default function EventsPage() {
     pdf.text(eventNameLines, margin, positionY);
     positionY += eventNameLines.length * 7 + 5;
 
+    const organizerLines = pdf.splitTextToSize(
+      `External organizer: ${evt.externalOrganizerName} · ${evt.externalOrganizerOrganization}`,
+      contentWidth - 10
+    );
+    const teamLeadLines = pdf.splitTextToSize(
+      `Team Lead (MindLyftAI): ${demoTeamLeads[evt.id] ?? 'Unassigned'}`,
+      contentWidth - 10
+    );
     const venueLines = pdf.splitTextToSize(evt.venue, contentWidth - 12);
-    const detailsHeight = 29 + venueLines.length * 4;
+    const detailsHeight = 29 + (organizerLines.length + teamLeadLines.length + venueLines.length) * 4;
     pdf.setFillColor(248, 250, 252);
     pdf.roundedRect(margin, positionY, contentWidth, detailsHeight, 3, 3, 'F');
     pdf.setFont('helvetica', 'normal');
@@ -149,8 +169,11 @@ export default function EventsPage() {
     pdf.text(`Type: ${evt.eventType}`, margin + 92, positionY + 8);
     pdf.text(`Date: ${evt.date}`, margin + 5, positionY + 16);
     pdf.text(`Status: ${evt.status}`, margin + 92, positionY + 16);
-    pdf.text(`Organizer: ${evt.organizer}`, margin + 5, positionY + 24);
-    pdf.text(`Venue: ${venueLines.join(' ')}`, margin + 5, positionY + 32, { maxWidth: contentWidth - 10 });
+    pdf.text(organizerLines, margin + 5, positionY + 24);
+    const teamLeadY = positionY + 24 + organizerLines.length * 4;
+    pdf.text(teamLeadLines, margin + 5, teamLeadY);
+    const venueY = teamLeadY + teamLeadLines.length * 4;
+    pdf.text(venueLines, margin + 5, venueY, { maxWidth: contentWidth - 10 });
     positionY += detailsHeight + 9;
 
     pdf.setTextColor(15, 23, 42);
@@ -298,11 +321,15 @@ export default function EventsPage() {
                 role="button"
                 tabIndex={0}
                 aria-haspopup="dialog"
-                onClick={() => setSelectedEvent(evt)}
+                onClick={() => {
+                  setSelectedEvent(evt);
+                  setShowTeamMembers(false);
+                }}
                 onKeyDown={(event) => {
                   if (event.key === 'Enter' || event.key === ' ') {
                     event.preventDefault();
                     setSelectedEvent(evt);
+                    setShowTeamMembers(false);
                   }
                 }}
                 className="flex h-full cursor-pointer flex-col p-5 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
@@ -334,7 +361,8 @@ export default function EventsPage() {
                     <MapPin className="w-3.5 h-3.5 shrink-0" /> {evt.venue} • {evt.date}
                   </p>
                   {evt.boothDetails && <p className="text-indigo-600 font-semibold">Expo Stall: {evt.boothDetails}</p>}
-                  <p className="text-slate-500">Organizer: <b>{evt.organizer}</b></p>
+                  <p className="text-slate-500">External Organizer: <b>{evt.externalOrganizerName}</b> · {evt.externalOrganizerOrganization}</p>
+                  <p className="text-slate-500">Team Lead (MindLyftAI): <b>{demoTeamLeads[evt.id] ?? 'Unassigned'}</b></p>
                 </div>
 
                 {/* Post-Event Report Metrics */}
@@ -368,7 +396,10 @@ export default function EventsPage() {
       {selectedEvent && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
-          onClick={() => setSelectedEvent(null)}
+          onClick={() => {
+            setSelectedEvent(null);
+            setShowTeamMembers(false);
+          }}
         >
           <section
             role="dialog"
@@ -403,7 +434,10 @@ export default function EventsPage() {
                 </div>
                 <button
                   type="button"
-                  onClick={() => setSelectedEvent(null)}
+                  onClick={() => {
+                    setSelectedEvent(null);
+                    setShowTeamMembers(false);
+                  }}
                   aria-label="Close event details"
                   className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
                 >
@@ -420,21 +454,54 @@ export default function EventsPage() {
                 <p className="font-semibold text-indigo-600">Expo Stall: {selectedEvent.boothDetails}</p>
               )}
               <p className="text-slate-500">
-                Organizer: <b>{selectedEvent.organizer}</b> • Teams: {selectedEvent.participatingDepartments.join(', ')}
+                External Organizer: <b>{selectedEvent.externalOrganizerName}</b> · {selectedEvent.externalOrganizerOrganization}
+              </p>
+              <p className="text-slate-500">
+                Team Lead (MindLyftAI): <b>{demoTeamLeads[selectedEvent.id] ?? 'Unassigned'}</b> • Teams: {selectedEvent.participatingDepartments.join(', ')}
               </p>
 
               <div className="border-t border-slate-100 pt-3 dark:border-slate-800">
-                <h3 className="font-bold text-slate-700 dark:text-slate-200">Team Members</h3>
-                <ul className="mt-2 flex flex-wrap gap-2">
-                  {(demoTeamMembers[selectedEvent.id] ?? []).map((member) => (
-                    <li
-                      key={member}
-                      className="rounded-full bg-slate-100 px-2.5 py-1 text-slate-600 dark:bg-slate-800 dark:text-slate-300"
-                    >
-                      {member}
-                    </li>
-                  ))}
-                </ul>
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <h3 className="font-bold text-slate-700 dark:text-slate-200">Team Members</h3>
+                    <p className="mt-0.5 text-[10px] text-slate-500">{(demoTeamMembers[selectedEvent.id] ?? []).length} assigned members</p>
+                  </div>
+                  <button
+                    type="button"
+                    aria-expanded={showTeamMembers}
+                    onClick={() => setShowTeamMembers((current) => !current)}
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-[11px] font-semibold text-indigo-700 transition hover:border-indigo-300 hover:bg-indigo-100 dark:border-indigo-900 dark:bg-indigo-950/40 dark:text-indigo-300 dark:hover:bg-indigo-950/70"
+                  >
+                    <Users className="h-3.5 w-3.5" />
+                    {showTeamMembers ? 'Hide team' : 'View team'}
+                    <ChevronDown className={`h-3.5 w-3.5 transition-transform ${showTeamMembers ? 'rotate-180' : ''}`} />
+                  </button>
+                </div>
+                {showTeamMembers && (
+                  <ul aria-label="Event team members" className="mt-3 grid gap-2 sm:grid-cols-2">
+                    {(demoTeamMembers[selectedEvent.id] ?? []).map((member) => (
+                      <li
+                        key={member}
+                        className="flex min-w-0 items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2.5 dark:border-slate-800 dark:bg-slate-800/40"
+                      >
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-indigo-100 text-[10px] font-bold text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300">
+                          {member.split(/\s+/).map((part) => part[0]).slice(0, 2).join('').toUpperCase()}
+                        </span>
+                        <span className="min-w-0 flex-1 truncate font-medium text-slate-700 dark:text-slate-200">{member}</span>
+                        {demoTeamLeads[selectedEvent.id] === member && (
+                          <span className="shrink-0 rounded-full bg-indigo-100 px-2 py-1 text-[9px] font-bold text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300">
+                            Team Lead
+                          </span>
+                        )}
+                      </li>
+                    ))}
+                    {!demoTeamMembers[selectedEvent.id]?.length && (
+                      <li className="col-span-full rounded-xl border border-dashed border-slate-200 px-3 py-4 text-center text-[11px] text-slate-500 dark:border-slate-700">
+                        No team members have been assigned to this event.
+                      </li>
+                    )}
+                  </ul>
+                )}
               </div>
 
               <div className="grid grid-cols-2 gap-2 border-t border-slate-100 pt-3 text-center dark:border-slate-800 sm:grid-cols-4">

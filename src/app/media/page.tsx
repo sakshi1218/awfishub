@@ -72,7 +72,7 @@ export default function MediaPage() {
             className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 transition hover:border-violet-300 hover:bg-violet-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-violet-800 dark:hover:bg-violet-950/30"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            Back to Other Modules
+            Back to Departments
           </Link>
         )}
       />

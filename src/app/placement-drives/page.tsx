@@ -5,6 +5,7 @@ import {
   BriefcaseBusiness,
   Building2,
   CalendarDays,
+  ChevronDown,
   GraduationCap,
   MapPin,
   Users,
@@ -29,6 +30,7 @@ const statusVariant = (status: string) => {
 export default function PlacementDrivesPage() {
   const [activeTab, setActiveTab] = useState<PlacementTab>('drives');
   const [selectedDrive, setSelectedDrive] = useState<(typeof MOCK_PLACEMENT_DRIVES)[number] | null>(null);
+  const [showTeamMembers, setShowTeamMembers] = useState(false);
   const activeDrives = MOCK_PLACEMENT_DRIVES.filter((drive) => drive.status !== 'Completed').length;
   const totalApplicants = MOCK_PLACEMENT_DRIVES.reduce((total, drive) => total + drive.applicants, 0);
   const studentsWithOffers = MOCK_RECRUITMENT_CANDIDATES.filter((candidate) => candidate.status === 'Offer received').length;
@@ -96,10 +98,14 @@ export default function PlacementDrivesPage() {
               role="button"
               tabIndex={0}
               aria-haspopup="dialog"
-              onClick={() => setSelectedDrive(drive)}
+              onClick={() => {
+                setShowTeamMembers(false);
+                setSelectedDrive(drive);
+              }}
               onKeyDown={(event) => {
                 if (event.key === 'Enter' || event.key === ' ') {
                   event.preventDefault();
+                  setShowTeamMembers(false);
                   setSelectedDrive(drive);
                 }
               }}
@@ -128,7 +134,10 @@ export default function PlacementDrivesPage() {
                 <p className="text-slate-600 dark:text-slate-300"><span className="text-slate-400">Package:</span> {drive.package}</p>
                 <p className="text-slate-600 dark:text-slate-300"><span className="text-slate-400">Applicants:</span> {drive.applicants} / {drive.openings} openings</p>
                 <p className="col-span-2 text-slate-600 dark:text-slate-300">
-                  <span className="text-slate-400">Drive coordinator:</span> {drive.coordinator}
+                  <span className="text-slate-400">External Organizer:</span> <b>{drive.externalContactName}</b> · {drive.company} <span className="text-[10px] text-slate-400">(Demo contact)</span>
+                </p>
+                <p className="col-span-2 text-slate-600 dark:text-slate-300">
+                  <span className="text-slate-400">Team Lead (MindLyftAI):</span> <b>{drive.coordinator}</b>
                 </p>
               </div>
 
@@ -149,7 +158,10 @@ export default function PlacementDrivesPage() {
           {selectedDrive && (
             <div
               className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
-              onClick={() => setSelectedDrive(null)}
+              onClick={() => {
+                setShowTeamMembers(false);
+                setSelectedDrive(null);
+              }}
             >
               <section
                 role="dialog"
@@ -167,7 +179,10 @@ export default function PlacementDrivesPage() {
                   </div>
                   <button
                     type="button"
-                    onClick={() => setSelectedDrive(null)}
+                    onClick={() => {
+                      setShowTeamMembers(false);
+                      setSelectedDrive(null);
+                    }}
                     aria-label="Close drive details"
                     className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
                   >
@@ -181,16 +196,49 @@ export default function PlacementDrivesPage() {
                   <p className="text-slate-600 dark:text-slate-300"><span className="text-slate-400">Drive date:</span> {selectedDrive.driveDate}</p>
                   <p className="text-slate-600 dark:text-slate-300"><span className="text-slate-400">Package:</span> {selectedDrive.package}</p>
                   <p className="text-slate-600 dark:text-slate-300"><span className="text-slate-400">Applicants:</span> {selectedDrive.applicants} / {selectedDrive.openings} openings</p>
-                  <p className="text-slate-600 dark:text-slate-300"><span className="text-slate-400">Drive coordinator:</span> {selectedDrive.coordinator}</p>
+                  <p className="text-slate-600 dark:text-slate-300"><span className="text-slate-400">External Organizer:</span> <b>{selectedDrive.externalContactName}</b> · {selectedDrive.company} <span className="text-[10px] text-slate-400">(Demo contact)</span></p>
+                  <p className="text-slate-600 dark:text-slate-300"><span className="text-slate-400">Team Lead (MindLyftAI):</span> <b>{selectedDrive.coordinator}</b></p>
                   <p className="text-slate-600 dark:text-slate-300"><span className="text-slate-400">Application deadline:</span> {selectedDrive.applicationDeadline}</p>
                 </div>
 
                 <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div>
-                    <h3 className="text-xs font-bold text-slate-800 dark:text-slate-200">Team members</h3>
-                    <ul className="mt-2 space-y-1.5 text-xs text-slate-600 dark:text-slate-300">
-                      {selectedDrive.teamMembers.map((member) => <li key={member}>{member}</li>)}
-                    </ul>
+                    <div className="flex items-center justify-between gap-3">
+                      <div>
+                        <h3 className="text-xs font-bold text-slate-800 dark:text-slate-200">Team members</h3>
+                        <p className="mt-0.5 text-[10px] text-slate-500">{selectedDrive.teamMembers.length} assigned members</p>
+                      </div>
+                      <button
+                        type="button"
+                        aria-expanded={showTeamMembers}
+                        onClick={() => setShowTeamMembers((current) => !current)}
+                        className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-[11px] font-semibold text-indigo-700 transition hover:border-indigo-300 hover:bg-indigo-100 dark:border-indigo-900 dark:bg-indigo-950/40 dark:text-indigo-300 dark:hover:bg-indigo-950/70"
+                      >
+                        <Users className="h-3.5 w-3.5" />
+                        {showTeamMembers ? 'Hide team' : 'View team'}
+                        <ChevronDown className={`h-3.5 w-3.5 transition-transform ${showTeamMembers ? 'rotate-180' : ''}`} />
+                      </button>
+                    </div>
+                    {showTeamMembers && (
+                      <ul aria-label="Placement drive team members" className="mt-3 grid gap-2">
+                        {selectedDrive.teamMembers.map((member) => (
+                          <li
+                            key={member}
+                            className="flex min-w-0 items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2.5 text-xs dark:border-slate-800 dark:bg-slate-800/40"
+                          >
+                            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-indigo-100 text-[10px] font-bold text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300">
+                              {member.split(/\s+/).map((part) => part[0]).slice(0, 2).join('').toUpperCase()}
+                            </span>
+                            <span className="min-w-0 flex-1 truncate font-medium text-slate-700 dark:text-slate-200">{member}</span>
+                            {member === selectedDrive.coordinator && (
+                              <span className="shrink-0 rounded-full bg-indigo-100 px-2 py-1 text-[9px] font-bold text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300">
+                                Team Lead
+                              </span>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
                   </div>
                   <div>
                     <h3 className="text-xs font-bold text-slate-800 dark:text-slate-200">Assets</h3>
