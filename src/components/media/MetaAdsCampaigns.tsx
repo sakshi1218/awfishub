@@ -108,11 +108,11 @@ export default function MetaAdsCampaigns({ employees, projects }: Props) {
 
   return (
     <>
-      <section className="mb-4 rounded-2xl border border-rose-100 bg-white p-5 shadow-sm dark:border-rose-950/50 dark:bg-slate-900">
+      <section className="mb-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-[#383b35] dark:bg-[#20221f]">
         <div className="max-w-2xl">
-          <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-rose-600">Meta Ads workspace</p>
-          <h2 className="mt-1 text-lg font-black text-slate-900 dark:text-white">Campaign planning and integration</h2>
-          <p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">This workspace will connect campaign links, budgets, creatives and performance data in one place.</p>
+          <p className="text-xs font-bold uppercase tracking-[0.14em] text-lime-700 dark:text-lime-300">Meta Ads workspace</p>
+          <h2 className="mt-2 text-2xl font-black text-slate-900 dark:text-white">Campaign planning and integration</h2>
+          <p className="mt-2 text-base leading-6 text-slate-500 dark:text-[#a5a69f]">This workspace will connect campaign links, budgets, creatives and performance data in one place.</p>
         </div>
         <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {[
@@ -120,10 +120,10 @@ export default function MetaAdsCampaigns({ employees, projects }: Props) {
             ['Budget tracking', 'Plan budget, record spend and monitor remaining funds.'],
             ['Audience & creative', 'Store targeting details, creative files and campaign objectives.'],
             ['Performance reports', 'Track reach, impressions, clicks, leads and cost per lead.'],
-          ].map(([title, detail]) => <div key={title} className="rounded-xl border border-slate-100 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-800/60"><p className="text-xs font-bold text-slate-800 dark:text-slate-100">{title}</p><p className="mt-1 text-[11px] leading-4 text-slate-500 dark:text-slate-400">{detail}</p></div>)}
+          ].map(([title, detail]) => <div key={title} className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-[#343731] dark:bg-[#252723]"><p className="text-base font-bold text-slate-800 dark:text-[#f0f0eb]">{title}</p><p className="mt-1.5 text-sm leading-5 text-slate-500 dark:text-[#a5a69f]">{detail}</p></div>)}
         </div>
       </section>
-      <div className="flex justify-end"><button type="button" onClick={() => { setMode('list'); setOpen(true); }} className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-rose-700 shadow-sm dark:border-slate-800 dark:bg-slate-900 dark:text-rose-300"><Target className="h-3.5 w-3.5" /> Open Meta Ads Campaigns</button></div>
+      <div className="flex justify-end"><button type="button" onClick={() => { setMode('list'); setOpen(true); }} className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-3 text-base font-bold text-lime-800 shadow-sm transition-colors hover:bg-lime-50 dark:border-[#383b35] dark:bg-[#20221f] dark:text-lime-300 dark:hover:bg-[#292d23]"><Target className="h-5 w-5" /> Open Meta Ads Campaigns</button></div>
       {open && (
         <Modal title="Meta Ads Campaigns" onClose={() => setOpen(false)}>
           {mode === 'list' && (

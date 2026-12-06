@@ -42,7 +42,7 @@ export default function SettingsAndPermissionsPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="settings-workspace space-y-6">
       <PageHeader
         title="Role & Permission Simulation Matrix"
         subtitle="Configure visual module permissions (View, Create, Edit, Delete, Approve, Export) and scopes across all 7 roles."
@@ -50,7 +50,7 @@ export default function SettingsAndPermissionsPage() {
         actions={
           <button
             onClick={toggleDarkMode}
-            className="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold flex items-center gap-1.5"
+            className="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-card text-xs font-bold flex items-center gap-1.5"
           >
             {darkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4" />}
             {darkMode ? 'Light Theme' : 'Dark Theme'}
@@ -67,8 +67,8 @@ export default function SettingsAndPermissionsPage() {
       </div>
 
       <div className="flex flex-wrap gap-2">
-        <button onClick={() => setAccessMode('role')} className={`px-3.5 py-2 rounded-xl text-xs font-bold ${accessMode === 'role' ? 'bg-blue-600 text-white' : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300'}`}>Role defaults</button>
-        <button onClick={() => setAccessMode('employee')} className={`px-3.5 py-2 rounded-xl text-xs font-bold ${accessMode === 'employee' ? 'bg-blue-600 text-white' : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300'}`}>Employee access</button>
+        <button onClick={() => setAccessMode('role')} className={`px-3.5 py-2 rounded-xl text-xs font-bold ${accessMode === 'role' ? 'bg-primary text-white' : 'bg-white dark:bg-card border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300'}`}>Role defaults</button>
+        <button onClick={() => setAccessMode('employee')} className={`px-3.5 py-2 rounded-xl text-xs font-bold ${accessMode === 'employee' ? 'bg-primary text-white' : 'bg-white dark:bg-card border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300'}`}>Employee access</button>
       </div>
 
       {accessMode === 'role' && <div className="flex flex-wrap gap-2">
@@ -78,8 +78,8 @@ export default function SettingsAndPermissionsPage() {
             onClick={() => setSelectedRole(r)}
             className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all ${
               selectedRole === r
-                ? 'bg-blue-600 text-white shadow-sm'
-                : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300'
+                ? 'bg-primary text-white shadow-sm'
+                : 'bg-white dark:bg-card border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300'
             }`}
           >
             {ROLE_CONFIGS[r].title}
@@ -90,9 +90,9 @@ export default function SettingsAndPermissionsPage() {
 
       {accessMode === 'employee' && (
         <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-blue-100 bg-blue-50/60 p-4 dark:border-blue-900/50 dark:bg-blue-950/20">
-          <Users className="h-4 w-4 text-blue-600" />
+          <Users className="h-4 w-4 text-primary" />
           <label htmlFor="employee-access" className="text-xs font-bold text-slate-700 dark:text-slate-200">Employee</label>
-          <select id="employee-access" value={selectedEmployeeId} onChange={(event) => setSelectedEmployeeId(event.target.value)} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900 dark:text-white">
+          <select id="employee-access" value={selectedEmployeeId} onChange={(event) => setSelectedEmployeeId(event.target.value)} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-card dark:text-white">
             {employees.map((employee) => <option key={employee.id} value={employee.id}>{employee.name} · {employee.designation}</option>)}
           </select>
           <span className="text-[11px] text-slate-500">Base role: {employeeRole.replace(/_/g, ' ')}</span>
@@ -100,10 +100,10 @@ export default function SettingsAndPermissionsPage() {
       )}
 
       {/* Permission Matrix Table */}
-      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-x-auto">
+      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-card shadow-sm overflow-x-auto">
         <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <ShieldCheck className="w-4 h-4 text-blue-600" />
+            <ShieldCheck className="w-4 h-4 text-primary" />
             <span className="text-xs font-bold text-slate-900 dark:text-white">
               {accessMode === 'employee' ? `Access for: ${selectedEmployee?.name ?? 'Select an employee'}` : `Permissions for: ${ROLE_CONFIGS[selectedRole].title}`}
             </span>
@@ -112,7 +112,7 @@ export default function SettingsAndPermissionsPage() {
         </div>
 
         <table className="w-full text-left text-xs">
-          <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-[10px] font-bold uppercase text-slate-500">
+          <thead className="bg-slate-50 dark:bg-muted/60 border-b border-slate-200 dark:border-slate-800 text-[10px] font-bold uppercase text-slate-500">
             <tr>
               <th className="py-3 px-4">Module</th>
               <th className="py-3 px-4">Scope</th>
@@ -142,7 +142,7 @@ export default function SettingsAndPermissionsPage() {
                         type="checkbox"
                         checked={p[field]}
                         onChange={() => accessMode === 'employee' ? toggleEmployeePermission(row.module, field, p[field]) : togglePermission(row.module, selectedRole, field)}
-                        className="rounded text-blue-600 cursor-pointer"
+                        className="rounded text-primary cursor-pointer"
                       />
                     </td>
                   ))}

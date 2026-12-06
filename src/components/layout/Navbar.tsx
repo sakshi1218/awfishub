@@ -1,8 +1,9 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   Menu,
   Bell,
@@ -12,17 +13,21 @@ import {
   Sun,
   Moon,
   X,
-  Search,
+  GraduationCap,
+  Lightbulb,
+  Cpu,
 } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import { RoleType } from '@/types';
 import { getNavigationEntry } from '@/lib/navigation';
+import { useDashboardEntrance } from './DashboardEntranceContext';
 
 interface NavbarProps {
   onMenuClick: () => void;
+  founderLanding?: boolean;
 }
 
-export default function Navbar({ onMenuClick }: NavbarProps) {
+export default function Navbar({ onMenuClick, founderLanding = false }: NavbarProps) {
   const {
     currentRole,
     currentEmployee,
@@ -38,6 +43,8 @@ export default function Navbar({ onMenuClick }: NavbarProps) {
 
   const pathname = usePathname();
   const router = useRouter();
+  const playDashboardEntrance = useDashboardEntrance();
+  const verticalNavRef = useRef<HTMLElement>(null);
 
   const userNotifications = useMemo(
     () => notifications.filter(
@@ -50,6 +57,14 @@ export default function Navbar({ onMenuClick }: NavbarProps) {
 
   const [roleOpen, setRoleOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
+  const [otherOpen, setOtherOpen] = useState(false);
+  const [dockMagnifications, setDockMagnifications] = useState([1, 1, 1, 1]);
+
+  const getDockMotion = (index: number) => {
+    const scale = dockMagnifications[index] ?? 1;
+    const lift = Math.max(0, scale - 1) * -42;
+    return { scale, y: lift };
+  };
 
   const unreadCount = userNotifications.filter((n) => !n.isRead).length;
 
@@ -59,13 +74,58 @@ export default function Navbar({ onMenuClick }: NavbarProps) {
     '/my-projects': 'My Projects',
     '/my-learning': 'My Learning',
   };
+  const routeTitle = pathname.split('/').filter(Boolean).pop()?.replace(/-/g, ' ');
   const pageTitle =
     pageEntry?.label ??
     employeePageTitles[pathname] ??
     (pathname === '/' || pathname === '/dashboard'
       ? 'Overview'
-      : pathname.split('/').filter(Boolean).pop()?.replace(/-/g, ' ') ?? 'Dashboard');
+      : pathname === '/hr'
+        ? 'HR'
+        : routeTitle ?? 'Dashboard');
   const sectionLabel = pageEntry?.section ?? 'AWFIS HUB';
+
+  useLayoutEffect(() => {
+    const nav = verticalNavRef.current;
+    if (!playDashboardEntrance || !nav || getComputedStyle(nav).display === 'none') return;
+
+    const rect = nav.getBoundingClientRect();
+    const centerX = document.documentElement.clientWidth / 2;
+    const centerY = window.innerHeight / 2;
+    const offsetX = centerX - (rect.left + rect.width / 2);
+    const offsetY = centerY - (rect.top + rect.height / 2);
+    let frame = 0;
+    const clearInlineStyles = () => {
+      nav.style.removeProperty('transform');
+      nav.style.removeProperty('transition');
+      nav.style.removeProperty('padding');
+      nav.style.removeProperty('gap');
+    };
+
+    nav.style.transition = 'none';
+    nav.style.transform = `translate3d(${offsetX}px, ${offsetY}px, 0)`;
+    nav.style.padding = '14px';
+    nav.style.gap = '0.75rem';
+    void nav.offsetWidth;
+
+    frame = window.requestAnimationFrame(() => {
+      nav.style.transition = [
+        'transform 900ms cubic-bezier(0.22, 1, 0.36, 1)',
+        'padding 900ms cubic-bezier(0.22, 1, 0.36, 1)',
+        'gap 900ms cubic-bezier(0.22, 1, 0.36, 1)',
+      ].join(', ');
+      nav.style.transform = 'translate3d(0, 0, 0)';
+      nav.style.removeProperty('padding');
+      nav.style.removeProperty('gap');
+    });
+
+    const cleanupTimer = window.setTimeout(clearInlineStyles, 950);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.clearTimeout(cleanupTimer);
+      clearInlineStyles();
+    };
+  }, [playDashboardEntrance]);
 
   const initials = currentEmployee.name
     .split(' ')
@@ -98,10 +158,127 @@ export default function Navbar({ onMenuClick }: NavbarProps) {
     (opt) => !(currentRole === 'DIRECTOR' && opt.role === 'DIRECTOR' && opt.empId !== currentEmployee.id)
   );
 
+  const otherDepartments = [
+    { name: 'Media', description: 'Manage media activities, content, campaigns and media funds.', href: '/media' },
+    { name: 'Sales', description: 'Manage college visits, FDP sessions, clients, tie-ups and agreements.', href: '/sales' },
+    { name: 'Technical Team', description: 'Manage software development, technical projects, bugs and tasks.', href: '/technical/dashboard' },
+    { name: 'Accounts', description: 'Manage accounts information, funds and related records.', href: '/accounts' },
+    { name: 'Podcast', description: 'Manage podcast episodes, guests and publishing workflows.', href: '/podcast' },
+    { name: 'HR – Human Resources', description: 'Manage employee records, recruitment, attendance, leaves and HR operations.', href: '/hr' },
+  ];
+
+  const showPillarNavigation =
+    (pathname === '/' || pathname === '/dashboard' || pathname.toLowerCase() === '/overview') &&
+    currentRole === 'CHAIRPERSON';
+  const verticalNavigation = showPillarNavigation && (
+    <div
+      className={founderLanding
+        ? 'pointer-events-auto relative flex w-fit max-w-full items-center justify-center'
+        : 'absolute left-1/2 top-1/2 hidden -translate-x-1/2 -translate-y-1/2 items-center 2xl:flex'}
+      onKeyDown={(event) => { if (event.key === 'Escape') setOtherOpen(false); }}
+    >
+      <nav
+        ref={verticalNavRef}
+        className={`dashboard-header-glass-nav flex items-center justify-center gap-0.5 overflow-x-auto sm:gap-1 ${founderLanding ? 'w-fit max-w-full' : 'w-full xl:w-auto'}`}
+        aria-label="MindLyft verticals"
+        onMouseMove={(event) => {
+          const pointerX = event.clientX;
+          const buttons = Array.from(event.currentTarget.querySelectorAll('[data-dock-button]'));
+          const magnifications = buttons.map((button) => {
+            const rect = button.getBoundingClientRect();
+            const centerX = rect.left + rect.width / 2;
+            const distance = Math.abs(pointerX - centerX);
+            const influence = Math.max(0, 1 - distance / 150);
+            return 1 + Math.pow(influence, 2) * 0.17;
+          });
+          setDockMagnifications(magnifications);
+        }}
+        onMouseLeave={() => setDockMagnifications([1, 1, 1, 1])}
+      >
+        {[
+          { id: 'education', label: 'Education', icon: GraduationCap },
+          { id: 'innovation', label: 'Innovation', icon: Lightbulb },
+          { id: 'ai-it-solutions', label: 'AI IT Solutions', icon: Cpu },
+        ].map((vertical, index) => (
+          <motion.button
+            key={vertical.id}
+            type="button"
+            data-dock-button
+            animate={getDockMotion(index)}
+            whileTap={{ scale: 0.96, y: 0 }}
+            transition={{ type: 'spring', stiffness: 420, damping: 24 }}
+            onClick={() => {
+              setOtherOpen(false);
+              if (vertical.id === 'education') {
+                router.push('/tasks');
+                return;
+              }
+              window.dispatchEvent(new CustomEvent('founder:open-vertical', { detail: vertical.id }));
+            }}
+            className="group flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 py-2.5 text-[11px] font-medium text-muted-foreground transition-[background-color,color,box-shadow] duration-200 ease-out hover:bg-[#171817] hover:text-white hover:shadow-[0_5px_14px_rgb(20_24_16_/_18%)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:gap-1.5 sm:px-3 sm:text-xs xl:px-4 xl:text-sm"
+          >
+            <vertical.icon className="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-colors group-hover:text-primary sm:h-4 sm:w-4" />
+            <span className="hidden sm:inline">{vertical.label}</span>
+            <span className="sm:hidden">{vertical.id === 'ai-it-solutions' ? 'AI IT' : vertical.label}</span>
+          </motion.button>
+        ))}
+        <motion.button
+          type="button"
+          data-dock-button
+          aria-haspopup="true"
+          aria-expanded={otherOpen}
+          aria-controls="other-departments-menu"
+          animate={getDockMotion(3)}
+          whileTap={{ scale: 0.96, y: 0 }}
+          transition={{ type: 'spring', stiffness: 420, damping: 24 }}
+          onClick={() => setOtherOpen((open) => !open)}
+          className={`group flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 py-2.5 text-[11px] font-medium transition-[background-color,color,box-shadow] duration-200 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:gap-1.5 sm:px-3 sm:text-xs xl:px-4 xl:text-sm ${otherOpen ? 'bg-[#171817] text-white shadow-[0_5px_14px_rgb(20_24_16_/_18%)]' : 'text-muted-foreground hover:bg-[#171817] hover:text-white hover:shadow-[0_5px_14px_rgb(20_24_16_/_18%)]'}`}
+        >
+          <span>Other</span>
+          <ChevronDown className={`h-4 w-4 transition-transform duration-200 group-hover:text-primary ${otherOpen ? 'rotate-180 text-primary' : ''}`} />
+        </motion.button>
+      </nav>
+
+      <AnimatePresence>
+        {otherOpen && (
+          <motion.div
+            id="other-departments-menu"
+            initial={{ opacity: 0, x: '-50%', y: 8, scale: 0.98 }}
+            animate={{ opacity: 1, x: '-50%', y: 0, scale: 1 }}
+            exit={{ opacity: 0, x: '-50%', y: 6, scale: 0.98 }}
+            transition={{ duration: 0.18, ease: 'easeOut' }}
+            className="absolute left-1/2 top-[calc(100%+12px)] z-50 w-[min(92vw,52rem)] overflow-hidden rounded-3xl border border-white/10 bg-[#20231f]/95 text-white shadow-[0_24px_64px_rgba(0,0,0,0.28)] backdrop-blur-2xl"
+          >
+            <div className="border-b border-white/10 px-6 py-5 sm:px-8">
+              <p className="text-xs font-semibold uppercase tracking-[0.12em] text-white/55">Other departments</p>
+            </div>
+            <div className="grid gap-x-10 gap-y-1 p-4 sm:grid-cols-2 sm:p-6">
+              {otherDepartments.map((department) => (
+                <Link
+                  key={department.href}
+                  href={department.href}
+                  onClick={() => setOtherOpen(false)}
+                  className="group rounded-2xl px-4 py-3 transition-colors hover:bg-white/[0.07] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                >
+                  <span className="block text-sm font-medium text-white transition-colors group-hover:text-primary sm:text-base">{department.name}</span>
+                  <span className="mt-0.5 block text-xs leading-relaxed text-white/60 sm:text-sm">{department.description}</span>
+                </Link>
+              ))}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+
   return (
-    <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-border bg-card/80 px-4 backdrop-blur-xl lg:px-6">
-      {/* Left: Menu + page context */}
-      <div className="flex min-w-0 items-center gap-3">
+    <header className={founderLanding
+      ? 'pointer-events-none fixed inset-x-0 top-0 z-30 flex w-full items-start justify-center px-3 pt-8'
+      : 'sticky top-0 z-30 flex h-[88px] items-center justify-between gap-3 border-b border-border/80 bg-card/90 px-4 backdrop-blur-lg sm:px-6 lg:px-8'}
+    >
+      {founderLanding ? verticalNavigation : (
+      <>
+      <div className={`flex min-w-0 items-center gap-3${playDashboardEntrance ? ' dashboard-entrance-brand' : ''}`}>
         <button
           onClick={onMenuClick}
           className="flex h-9 w-9 items-center justify-center rounded-xl text-slate-600 transition-colors hover:bg-accent hover:text-primary lg:hidden"
@@ -110,16 +287,18 @@ export default function Navbar({ onMenuClick }: NavbarProps) {
           <Menu className="h-5 w-5" />
         </button>
 
-        <div className="min-w-0">
-          <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
-            <span className="hidden sm:inline">{sectionLabel}</span>
-            <span className="hidden sm:inline text-muted-foreground/50">/</span>
-          </div>
-          <h1 className="truncate text-[15px] font-bold leading-tight tracking-tight text-foreground">
-            {pageTitle}
-          </h1>
+        <Link href="/" className="flex shrink-0 items-center gap-2.5" aria-label="AWFIS HUB home">
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-base font-bold text-primary-foreground">A</span>
+          <span className="text-lg font-bold tracking-tight text-foreground sm:text-xl">AWFIS HUB</span>
+        </Link>
+        <span className="hidden h-8 w-px bg-border sm:block" aria-hidden="true" />
+        <div className="hidden min-w-0 sm:block">
+          <p className="truncate text-[10px] font-medium uppercase tracking-[0.12em] text-muted-foreground">{sectionLabel}</p>
+          <h1 className="truncate text-sm font-semibold leading-tight tracking-tight text-foreground">{pageTitle}</h1>
         </div>
       </div>
+
+      {verticalNavigation}
 
       {/* Right: Theme, Notifications, Role Switcher */}
       <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
@@ -140,7 +319,7 @@ export default function Navbar({ onMenuClick }: NavbarProps) {
           >
             <Bell className="h-[18px] w-[18px]" />
             {unreadCount > 0 && (
-              <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-600 px-1 text-[9px] font-bold text-white ring-2 ring-card">
+              <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[9px] font-bold text-destructive-foreground ring-2 ring-card">
                 {unreadCount}
               </span>
             )}
@@ -221,7 +400,7 @@ export default function Navbar({ onMenuClick }: NavbarProps) {
             onClick={() => setRoleOpen(!roleOpen)}
             className="flex items-center gap-2 rounded-xl border border-border bg-card py-1.5 pl-1.5 pr-2.5 text-xs transition-colors hover:border-primary/40 hover:bg-accent/40"
           >
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gradient-to-tr from-violet-600 to-blue-500 text-[11px] font-bold text-white">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary text-[11px] font-bold text-primary-foreground">
               {initials || 'A'}
             </span>
             <span className="hidden max-w-[130px] truncate font-semibold text-foreground sm:inline">
@@ -282,6 +461,9 @@ export default function Navbar({ onMenuClick }: NavbarProps) {
           )}
         </div>
       </div>
+
+      </>
+      )}
 
       {/* Live Notification Toast */}
       {activeToast && (

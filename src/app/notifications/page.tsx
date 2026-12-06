@@ -5,7 +5,6 @@ import Link from 'next/link';
 import { Bell, CheckCheck } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import { PageHeader } from '@/components/shared/PageHeader';
-import { StatusBadge } from '@/components/shared/StatusBadge';
 
 export default function NotificationsPage() {
   const { currentEmployee, notifications, markNotificationRead, markAllNotificationsRead } = useApp();
@@ -23,28 +22,28 @@ export default function NotificationsPage() {
     .filter((category) => !isStaff || category !== 'Finance');
 
   return (
-    <div className="space-y-6">
+    <div className="notifications-workspace space-y-6">
       <PageHeader
         title={isStaff ? 'My Notifications' : 'Notification Center'}
         subtitle={isStaff ? 'Updates for your employee workspace.' : 'Task assignments, transfers, approvals, follow-up reminders, asset returns, and recurring bill alerts.'}
         icon={Bell}
         badge={`${unread} Unread`}
         actions={
-          <button onClick={() => markAllNotificationsRead(isStaff ? currentEmployee.id : undefined)} className="px-3.5 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold flex items-center gap-1.5">
+          <button onClick={() => markAllNotificationsRead(isStaff ? currentEmployee.id : undefined)} className="px-4 py-2.5 rounded-xl bg-primary text-primary-foreground text-sm font-bold flex items-center gap-2 transition hover:bg-primary-hover">
             <CheckCheck className="w-4 h-4" /> Mark All Read
           </button>
         }
       />
 
-      <div className="flex flex-wrap gap-1.5">
+      <div className="flex flex-wrap gap-2">
         {categories.map((c) => (
           <button
             key={c}
             onClick={() => setCat(c)}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold ${
+            className={`px-4 py-2 rounded-xl text-sm font-semibold transition-colors ${
               cat === c
-                ? 'bg-blue-600 text-white'
-                : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300'
+                ? 'bg-primary text-primary-foreground'
+                : 'bg-card border border-border text-muted-foreground hover:bg-muted'
             }`}
           >
             {c}
@@ -52,26 +51,28 @@ export default function NotificationsPage() {
         ))}
       </div>
 
-      <div className="space-y-2.5">
+      <div className="space-y-3">
         {filtered.map((n) => (
           <div
             key={n.id}
             onClick={() => markNotificationRead(n.id)}
-            className={`cursor-pointer p-4 rounded-2xl border transition-all flex flex-wrap justify-between items-center gap-3 text-xs ${
+            className={`cursor-pointer p-5 rounded-2xl border transition-colors flex flex-wrap justify-between items-center gap-4 text-sm ${
               n.isRead
-                ? 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800'
-                : 'bg-blue-50/60 dark:bg-blue-950/20 border-blue-200 dark:border-blue-800 shadow-sm'
+                ? 'bg-card border-border'
+                : 'bg-card border-border border-l-4 border-l-primary shadow-sm'
             }`}
           >
             <div>
               <div className="flex items-center gap-2">
-                <StatusBadge label={n.category} variant={n.isRead ? 'default' : 'info'} />
-                <span className="font-bold text-slate-900 dark:text-white">{n.title}</span>
+                <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold ${n.isRead ? 'bg-muted text-muted-foreground' : 'bg-accent text-[#526c1f] dark:text-primary'}`}>
+                  {n.category}
+                </span>
+                <span className="font-semibold text-foreground">{n.title}</span>
               </div>
-              <p className="text-slate-600 dark:text-slate-300 mt-1">{n.message}</p>
-              <span className="text-[10px] text-slate-400 mt-1 block">{n.timestamp}</span>
+              <p className="mt-1 text-muted-foreground">{n.message}</p>
+              <span className="mt-1 block text-xs text-muted-foreground">{n.timestamp}</span>
             </div>
-            <Link href={n.targetUrl} className="px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 font-bold text-blue-600">
+            <Link href={n.targetUrl} className="px-4 py-2.5 rounded-lg bg-muted font-semibold text-[#526c1f] transition hover:bg-accent dark:text-primary">
               Open →
             </Link>
           </div>

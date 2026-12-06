@@ -183,7 +183,7 @@ function Metric({ label, value, helper, icon: Icon, tone = 'violet' }: {
   tone?: 'violet' | 'blue' | 'emerald' | 'amber' | 'rose';
 }) {
   const tones = {
-    violet: 'bg-violet-100 text-violet-700 dark:bg-violet-950/50 dark:text-violet-300',
+    violet: 'bg-accent text-accent-foreground',
     blue: 'bg-blue-100 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300',
     emerald: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300',
     amber: 'bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300',
@@ -213,7 +213,7 @@ function OverviewMetric({ label, value, helper, icon: Icon, tone = 'neutral' }: 
     emerald: 'text-emerald-700 dark:text-emerald-300',
     amber: 'text-amber-700 dark:text-amber-300',
     rose: 'text-rose-700 dark:text-rose-300',
-    violet: 'text-violet-700 dark:text-violet-300',
+    violet: 'text-[#607c1e] dark:text-primary',
   };
   return (
     <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
@@ -231,7 +231,7 @@ function statusVariant(status: string): 'default' | 'success' | 'warning' | 'dan
   if (['APPROVED', 'COMPLETED', 'PUBLISHED'].includes(status)) return 'success';
   if (['REJECTED', 'OVERDUE'].includes(status)) return 'danger';
   if (['PENDING_APPROVAL', 'PENDING_REVIEW', 'IN_PROGRESS'].includes(status)) return 'warning';
-  if (['DRAFT', 'PLANNED'].includes(status)) return 'purple';
+  if (['DRAFT', 'PLANNED'].includes(status)) return 'default';
   return 'default';
 }
 
@@ -595,7 +595,7 @@ export default function MediaManagementSections(props: Props) {
 
   return (
     <div className="media-workspace space-y-4">
-      <div className="p-3 rounded-xl border border-violet-200 bg-violet-50 dark:bg-violet-950/20 dark:border-violet-900 text-[11px] text-violet-800 dark:text-violet-200">
+      <div className="p-3 rounded-xl border border-primary/25 bg-accent/50 text-[11px] text-accent-foreground">
         UI preview: new entries are temporary and reset on refresh. Receipt fields keep a filename only; social publishing and approval actions are not connected.
       </div>
 
@@ -795,39 +795,39 @@ export default function MediaManagementSections(props: Props) {
       )}
 
       {activeTab === 'SCHEDULE' && (
-        <div className="space-y-4">
+        <div className="space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div><h2 className="text-sm font-bold text-slate-900 dark:text-white">Media Schedule</h2><p className="text-[10px] text-slate-500">Existing podcast, campaign, event and published-content dates plus local schedule entries.</p></div>
-            <div className="flex gap-2"><div className="flex rounded-xl border bg-white dark:bg-slate-900 p-1">{(['MONTH', 'WEEK', 'AGENDA'] as const).map((view) => <button key={view} onClick={() => setCalendarView(view)} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-bold ${calendarView === view ? 'bg-violet-600 text-white' : 'text-slate-500'}`}>{view === 'MONTH' ? 'Month' : view === 'WEEK' ? 'Week' : 'Agenda'}</button>)}</div><button onClick={() => setShowScheduleForm(true)} className="px-3 py-2 rounded-xl bg-violet-600 text-white text-xs font-bold flex items-center gap-1"><Plus className="w-3.5 h-3.5" /> Add activity</button></div>
+            <div><h2 className="text-xl font-bold text-foreground">Media Schedule</h2><p className="mt-1 text-sm text-muted-foreground">Existing podcast, campaign, event and published-content dates plus local schedule entries.</p></div>
+            <div className="flex gap-2"><div className="flex rounded-xl border border-border bg-card p-1">{(['MONTH', 'WEEK', 'AGENDA'] as const).map((view) => <button key={view} onClick={() => setCalendarView(view)} className={`px-3 py-2 rounded-lg text-sm font-semibold transition-colors ${calendarView === view ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted'}`}>{view === 'MONTH' ? 'Month' : view === 'WEEK' ? 'Week' : 'Agenda'}</button>)}</div><button onClick={() => setShowScheduleForm(true)} className="px-4 py-2.5 rounded-xl bg-primary text-primary-foreground text-sm font-bold flex items-center gap-2"><Plus className="w-4 h-4" /> Add activity</button></div>
           </div>
 
-          <section className="p-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-wrap gap-2">
-            <select value={scheduleEmployeeFilter} onChange={(event) => setScheduleEmployeeFilter(event.target.value)} className="p-2 rounded-lg border text-[10px] bg-transparent"><option>All employees</option>{employees.filter((employee) => employee.department === 'Media').map((employee) => <option key={employee.permanentId} value={employee.permanentId}>{employee.name}</option>)}</select>
-            <select value={schedulePlatformFilter} onChange={(event) => setSchedulePlatformFilter(event.target.value)} className="p-2 rounded-lg border text-[10px] bg-transparent"><option>All platforms</option>{Array.from(new Set(derivedActivities.map((activity) => activity.platform))).filter(Boolean).map((platform) => <option key={platform}>{platform}</option>)}</select>
-            <select value={scheduleTypeFilter} onChange={(event) => setScheduleTypeFilter(event.target.value)} className="p-2 rounded-lg border text-[10px] bg-transparent"><option>All activity types</option>{Array.from(new Set(derivedActivities.map((activity) => activity.type))).filter(Boolean).map((type) => <option key={type}>{type}</option>)}</select>
-            <select value={scheduleStatusFilter} onChange={(event) => setScheduleStatusFilter(event.target.value)} className="p-2 rounded-lg border text-[10px] bg-transparent"><option>All statuses</option>{SCHEDULE_STATUSES.map((status) => <option key={status}>{status}</option>)}</select>
-            <input type="date" aria-label="Schedule from date" value={scheduleFrom} onChange={(event) => setScheduleFrom(event.target.value)} className="p-2 rounded-lg border text-[10px] bg-transparent" />
-            <input type="date" aria-label="Schedule to date" value={scheduleTo} onChange={(event) => setScheduleTo(event.target.value)} className="p-2 rounded-lg border text-[10px] bg-transparent" />
+          <section className="p-3 rounded-2xl bg-card border border-border flex flex-wrap gap-2">
+            <select value={scheduleEmployeeFilter} onChange={(event) => setScheduleEmployeeFilter(event.target.value)} className="schedule-filter-select rounded-lg border border-border bg-background px-3 py-2.5 text-sm"><option>All employees</option>{employees.filter((employee) => employee.department === 'Media').map((employee) => <option key={employee.permanentId} value={employee.permanentId}>{employee.name}</option>)}</select>
+            <select value={schedulePlatformFilter} onChange={(event) => setSchedulePlatformFilter(event.target.value)} className="schedule-filter-select rounded-lg border border-border bg-background px-3 py-2.5 text-sm"><option>All platforms</option>{Array.from(new Set(derivedActivities.map((activity) => activity.platform))).filter(Boolean).map((platform) => <option key={platform}>{platform}</option>)}</select>
+            <select value={scheduleTypeFilter} onChange={(event) => setScheduleTypeFilter(event.target.value)} className="schedule-filter-select rounded-lg border border-border bg-background px-3 py-2.5 text-sm"><option>All activity types</option>{Array.from(new Set(derivedActivities.map((activity) => activity.type))).filter(Boolean).map((type) => <option key={type}>{type}</option>)}</select>
+            <select value={scheduleStatusFilter} onChange={(event) => setScheduleStatusFilter(event.target.value)} className="schedule-filter-select rounded-lg border border-border bg-background px-3 py-2.5 text-sm"><option>All statuses</option>{SCHEDULE_STATUSES.map((status) => <option key={status}>{status}</option>)}</select>
+            <input type="date" aria-label="Schedule from date" value={scheduleFrom} onChange={(event) => setScheduleFrom(event.target.value)} className="rounded-lg border border-border bg-background px-3 py-2.5 text-sm" />
+            <input type="date" aria-label="Schedule to date" value={scheduleTo} onChange={(event) => setScheduleTo(event.target.value)} className="rounded-lg border border-border bg-background px-3 py-2.5 text-sm" />
           </section>
 
           {calendarView === 'AGENDA' ? (
             <ActivityTable activities={filteredActivities} campaigns={mediaCampaigns} employees={employees} onStatusChange={changeActivityStatus} onDelete={(id) => setActivities((items) => items.filter((item) => item.id !== id))} />
           ) : (
-            <section className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+            <section className="p-4 rounded-2xl bg-card border border-border shadow-sm">
               <div className="flex items-center justify-between gap-3 mb-3">
-                <button onClick={() => setCalendarDate(new Date(calendarDate.getFullYear(), calendarDate.getMonth() - 1, 1))} className="px-2.5 py-1.5 rounded-lg border text-xs">Previous</button>
-                <h3 className="text-xs font-bold">{calendarView === 'WEEK' ? `Week of ${dateKey(startOfWeek(calendarDate))}` : calendarDate.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</h3>
-                <button onClick={() => setCalendarDate(new Date(calendarDate.getFullYear(), calendarDate.getMonth() + 1, 1))} className="px-2.5 py-1.5 rounded-lg border text-xs">Next</button>
+                <button onClick={() => setCalendarDate(new Date(calendarDate.getFullYear(), calendarDate.getMonth() - 1, 1))} className="rounded-lg border border-border px-3 py-2 text-sm font-medium hover:bg-muted">Previous</button>
+                <h3 className="text-base font-bold">{calendarView === 'WEEK' ? `Week of ${dateKey(startOfWeek(calendarDate))}` : calendarDate.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</h3>
+                <button onClick={() => setCalendarDate(new Date(calendarDate.getFullYear(), calendarDate.getMonth() + 1, 1))} className="rounded-lg border border-border px-3 py-2 text-sm font-medium hover:bg-muted">Next</button>
               </div>
-              <div className="grid grid-cols-7 border-l border-t border-slate-200 dark:border-slate-700">
-                {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((day) => <div key={day} className="p-2 border-r border-b bg-slate-50 dark:bg-slate-800 text-[10px] font-bold text-center">{day}</div>)}
+              <div className="grid grid-cols-7 border-l border-t border-border">
+                {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((day) => <div key={day} className="border-r border-b border-border bg-muted px-2 py-3 text-sm font-bold text-center">{day}</div>)}
                 {calendarDays.map((date) => {
                   const key = dateKey(date);
                   const inMonth = date.getMonth() === calendarDate.getMonth() || calendarView === 'WEEK';
                   const dayActivities = calendarActivities(key);
-                  return <div key={key} className={`min-h-24 p-1.5 border-r border-b border-slate-200 dark:border-slate-700 ${inMonth ? '' : 'bg-slate-50/70 dark:bg-slate-800/40'}`}>
-                    <span className={`text-[10px] ${key === actualToday ? 'px-1.5 py-0.5 rounded-full bg-violet-600 text-white' : inMonth ? 'text-slate-700 dark:text-slate-200' : 'text-slate-400'}`}>{date.getDate()}</span>
-                    <div className="mt-1 space-y-1">{dayActivities.slice(0, 2).map((activity) => <div key={activity.id} title={activity.title} className="truncate rounded px-1 py-0.5 bg-violet-100 dark:bg-violet-950/50 text-violet-700 dark:text-violet-200 text-[9px]">{activity.title}</div>)}{dayActivities.length > 2 && <span className="text-[9px] text-slate-500">+{dayActivities.length - 2} more</span>}</div>
+                  return <div key={key} className={`min-h-28 border-r border-b border-border p-2 ${inMonth ? '' : 'bg-muted/45'}`}>
+                    <span className={`text-sm font-medium ${key === actualToday ? 'rounded-full bg-primary px-2 py-0.5 text-primary-foreground' : inMonth ? 'text-foreground' : 'text-muted-foreground'}`}>{date.getDate()}</span>
+                    <div className="mt-2 space-y-1.5">{dayActivities.slice(0, 2).map((activity) => <div key={activity.id} title={activity.title} className="truncate rounded-md bg-accent px-1.5 py-1 text-xs font-medium text-accent-foreground">{activity.title}</div>)}{dayActivities.length > 2 && <span className="text-xs text-muted-foreground">+{dayActivities.length - 2} more</span>}</div>
                   </div>;
                 })}
               </div>
@@ -840,10 +840,10 @@ export default function MediaManagementSections(props: Props) {
             <Metric label="Completed / published" value={derivedActivities.filter((activity) => ['COMPLETED', 'PUBLISHED'].includes(activity.status)).length.toLocaleString('en-IN')} helper="From existing content records" icon={CheckCircle2} tone="emerald" />
           </div>
 
-          <section className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+          <section className="p-4 rounded-2xl bg-card border border-border shadow-sm">
             <h3 className="text-xs font-bold mb-3">Schedule Reminders</h3>
             {[...overdueActivities, ...upcomingActivities].slice(0, 6).length ? (
-              <div className="divide-y divide-slate-100 dark:divide-slate-800">
+              <div className="divide-y divide-border">
                 {[...overdueActivities, ...upcomingActivities].slice(0, 6).map((activity) => (
                   <div key={activity.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-xs">
                     <div><p className="font-semibold">{activity.title}</p><p className="text-[10px] text-slate-500">{activity.type} · {activity.startAt.replace('T', ' ')}</p></div>

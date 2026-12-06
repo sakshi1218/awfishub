@@ -69,63 +69,63 @@ const SECTIONS: {
     label: 'Colleges',
     desc: 'Colleges we work with',
     icon: Building2,
-    tintBg: 'bg-[#6d3fe0]/15 dark:bg-[#a98bff]/15',
-    tintText: 'text-[#6d3fe0] dark:text-[#a98bff]',
-    hoverBorder: 'hover:border-[#6d3fe0] dark:hover:border-[#a98bff]',
+    tintBg: 'bg-lime-400/10 dark:bg-lime-400/10',
+    tintText: 'text-lime-700 dark:text-lime-300',
+    hoverBorder: 'hover:border-lime-500 dark:hover:border-lime-500',
   },
   {
     key: 'visits',
     label: 'Visits',
     desc: 'Times we visited a college',
     icon: MapPin,
-    tintBg: 'bg-[#c026d3]/15 dark:bg-[#e879f9]/15',
-    tintText: 'text-[#c026d3] dark:text-[#e879f9]',
-    hoverBorder: 'hover:border-[#c026d3] dark:hover:border-[#e879f9]',
+    tintBg: 'bg-lime-400/10 dark:bg-lime-400/10',
+    tintText: 'text-lime-700 dark:text-lime-300',
+    hoverBorder: 'hover:border-lime-500 dark:hover:border-lime-500',
   },
   {
     key: 'fdp',
     label: 'FDP sessions',
     desc: 'Training sessions for faculty',
     icon: GraduationCap,
-    tintBg: 'bg-[#2f6fed]/15 dark:bg-[#7aa5ff]/15',
-    tintText: 'text-[#2f6fed] dark:text-[#7aa5ff]',
-    hoverBorder: 'hover:border-[#2f6fed] dark:hover:border-[#7aa5ff]',
+    tintBg: 'bg-lime-400/10 dark:bg-lime-400/10',
+    tintText: 'text-lime-700 dark:text-lime-300',
+    hoverBorder: 'hover:border-lime-500 dark:hover:border-lime-500',
   },
   {
     key: 'ties',
     label: 'Tie-ups',
     desc: 'Partnerships with colleges',
     icon: Link2,
-    tintBg: 'bg-[#0f8f55]/15 dark:bg-[#47cd89]/15',
-    tintText: 'text-[#0f8f55] dark:text-[#47cd89]',
-    hoverBorder: 'hover:border-[#0f8f55] dark:hover:border-[#47cd89]',
+    tintBg: 'bg-lime-400/10 dark:bg-lime-400/10',
+    tintText: 'text-lime-700 dark:text-lime-300',
+    hoverBorder: 'hover:border-lime-500 dark:hover:border-lime-500',
   },
   {
     key: 'clients',
     label: 'Clients',
     desc: 'People who want to know more',
     icon: Users,
-    tintBg: 'bg-[#c27803]/15 dark:bg-[#fdb022]/15',
-    tintText: 'text-[#c27803] dark:text-[#fdb022]',
-    hoverBorder: 'hover:border-[#c27803] dark:hover:border-[#fdb022]',
+    tintBg: 'bg-lime-400/10 dark:bg-lime-400/10',
+    tintText: 'text-lime-700 dark:text-lime-300',
+    hoverBorder: 'hover:border-lime-500 dark:hover:border-lime-500',
   },
   {
     key: 'agree',
     label: 'Agreements',
     desc: 'Signed MoUs and end dates',
     icon: FileCheck2,
-    tintBg: 'bg-[#4f46e5]/15 dark:bg-[#a5a0ff]/15',
-    tintText: 'text-[#4f46e5] dark:text-[#a5a0ff]',
-    hoverBorder: 'hover:border-[#4f46e5] dark:hover:border-[#a5a0ff]',
+    tintBg: 'bg-lime-400/10 dark:bg-lime-400/10',
+    tintText: 'text-lime-700 dark:text-lime-300',
+    hoverBorder: 'hover:border-lime-500 dark:hover:border-lime-500',
   },
   {
     key: 'follow',
     label: 'Follow-ups',
     desc: 'Tasks to do next',
     icon: Clock,
-    tintBg: 'bg-[#d9382b]/15 dark:bg-[#ff8a80]/15',
-    tintText: 'text-[#d9382b] dark:text-[#ff8a80]',
-    hoverBorder: 'hover:border-[#d9382b] dark:hover:border-[#ff8a80]',
+    tintBg: 'bg-lime-400/10 dark:bg-lime-400/10',
+    tintText: 'text-lime-700 dark:text-lime-300',
+    hoverBorder: 'hover:border-lime-500 dark:hover:border-lime-500',
   },
   {
     key: 'team',
@@ -571,20 +571,20 @@ export function SalesView({ defaultTab = 'DASHBOARD' }: { defaultTab?: SalesTabT
   };
 
   return (
-    <div className="rounded-2xl overflow-hidden border border-[#e4e7ec] dark:border-[#2a3040] bg-[#f6f7fb] dark:bg-[#0f1218]">
+    <div className="sales-workspace rounded-2xl overflow-hidden border border-[#e4e7ec] dark:border-[#383b35] bg-[#f6f7fb] dark:bg-[#151614]">
       {/* Horizontal Top Bar */}
-      <header className="bg-white dark:bg-[#181c25] border-b border-[#e4e7ec] dark:border-[#2a3040] px-5 py-4 space-y-3">
+      <header className="bg-white dark:bg-[#20221f] border-b border-[#e4e7ec] dark:border-[#383b35] px-5 py-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[#5b3df5] text-white grid place-items-center shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-lime-400 text-[#20221f] grid place-items-center shrink-0">
               <TrendingUp className="w-5 h-5" />
             </div>
             <div className="leading-tight">
               <b className="block text-base font-bold text-[#101828] dark:text-[#eef0f5]">Sales Management</b>
-              <small className="text-xs text-[#667085] dark:text-[#98a2b3]">Colleges and clients</small>
+              <small className="text-sm text-[#667085] dark:text-[#a9aaa2]">Colleges and clients</small>
             </div>
           </div>
-          <Link href="/departments" className="inline-flex items-center gap-2 rounded-xl border border-[#e4e7ec] px-3 py-2 text-xs font-semibold text-[#344054] hover:border-[#5b3df5] dark:border-[#2a3040] dark:text-[#eef0f5]"><ArrowLeft className="h-4 w-4" /> Back to departments</Link>
+          <Link href="/departments" className="inline-flex items-center gap-2 rounded-xl border border-[#e4e7ec] px-3 py-2.5 text-sm font-semibold text-[#344054] hover:border-lime-500 dark:border-[#383b35] dark:bg-[#20221f] dark:text-[#eef0f5]"><ArrowLeft className="h-4 w-4" /> Back to Departments</Link>
         </div>
 
         <nav className="flex flex-wrap items-center gap-1.5" aria-label="Sections">
@@ -592,10 +592,10 @@ export function SalesView({ defaultTab = 'DASHBOARD' }: { defaultTab?: SalesTabT
             type="button"
             onClick={() => navigateTo('home')}
             aria-current={view === 'home' ? 'page' : undefined}
-            className={`inline-flex items-center gap-2 min-h-[40px] px-3.5 py-2 rounded-xl text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5b3df5] ${
+            className={`inline-flex items-center gap-2 min-h-[40px] px-3 py-2 rounded-xl text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-400 ${
               view === 'home'
-                ? 'bg-[#efecff] text-[#5b3df5] dark:bg-[#26224a] dark:text-[#a99bff]'
-                : 'text-[#667085] dark:text-[#98a2b3] hover:bg-[#f6f7fb] dark:hover:bg-[#0f1218] hover:text-[#101828] dark:hover:text-[#eef0f5]'
+                ? 'bg-lime-400 text-[#20221f] dark:bg-lime-400 dark:text-[#20221f]'
+                : 'text-[#667085] dark:text-[#a9aaa2] hover:bg-[#f6f7fb] dark:hover:bg-[#292d28] hover:text-[#101828] dark:hover:text-[#eef0f5]'
             }`}
           >
             <LayoutGrid className="w-4 h-4 shrink-0" />
@@ -614,10 +614,10 @@ export function SalesView({ defaultTab = 'DASHBOARD' }: { defaultTab?: SalesTabT
                 type="button"
                 onClick={() => navigateTo(s.key)}
                 aria-current={isCurrent ? 'page' : undefined}
-                className={`inline-flex items-center gap-2 min-h-[40px] px-3.5 py-2 rounded-xl text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5b3df5] ${
+                className={`inline-flex items-center gap-2 min-h-[40px] px-3 py-2 rounded-xl text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-400 ${
                   isCurrent
-                    ? 'bg-[#efecff] text-[#5b3df5] dark:bg-[#26224a] dark:text-[#a99bff]'
-                    : 'text-[#667085] dark:text-[#98a2b3] hover:bg-[#f6f7fb] dark:hover:bg-[#0f1218] hover:text-[#101828] dark:hover:text-[#eef0f5]'
+                    ? 'bg-lime-400 text-[#20221f] dark:bg-lime-400 dark:text-[#20221f]'
+                    : 'text-[#667085] dark:text-[#a9aaa2] hover:bg-[#f6f7fb] dark:hover:bg-[#292d28] hover:text-[#101828] dark:hover:text-[#eef0f5]'
                 }`}
               >
                 <Icon className="w-4 h-4 shrink-0" />
@@ -638,7 +638,7 @@ export function SalesView({ defaultTab = 'DASHBOARD' }: { defaultTab?: SalesTabT
       </header>
 
       {/* Main Content */}
-      <main className="p-5 sm:p-7 w-full">
+      <main className="p-4 sm:p-5 lg:p-6 w-full">
         {/* OVERVIEW PAGE */}
         {view === 'home' && (
           <div>
@@ -646,21 +646,20 @@ export function SalesView({ defaultTab = 'DASHBOARD' }: { defaultTab?: SalesTabT
               <h1 className="text-2xl sm:text-[28px] font-bold tracking-tight text-[#101828] dark:text-[#eef0f5]">
                 Overview
               </h1>
-              <p className="text-sm text-[#667085] dark:text-[#98a2b3] mt-1">
-                A quick look at your sales work. Start with the purple card.
+              <p className="text-sm text-[#667085] dark:text-[#a9aaa2] mt-1">
+                A quick look at your sales work. Start with the follow-up queue.
               </p>
             </header>
 
-            {/* Purple Start Here Card */}
-            <section className="mt-5 flex flex-wrap items-center justify-between gap-4 p-6 rounded-[18px] bg-gradient-to-br from-[#5b3df5] to-[#8a5cf6] text-white">
+            <section className="mt-5 flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6 rounded-2xl border border-lime-500/30 bg-[#20221f] text-white shadow-sm">
               <div>
-                <span className="text-[11px] font-bold uppercase tracking-wider opacity-85">Start here</span>
-                <h2 className="text-xl sm:text-2xl font-bold mt-1">
+                <span className="text-xs font-bold uppercase tracking-wider text-lime-300">Start here</span>
+                <h2 className="text-lg sm:text-xl font-bold mt-1">
                   {pendingFollowUps.length
                     ? `You have ${pendingFollowUps.length} follow-up${pendingFollowUps.length === 1 ? '' : 's'} to do`
                     : 'You’re all caught up'}
                 </h2>
-                <p className="text-sm opacity-90 mt-1">
+                <p className="text-sm text-slate-300 mt-1">
                   {overdueCount
                     ? `${overdueCount === 1 ? '1 is' : `${overdueCount} are`} overdue. Do ${overdueCount === 1 ? 'that one' : 'those'} first.`
                     : 'Nothing is overdue.'}
@@ -669,7 +668,7 @@ export function SalesView({ defaultTab = 'DASHBOARD' }: { defaultTab?: SalesTabT
               <button
                 type="button"
                 onClick={() => navigateTo('follow')}
-                className="min-h-[44px] px-5 rounded-xl bg-white text-[#4a2fd6] font-semibold text-sm hover:bg-purple-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                className="min-h-[42px] px-4 sm:px-5 rounded-xl bg-lime-400 text-[#20221f] font-semibold text-sm hover:bg-lime-300 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-200"
               >
                 Open follow-ups
               </button>
@@ -679,7 +678,7 @@ export function SalesView({ defaultTab = 'DASHBOARD' }: { defaultTab?: SalesTabT
             <h3 className="text-base font-bold text-[#101828] dark:text-[#eef0f5] mt-7 mb-3">Next up</h3>
             <div className="grid gap-2.5">
               {nextThreeFollowUps.length === 0 ? (
-                <div className="p-6 text-center rounded-2xl bg-white dark:bg-[#181c25] border border-[#e4e7ec] dark:border-[#2a3040] text-sm text-[#667085] dark:text-[#98a2b3]">
+                <div className="p-6 text-center rounded-2xl bg-white dark:bg-[#20221f] border border-[#e4e7ec] dark:border-[#383b35] text-sm text-[#667085] dark:text-[#a9aaa2]">
                   Nothing waiting. Nice work.
                 </div>
               ) : (
@@ -688,20 +687,20 @@ export function SalesView({ defaultTab = 'DASHBOARD' }: { defaultTab?: SalesTabT
                   return (
                     <div
                       key={f.id}
-                      className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-2xl bg-white dark:bg-[#181c25] border border-[#e4e7ec] dark:border-[#2a3040] shadow-sm"
+                      className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-2xl bg-white dark:bg-[#20221f] border border-[#e4e7ec] dark:border-[#383b35] shadow-sm"
                     >
                       <div className="min-w-0">
                         <p className="text-sm font-bold text-[#101828] dark:text-[#eef0f5]">{f.title}</p>
-                        <p className="text-xs text-[#667085] dark:text-[#98a2b3] mt-0.5">
+                        <p className="text-sm text-[#667085] dark:text-[#a9aaa2] mt-0.5">
                           {f.relatedCollege} · {f.assignedEmployee}
                         </p>
                       </div>
                       <div className="flex items-center gap-3 shrink-0">
                         <span
-                          className={`text-xs ${
+                          className={`text-sm ${
                             late
                               ? 'text-[#d92d20] dark:text-[#ff8a80] font-semibold'
-                              : 'text-[#667085] dark:text-[#98a2b3]'
+                              : 'text-[#667085] dark:text-[#a9aaa2]'
                           }`}
                         >
                           {late ? 'Overdue · ' : 'Due '}
@@ -710,7 +709,7 @@ export function SalesView({ defaultTab = 'DASHBOARD' }: { defaultTab?: SalesTabT
                         <button
                           type="button"
                           onClick={() => markDone(f.id)}
-                          className="min-h-[38px] px-3.5 rounded-xl border border-[#e4e7ec] dark:border-[#2a3040] bg-white dark:bg-[#181c25] hover:border-[#5b3df5] hover:text-[#5b3df5] text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5b3df5]"
+                      className="min-h-[38px] px-3.5 rounded-xl border border-[#e4e7ec] dark:border-[#383b35] bg-white dark:bg-[#20221f] hover:border-lime-500 hover:text-lime-700 dark:hover:text-lime-300 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-400"
                         >
                           Mark done
                         </button>
@@ -731,16 +730,16 @@ export function SalesView({ defaultTab = 'DASHBOARD' }: { defaultTab?: SalesTabT
                     key={s.key}
                     type="button"
                     onClick={() => navigateTo(s.key)}
-                    className={`text-left p-4.5 p-5 rounded-2xl bg-white dark:bg-[#181c25] border border-[#e4e7ec] dark:border-[#2a3040] ${s.hoverBorder} shadow-sm hover:-translate-y-0.5 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5b3df5]`}
+                    className={`text-left p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#20221f] border border-[#e4e7ec] dark:border-[#383b35] ${s.hoverBorder} shadow-sm hover:-translate-y-0.5 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a6d936]`}
                   >
                     <span className={`w-10 h-10 rounded-xl grid place-items-center ${s.tintBg} ${s.tintText}`}>
                       <Icon className="w-5 h-5" />
                     </span>
-                    <strong className="block text-[30px] leading-tight font-bold text-[#101828] dark:text-[#eef0f5] mt-3.5 mb-0.5">
+                    <strong className="block text-2xl leading-tight font-bold text-[#101828] dark:text-[#eef0f5] mt-3.5 mb-0.5">
                       {getCount(s.key)}
                     </strong>
                     <b className="block text-sm font-bold text-[#101828] dark:text-[#eef0f5]">{s.label}</b>
-                    <small className="block text-xs text-[#667085] dark:text-[#98a2b3] mt-0.5">{s.desc}</small>
+                    <small className="block text-sm text-[#667085] dark:text-[#a9aaa2] mt-0.5">{s.desc}</small>
                   </button>
                 );
               })}
@@ -756,7 +755,7 @@ export function SalesView({ defaultTab = 'DASHBOARD' }: { defaultTab?: SalesTabT
                 <h1 className="text-2xl sm:text-[28px] font-bold tracking-tight text-[#101828] dark:text-[#eef0f5]">
                   {activeSectionMeta.label}
                 </h1>
-                <p className="text-sm text-[#667085] dark:text-[#98a2b3] mt-1">
+                <p className="text-sm text-[#667085] dark:text-[#a9aaa2] mt-1">
                   {activeSectionMeta.desc}. Click a card to see its details.
                 </p>
               </div>
@@ -766,12 +765,12 @@ export function SalesView({ defaultTab = 'DASHBOARD' }: { defaultTab?: SalesTabT
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder={`Search ${activeSectionMeta.label.toLowerCase()}`}
                 aria-label="Search"
-                className="w-full sm:w-64 min-h-[42px] px-3.5 rounded-xl border border-[#e4e7ec] dark:border-[#2a3040] bg-white dark:bg-[#181c25] text-sm focus:outline-none focus:ring-2 focus:ring-[#5b3df5]"
+                className="w-full sm:w-64 min-h-[42px] px-3.5 rounded-xl border border-[#e4e7ec] dark:border-[#383b35] bg-white dark:bg-[#20221f] text-sm focus:outline-none focus:ring-2 focus:ring-[#a6d936]"
               />
             </header>
 
             {sectionRecords.length === 0 ? (
-              <div className="p-7 text-center rounded-2xl bg-white dark:bg-[#181c25] border border-[#e4e7ec] dark:border-[#2a3040] text-sm text-[#667085] dark:text-[#98a2b3]">
+              <div className="p-7 text-center rounded-2xl bg-white dark:bg-[#20221f] border border-[#e4e7ec] dark:border-[#383b35] text-sm text-[#667085] dark:text-[#a9aaa2]">
                 Nothing matches your search.
               </div>
             ) : (
@@ -782,13 +781,13 @@ export function SalesView({ defaultTab = 'DASHBOARD' }: { defaultTab?: SalesTabT
                   return (
                     <article
                       key={item.id}
-                      className={`rounded-2xl bg-white dark:bg-[#181c25] border border-[#e4e7ec] dark:border-[#2a3040] ${activeSectionMeta.hoverBorder} shadow-sm overflow-hidden`}
+                      className={`rounded-2xl bg-white dark:bg-[#20221f] border border-[#e4e7ec] dark:border-[#383b35] ${activeSectionMeta.hoverBorder} shadow-sm overflow-hidden`}
                     >
                       <button
                         type="button"
                         onClick={() => toggleCard(item.id)}
                         aria-expanded={isOpen}
-                        className="w-full min-h-[64px] p-3.5 text-left flex items-center gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#5b3df5]"
+                        className="w-full min-h-[64px] p-3.5 text-left flex items-center gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#a6d936]"
                       >
                         <span className={`w-9 h-9 rounded-xl grid place-items-center shrink-0 ${activeSectionMeta.tintBg} ${activeSectionMeta.tintText}`}>
                           <Icon className="w-4 h-4" />
@@ -797,28 +796,28 @@ export function SalesView({ defaultTab = 'DASHBOARD' }: { defaultTab?: SalesTabT
                           <b className="block text-sm font-bold text-[#101828] dark:text-[#eef0f5] leading-snug truncate">
                             {item.title}
                           </b>
-                          <small className="block text-xs text-[#667085] dark:text-[#98a2b3] truncate">
+                          <small className="block text-sm text-[#667085] dark:text-[#a9aaa2] truncate">
                             {item.subtitle}
                           </small>
                         </span>
-                        <span className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full shrink-0 ${getPillClass(item.status)}`}>
+                        <span className={`text-xs font-semibold px-2.5 py-1 rounded-full shrink-0 ${getPillClass(item.status)}`}>
                           {item.status}
                         </span>
                         <ChevronDown
-                          className={`w-4 h-4 text-[#667085] dark:text-[#98a2b3] shrink-0 transition-transform ${
+                          className={`w-4 h-4 text-[#667085] dark:text-[#a9aaa2] shrink-0 transition-transform ${
                             isOpen ? 'rotate-180' : ''
                           }`}
                         />
                       </button>
 
                       {isOpen && (
-                        <div className="px-4 pb-4 pt-3 border-t border-[#e4e7ec] dark:border-[#2a3040] text-xs">
+                        <div className="px-4 pb-4 pt-3 border-t border-[#e4e7ec] dark:border-[#383b35] text-sm">
                           {view === 'visits' && (() => {
                             const visit = mockCollegeVisits.find((record) => record.id === item.id);
                             if (!visit) return null;
 
                             const isEditing = editingVisitId === visit.id && visitDetailsDraft !== null;
-                            const fieldClassName = 'mt-1 w-full min-h-[40px] rounded-lg border border-[#d0d5dd] dark:border-[#475467] bg-white dark:bg-[#181c25] px-3 py-2 text-sm text-[#101828] dark:text-[#eef0f5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5b3df5]';
+                            const fieldClassName = 'mt-1 w-full min-h-[40px] rounded-lg border border-[#d0d5dd] dark:border-[#454940] bg-white dark:bg-[#20221f] px-3 py-2 text-sm text-[#101828] dark:text-[#eef0f5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a6d936]';
 
                             return (
                               <section className="mb-4" aria-label="Visit details">
@@ -966,14 +965,14 @@ export function SalesView({ defaultTab = 'DASHBOARD' }: { defaultTab?: SalesTabT
                                     <div className="flex flex-wrap gap-2">
                                       <button
                                         type="submit"
-                                        className="min-h-[40px] rounded-lg bg-[#5b3df5] px-4 py-2 text-sm font-semibold text-white hover:bg-[#4a2fd6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5b3df5] focus-visible:ring-offset-2"
+                                        className="min-h-[40px] rounded-lg bg-[#a6d936] px-4 py-2 text-sm font-semibold text-[#20221f] hover:bg-lime-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a6d936] focus-visible:ring-offset-2"
                                       >
                                         Save
                                       </button>
                                       <button
                                         type="button"
                                         onClick={cancelEditingVisit}
-                                        className="min-h-[40px] rounded-lg border border-[#d0d5dd] dark:border-[#475467] bg-white dark:bg-[#181c25] px-4 py-2 text-sm font-semibold text-[#344054] dark:text-[#d0d5dd] hover:bg-[#f9fafb] dark:hover:bg-[#222834] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5b3df5]"
+                                        className="min-h-[40px] rounded-lg border border-[#d0d5dd] dark:border-[#454940] bg-white dark:bg-[#20221f] px-4 py-2 text-sm font-semibold text-[#344054] dark:text-[#d0d5dd] hover:bg-[#f9fafb] dark:hover:bg-[#292d28] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a6d936]"
                                       >
                                         Cancel
                                       </button>
@@ -984,7 +983,7 @@ export function SalesView({ defaultTab = 'DASHBOARD' }: { defaultTab?: SalesTabT
                                     type="button"
                                     aria-label="Edit visit details"
                                     onClick={() => startEditingVisit(visit.id)}
-                                    className="min-h-[40px] rounded-lg border border-[#d0d5dd] dark:border-[#475467] bg-white dark:bg-[#181c25] px-3.5 py-2 text-sm font-semibold text-[#344054] dark:text-[#d0d5dd] hover:border-[#5b3df5] hover:text-[#5b3df5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5b3df5]"
+                                    className="min-h-[40px] rounded-lg border border-[#d0d5dd] dark:border-[#454940] bg-white dark:bg-[#20221f] px-3.5 py-2 text-sm font-semibold text-[#344054] dark:text-[#d0d5dd] hover:border-[#a6d936] hover:text-[#a6d936] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a6d936]"
                                   >
                                     Edit visit details
                                   </button>
@@ -1005,7 +1004,7 @@ export function SalesView({ defaultTab = 'DASHBOARD' }: { defaultTab?: SalesTabT
                               <button
                                 type="button"
                                 onClick={() => markDone(item.id)}
-                                className="min-h-[38px] px-3.5 rounded-xl border border-[#e4e7ec] dark:border-[#2a3040] bg-white dark:bg-[#181c25] hover:border-[#5b3df5] hover:text-[#5b3df5] text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5b3df5]"
+                                className="min-h-[38px] px-3.5 rounded-xl border border-[#e4e7ec] dark:border-[#383b35] bg-white dark:bg-[#20221f] hover:border-[#a6d936] hover:text-[#a6d936] text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a6d936]"
                               >
                                 Mark done
                               </button>
@@ -1026,17 +1025,17 @@ export function SalesView({ defaultTab = 'DASHBOARD' }: { defaultTab?: SalesTabT
                             const inputId = `visit-documents-${visit.id}`;
 
                             return (
-                              <section className="mt-4 border-t border-[#e4e7ec] dark:border-[#2a3040] pt-3" aria-labelledby={`${inputId}-heading`}>
+                              <section className="mt-4 border-t border-[#e4e7ec] dark:border-[#383b35] pt-3" aria-labelledby={`${inputId}-heading`}>
                                 <div className="flex items-center gap-2">
-                                  <Paperclip className="h-4 w-4 text-[#667085] dark:text-[#98a2b3]" aria-hidden="true" />
+                                  <Paperclip className="h-4 w-4 text-[#667085] dark:text-[#a9aaa2]" aria-hidden="true" />
                                   <h3 id={`${inputId}-heading`} className="text-sm font-semibold text-[#101828] dark:text-[#eef0f5]">
                                     Letters & supporting documents
                                   </h3>
                                 </div>
-                                <p className="mt-1 text-xs text-[#667085] dark:text-[#98a2b3]">
+                                <p className="mt-1 text-sm text-[#667085] dark:text-[#a9aaa2]">
                                   Files stay in this browser session only and are cleared when you refresh or leave this page.
                                 </p>
-                                <label htmlFor={inputId} className="mt-3 block text-xs font-medium text-[#344054] dark:text-[#d0d5dd]">
+                                <label htmlFor={inputId} className="mt-3 block text-sm font-medium text-[#344054] dark:text-[#d0d5dd]">
                                   Add documents
                                 </label>
                                 <input
@@ -1050,9 +1049,9 @@ export function SalesView({ defaultTab = 'DASHBOARD' }: { defaultTab?: SalesTabT
                                     if (files) void addVisitDocuments(visit.id, Array.from(files));
                                     event.currentTarget.value = '';
                                   }}
-                                  className="mt-1 block w-full text-xs text-[#344054] file:mr-3 file:rounded-lg file:border-0 file:bg-[#efecff] file:px-3 file:py-2 file:text-xs file:font-semibold file:text-[#5b3df5] hover:file:bg-[#e5e0ff] disabled:opacity-60 dark:text-[#d0d5dd]"
+                                  className="mt-1 block w-full text-sm text-[#344054] file:mr-3 file:rounded-lg file:border-0 file:bg-[#eff8d7] file:px-3 file:py-2 file:text-sm file:font-semibold file:text-[#779d1d] hover:file:bg-[#e5f4bb] disabled:opacity-60 dark:text-[#d0d5dd]"
                                 />
-                                <p id={`${inputId}-help`} className="mt-1 text-xs text-[#667085] dark:text-[#98a2b3]">
+                                <p id={`${inputId}-help`} className="mt-1 text-sm text-[#667085] dark:text-[#a9aaa2]">
                                   {readingVisitDocuments[visit.id] ? 'Reading selected files…' : 'Select one or more files. Existing filename-only attachments remain listed below.'}
                                 </p>
                                 {visitDocumentErrors[visit.id] && (
@@ -1062,21 +1061,21 @@ export function SalesView({ defaultTab = 'DASHBOARD' }: { defaultTab?: SalesTabT
                                 )}
                                 <ul className="mt-3 space-y-2">
                                   {visit.attachments.map((name, index) => (
-                                    <li key={`legacy-${index}-${name}`} className="flex flex-wrap items-center gap-2 text-xs text-[#344054] dark:text-[#d0d5dd]">
+                                    <li key={`legacy-${index}-${name}`} className="flex flex-wrap items-center gap-2 text-sm text-[#344054] dark:text-[#d0d5dd]">
                                       <Paperclip className="h-3.5 w-3.5 shrink-0 text-[#667085]" aria-hidden="true" />
                                       <span>{name}</span>
-                                      <span className="text-[#667085] dark:text-[#98a2b3]">(filename only)</span>
+                                      <span className="text-[#667085] dark:text-[#a9aaa2]">(filename only)</span>
                                     </li>
                                   ))}
                                   {uploadedDocuments.map((document) => (
-                                    <li key={document.id} className="flex flex-wrap items-center gap-2 text-xs text-[#344054] dark:text-[#d0d5dd]">
+                                    <li key={document.id} className="flex flex-wrap items-center gap-2 text-sm text-[#344054] dark:text-[#d0d5dd]">
                                       <Paperclip className="h-3.5 w-3.5 shrink-0 text-[#667085]" aria-hidden="true" />
                                       <span className="min-w-0 break-all">{document.name}</span>
                                       <a
                                         href={document.dataUrl}
                                         target="_blank"
                                         rel="noreferrer"
-                                        className="inline-flex items-center gap-1 font-semibold text-[#5b3df5] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5b3df5]"
+                                        className="inline-flex items-center gap-1 font-semibold text-[#a6d936] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a6d936]"
                                       >
                                         <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                                         Open
@@ -1084,7 +1083,7 @@ export function SalesView({ defaultTab = 'DASHBOARD' }: { defaultTab?: SalesTabT
                                       <a
                                         href={document.dataUrl}
                                         download={document.name}
-                                        className="inline-flex items-center gap-1 font-semibold text-[#5b3df5] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5b3df5]"
+                                        className="inline-flex items-center gap-1 font-semibold text-[#a6d936] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a6d936]"
                                       >
                                         <Download className="h-3.5 w-3.5" aria-hidden="true" />
                                         Download
@@ -1092,7 +1091,7 @@ export function SalesView({ defaultTab = 'DASHBOARD' }: { defaultTab?: SalesTabT
                                     </li>
                                   ))}
                                   {visit.attachments.length === 0 && uploadedDocuments.length === 0 && (
-                                    <li className="text-xs text-[#667085] dark:text-[#98a2b3]">No documents recorded yet.</li>
+                                    <li className="text-sm text-[#667085] dark:text-[#a9aaa2]">No documents recorded yet.</li>
                                   )}
                                 </ul>
                               </section>

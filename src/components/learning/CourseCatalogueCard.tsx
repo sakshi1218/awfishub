@@ -16,22 +16,20 @@ export default function CourseCatalogueCard({ course, onOpen }: { course: Catalo
         event.preventDefault();
         onOpen();
       }}
-      className="group relative flex min-h-[220px] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white p-4 pl-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg dark:border-slate-800 dark:bg-slate-900 sm:p-5 sm:pl-6"
+      className="group relative flex min-h-[220px] flex-col overflow-hidden rounded-2xl border border-border bg-card p-4 pl-5 shadow-sm transition hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-lg sm:p-5 sm:pl-6"
     >
       <span
         aria-hidden="true"
-        className={`absolute inset-y-0 left-0 w-1 bg-gradient-to-b ${
-          isMindLyft ? 'from-violet-500 to-blue-500' : 'from-blue-500 to-violet-500'
-        }`}
+        className={`absolute inset-y-0 left-0 w-1 ${isMindLyft ? 'bg-primary' : 'bg-accent-blue'}`}
       />
 
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-violet-50 text-violet-700 dark:bg-violet-950/50 dark:text-violet-300">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent text-primary">
             <BookOpen className="h-5 w-5" />
           </span>
           <span className="min-w-0">
-            <span className="block truncate text-[10px] font-bold uppercase tracking-[0.12em] text-violet-700 dark:text-violet-300">
+            <span className="block truncate text-[10px] font-bold uppercase tracking-[0.12em] text-primary">
               {providerLabel}
             </span>
             <span className="mt-1 block truncate text-[10px] font-medium text-slate-500 dark:text-slate-400">
@@ -60,7 +58,7 @@ export default function CourseCatalogueCard({ course, onOpen }: { course: Catalo
         {[course.provider, course.programme].map((tag) => (
           <span
             key={tag}
-            className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[10px] font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+            className="rounded-full border border-border bg-muted px-2.5 py-1 text-[10px] font-medium text-muted-foreground"
           >
             {tag}
           </span>
@@ -68,7 +66,7 @@ export default function CourseCatalogueCard({ course, onOpen }: { course: Catalo
       </div>
 
       <div className="mt-5">
-        <span className="inline-flex items-center gap-1 text-xs font-semibold text-violet-700 group-hover:text-blue-700 dark:text-violet-300 dark:group-hover:text-blue-300">
+        <span className="inline-flex items-center gap-1 text-xs font-semibold text-primary group-hover:text-primary/80">
           View course details <ArrowUpRight className="h-3.5 w-3.5" />
         </span>
       </div>

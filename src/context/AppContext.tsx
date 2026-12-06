@@ -220,7 +220,7 @@ function getDefaultEmployee(role: RoleType, list: Employee[]): Employee {
 }
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
-  const [darkMode, setDarkMode] = useState(false);
+  const [darkMode, setDarkMode] = useState(true);
   const [employees, setEmployees] = useState<Employee[]>(MOCK_EMPLOYEES);
   const [roleSeats] = useState<RoleSeat[]>(MOCK_ROLE_SEATS);
   const [permissionMatrix, setPermissionMatrix] = useState<PermissionMatrixRow[]>(INITIAL_PERMISSION_MATRIX);
@@ -1013,27 +1013,27 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const returnAsset = (assetId: string, status: AssetLifecycleStatus) => {
     const today = new Date().toISOString().split('T')[0];
     setAssets((prev) =>
-      prev.map((a) => {
-        if (a.id !== assetId) return a;
+      prev.map((asset) => {
+        if (asset.id !== assetId) return asset;
         const isCompletedReturn = status === 'Returned' || status === 'Available';
         const activeHistoryIndex = isCompletedReturn
-          ? a.custodyHistory.findIndex(
-              (entry) => !entry.returned && entry.employeeName === a.assignedToName
+          ? asset.custodyHistory.findIndex(
+              (entry) => !entry.returned && entry.employeeName === asset.assignedToName
             )
           : -1;
         const custodyHistory =
           activeHistoryIndex >= 0
-            ? a.custodyHistory.map((entry, index) =>
+            ? asset.custodyHistory.map((entry, index) =>
                 index === activeHistoryIndex ? { ...entry, returned: today } : entry
               )
-            : a.custodyHistory;
+            : asset.custodyHistory;
 
         return {
-          ...a,
+          ...asset,
           status,
-          actualReturnDate: isCompletedReturn ? today : a.actualReturnDate,
-          assignedToId: status === 'Available' ? null : a.assignedToId,
-          assignedToName: status === 'Available' ? null : a.assignedToName,
+          actualReturnDate: isCompletedReturn ? today : asset.actualReturnDate,
+          assignedToId: status === 'Available' ? null : asset.assignedToId,
+          assignedToName: status === 'Available' ? null : asset.assignedToName,
           custodyHistory,
         };
       })

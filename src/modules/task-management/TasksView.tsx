@@ -23,35 +23,35 @@ const STATUS_TABS: {
     id: 'Assigned',
     label: 'Assigned',
     dot: 'bg-blue-600',
-    activeCls: 'border-blue-600 bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-500',
+    activeCls: 'border-primary bg-primary/10 text-foreground',
     stripeCls: 'border-l-blue-600',
   },
   {
     id: 'In Progress',
     label: 'Ongoing',
     dot: 'bg-amber-600',
-    activeCls: 'border-amber-600 bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-500',
+    activeCls: 'border-primary bg-primary/10 text-foreground',
     stripeCls: 'border-l-amber-600',
   },
   {
     id: 'Submitted',
     label: 'Submitted',
-    dot: 'bg-violet-600',
-    activeCls: 'border-violet-600 bg-violet-50 text-violet-700 dark:bg-violet-950/40 dark:text-violet-300 dark:border-violet-500',
-    stripeCls: 'border-l-violet-600',
+    dot: 'bg-sky-600',
+    activeCls: 'border-primary bg-primary/10 text-foreground',
+    stripeCls: 'border-l-sky-600',
   },
   {
     id: 'Approved',
     label: 'Approved',
     dot: 'bg-emerald-600',
-    activeCls: 'border-emerald-600 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-500',
+    activeCls: 'border-primary bg-primary/10 text-foreground',
     stripeCls: 'border-l-emerald-600',
   },
   {
     id: 'Returned',
     label: 'Overdue',
     dot: 'bg-rose-600',
-    activeCls: 'border-rose-600 bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-500',
+    activeCls: 'border-primary bg-primary/10 text-foreground',
     stripeCls: 'border-l-rose-600',
   },
 ];
@@ -317,14 +317,25 @@ export function TasksView({ defaultMyTasks = false }: { defaultMyTasks?: boolean
   const isAdmin = currentEmployee.id === 'ADMIN-001';
 
   return (
-    <div className="space-y-5 max-w-6xl mx-auto">
+    <div className="task-management-page mx-auto w-full max-w-[1440px] space-y-5">
       {/* Header */}
       <header className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-violet-600 dark:text-violet-400">
-            {pageTitle}
-          </h1>
-          <p className="text-sm text-slate-600 dark:text-slate-300 mt-1">{summarySentence}</p>
+        <div className="flex flex-col items-start gap-3">
+          {!defaultMyTasks && (
+            <Link
+              href="/overview"
+              className="inline-flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 text-sm font-medium text-muted-foreground shadow-sm transition-colors hover:bg-accent hover:text-foreground"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              Back to Company Overview
+            </Link>
+          )}
+          <div>
+            <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-slate-900 dark:text-white">
+              {pageTitle}
+            </h1>
+            <p className="text-sm text-slate-600 dark:text-slate-300 mt-1">{summarySentence}</p>
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -340,7 +351,7 @@ export function TasksView({ defaultMyTasks = false }: { defaultMyTasks?: boolean
             <button
               type="button"
               onClick={() => setShowGiveModal(true)}
-              className="min-h-[44px] px-5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-sm font-semibold flex items-center gap-1.5 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-600 focus-visible:ring-offset-2"
+              className="min-h-[44px] px-5 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-sm font-semibold flex items-center gap-1.5 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
             >
               <Plus className="w-4 h-4" /> Give a task
             </button>
@@ -350,13 +361,13 @@ export function TasksView({ defaultMyTasks = false }: { defaultMyTasks?: boolean
 
       {/* Two Tabs on /tasks */}
       {!defaultMyTasks && canManageArea && (
-        <div className="inline-flex bg-white dark:bg-slate-900 p-1 rounded-xl border border-slate-200 dark:border-slate-800 gap-1">
+        <div className="inline-flex bg-card p-1 rounded-xl border border-border gap-1">
           <button
             type="button"
             onClick={() => setActiveTab('TASKS')}
-            className={`min-h-[40px] px-4 rounded-lg text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-600 ${
+            className={`min-h-[40px] px-4 rounded-lg text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
               activeTab === 'TASKS'
-                ? 'bg-violet-600 text-white'
+                ? 'bg-primary text-primary-foreground'
                 : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
             }`}
           >
@@ -365,9 +376,9 @@ export function TasksView({ defaultMyTasks = false }: { defaultMyTasks?: boolean
           <button
             type="button"
             onClick={() => setActiveTab('WORKLOAD')}
-            className={`min-h-[40px] px-4 rounded-lg text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-600 ${
+            className={`min-h-[40px] px-4 rounded-lg text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
               activeTab === 'WORKLOAD'
-                ? 'bg-violet-600 text-white'
+                ? 'bg-primary text-primary-foreground'
                 : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
             }`}
           >
@@ -401,7 +412,7 @@ export function TasksView({ defaultMyTasks = false }: { defaultMyTasks?: boolean
                   );
                   if (firstMatch) setActiveStatus(firstMatch.status);
                 }}
-                className="text-violet-700 dark:text-violet-300 font-semibold underline hover:text-violet-800"
+                className="text-[#607c1e] dark:text-primary font-semibold underline hover:text-[#465d12]"
               >
                 Show tasks
               </button>
@@ -410,7 +421,7 @@ export function TasksView({ defaultMyTasks = false }: { defaultMyTasks?: boolean
 
           {/* Simple Filters in One Row */}
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="inline-flex bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-1 gap-1">
+            <div className="inline-flex bg-card border border-border rounded-xl p-1 gap-1">
               {(
                 [
                   ['ALL', 'All'],
@@ -422,10 +433,10 @@ export function TasksView({ defaultMyTasks = false }: { defaultMyTasks?: boolean
                   key={id}
                   type="button"
                   onClick={() => setSegmentFilter(id)}
-                  className={`min-h-[36px] px-3.5 rounded-lg text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-600 ${
+                    className={`min-h-[36px] px-3.5 rounded-lg text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                     segmentFilter === id
-                      ? 'bg-violet-600 text-white'
-                      : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                      ? 'bg-primary text-primary-foreground'
+                      : 'text-muted-foreground hover:bg-muted'
                   }`}
                 >
                   {label}
@@ -439,7 +450,7 @@ export function TasksView({ defaultMyTasks = false }: { defaultMyTasks?: boolean
                   value={personFilter}
                   onChange={(e) => setPersonFilter(e.target.value)}
                   aria-label="Filter by person"
-                  className="min-h-[42px] px-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-violet-600"
+                  className="min-h-[42px] px-3 rounded-xl border border-border bg-background text-foreground text-sm font-medium focus:outline-none focus:ring-2 focus:ring-primary"
                 >
                   <option value="ALL">Everyone</option>
                   {areaEmployees.map((emp) => (
@@ -457,7 +468,7 @@ export function TasksView({ defaultMyTasks = false }: { defaultMyTasks?: boolean
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Search tasks..."
-                  className="w-full min-h-[42px] pl-9 pr-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-violet-600"
+                  className="w-full min-h-[42px] pl-9 pr-3 rounded-xl border border-border bg-background text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary"
                 />
               </div>
             </div>
@@ -475,10 +486,10 @@ export function TasksView({ defaultMyTasks = false }: { defaultMyTasks?: boolean
                   role="tab"
                   aria-selected={isActive}
                   onClick={() => setActiveStatus(tab.id)}
-                  className={`min-h-[44px] px-4 rounded-xl border text-sm font-semibold flex items-center gap-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-600 ${
+                  className={`min-h-[44px] px-4 rounded-xl border text-sm font-semibold flex items-center gap-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                     isActive
                       ? tab.activeCls
-                      : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-slate-300'
+                      : 'bg-card border-border text-muted-foreground hover:border-primary/40'
                   }`}
                 >
                   <span className={`w-2.5 h-2.5 rounded-full ${tab.dot}`} />
@@ -494,21 +505,28 @@ export function TasksView({ defaultMyTasks = false }: { defaultMyTasks?: boolean
           {/* Task Cards Grid (1 per row on phones, sorted by due date) */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {visibleStatusTasks.length === 0 ? (
-              <div className="col-span-full py-12 text-center rounded-2xl bg-white dark:bg-slate-900 border border-dashed border-slate-200 dark:border-slate-800 text-sm text-slate-500">
+              <div className="col-span-full py-12 text-center rounded-2xl bg-card border border-dashed border-border text-sm text-muted-foreground">
                 No tasks in <strong>{STATUS_TABS.find((s) => s.id === activeStatus)?.label}</strong>.
               </div>
             ) : (
-              visibleStatusTasks.map((t) => {
+              visibleStatusTasks.map((t, index) => {
                 const statusMeta = STATUS_TABS.find((s) => s.id === t.status) || STATUS_TABS[0];
                 const overdue = isOverdue(t);
                 const isAssignee = t.assignedToId === currentEmployee.id;
                 const isManagerNotSelf = canManageArea && !isAssignee;
                 const isOpen = t.status !== 'Approved';
+                const isLastTask = index === visibleStatusTasks.length - 1;
+                const lastTaskAlignment = isLastTask
+                  ? [
+                      visibleStatusTasks.length % 2 === 1 ? 'md:col-start-2' : '',
+                      visibleStatusTasks.length % 3 === 1 ? 'lg:col-start-2' : 'lg:col-start-auto',
+                    ].filter(Boolean).join(' ')
+                  : '';
 
                 return (
                   <article
                     key={t.id}
-                    className={`rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 border-l-[5px] ${statusMeta.stripeCls} p-4 shadow-sm flex flex-col justify-between gap-3.5`}
+                    className={`rounded-2xl bg-card text-card-foreground border border-border border-l-[5px] ${statusMeta.stripeCls} p-4 shadow-sm flex flex-col justify-between gap-3.5 ${lastTaskAlignment}`}
                   >
                     <div className="space-y-2.5">
                       <div className="flex items-center justify-between gap-2">
@@ -520,16 +538,16 @@ export function TasksView({ defaultMyTasks = false }: { defaultMyTasks?: boolean
                         </span>
                       </div>
 
-                      <h3 className="text-[15px] font-semibold text-slate-900 dark:text-white leading-snug">
+                      <h3 className="text-base font-semibold text-foreground leading-snug">
                         {t.title}
                       </h3>
 
-                      <div className="text-xs text-slate-600 dark:text-slate-300 space-y-0.5">
+                      <div className="text-sm text-muted-foreground space-y-1">
                         <p>
                           Assigned to: <strong>{t.assignedToName || 'Unassigned'}</strong>
                         </p>
                         {t.assignmentMode === 'Collaborative' && (
-                          <p className="font-semibold text-violet-600 dark:text-violet-300">Collaborative group task</p>
+                          <p className="font-semibold text-[#607c1e] dark:text-primary">Collaborative group task</p>
                         )}
                         <p className="text-slate-500 dark:text-slate-400">From {t.assignedByName}</p>
                       </div>
@@ -547,7 +565,7 @@ export function TasksView({ defaultMyTasks = false }: { defaultMyTasks?: boolean
                           <button
                             type="button"
                             onClick={() => respondToTask(t.id, 'Accepted')}
-                            className="min-h-[38px] px-3 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-600"
+                            className="min-h-[38px] px-3 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                           >
                             Accept and start
                           </button>
@@ -557,7 +575,7 @@ export function TasksView({ defaultMyTasks = false }: { defaultMyTasks?: boolean
                               setNoteText('');
                               setNoteModal({ taskId: t.id, title: t.title, action: 'Reschedule Requested' });
                             }}
-                            className="min-h-[38px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-violet-400"
+                            className="min-h-[38px] px-3 rounded-xl border border-border text-xs font-semibold text-foreground hover:border-primary/60"
                           >
                             Ask for a new date
                           </button>
@@ -578,7 +596,7 @@ export function TasksView({ defaultMyTasks = false }: { defaultMyTasks?: boolean
                         <button
                           type="button"
                           onClick={() => updateTaskStatus(t.id, 'Submitted', 100)}
-                          className="min-h-[38px] px-3.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-600"
+                          className="min-h-[38px] px-3.5 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                         >
                           Submit for review
                         </button>
@@ -610,7 +628,7 @@ export function TasksView({ defaultMyTasks = false }: { defaultMyTasks?: boolean
                         <button
                           type="button"
                           onClick={() => updateTaskStatus(t.id, 'In Progress')}
-                          className="min-h-[38px] px-3.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-600"
+                          className="min-h-[38px] px-3.5 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                         >
                           Start again
                         </button>
@@ -620,7 +638,7 @@ export function TasksView({ defaultMyTasks = false }: { defaultMyTasks?: boolean
                         <button
                           type="button"
                           onClick={() => openEditModal(t)}
-                          className="min-h-[38px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-violet-400 ml-auto"
+                          className="min-h-[38px] px-3 rounded-xl border border-border text-xs font-semibold text-foreground hover:border-primary/60 ml-auto"
                         >
                           Edit
                         </button>
@@ -666,7 +684,7 @@ export function TasksView({ defaultMyTasks = false }: { defaultMyTasks?: boolean
                   value={giveForm.title}
                   onChange={(e) => setGiveForm({ ...giveForm, title: e.target.value })}
                   placeholder="Describe the task..."
-                  className="w-full min-h-[44px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-violet-600"
+                  className="w-full min-h-[44px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-primary"
                 />
               </div>
 
@@ -674,7 +692,7 @@ export function TasksView({ defaultMyTasks = false }: { defaultMyTasks?: boolean
                 <label className="font-semibold block mb-1.5">Assignment type</label>
                 <div className="grid grid-cols-2 gap-2">
                   {(['Individual', 'Collaborative'] as const).map((mode) => (
-                    <button key={mode} type="button" onClick={() => setAssignmentMode(mode)} className={`min-h-[42px] rounded-xl border text-xs font-semibold ${assignmentMode === mode ? 'border-violet-600 bg-violet-50 text-violet-700 dark:bg-violet-950/40 dark:text-violet-300' : 'border-slate-200 text-slate-600 dark:border-slate-700 dark:text-slate-300'}`}>
+                    <button key={mode} type="button" onClick={() => setAssignmentMode(mode)} className={`min-h-[42px] rounded-xl border text-xs font-semibold ${assignmentMode === mode ? 'border-primary bg-primary/10 text-foreground' : 'border-slate-200 text-slate-600 dark:border-slate-700 dark:text-slate-300'}`}>
                       {mode === 'Individual' ? 'One employee' : 'Collaborative group'}
                     </button>
                   ))}
@@ -684,7 +702,7 @@ export function TasksView({ defaultMyTasks = false }: { defaultMyTasks?: boolean
               {assignmentMode === 'Individual' ? (
                 <div>
                   <label className="font-semibold block mb-1.5">Employee</label>
-                  <select value={giveForm.assignedToId} onChange={(e) => setGiveForm({ ...giveForm, assignedToId: e.target.value })} className="w-full min-h-[44px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-violet-600">
+                  <select value={giveForm.assignedToId} onChange={(e) => setGiveForm({ ...giveForm, assignedToId: e.target.value })} className="w-full min-h-[44px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-primary">
                     {areaEmployees.map((emp) => <option key={emp.id} value={emp.id}>{emp.name} ({emp.department})</option>)}
                   </select>
                 </div>
@@ -692,7 +710,7 @@ export function TasksView({ defaultMyTasks = false }: { defaultMyTasks?: boolean
                 <div>
                   <label className="font-semibold block mb-1.5">Employees <span className="text-xs font-normal text-slate-500">(select at least two)</span></label>
                   <div className="max-h-40 space-y-1 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50 p-2 dark:border-slate-700 dark:bg-slate-800">
-                    {areaEmployees.map((emp) => <label key={emp.id} className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-xs hover:bg-white dark:hover:bg-slate-700"><input type="checkbox" checked={collaborativeAssigneeIds.includes(emp.id)} onChange={(event) => setCollaborativeAssigneeIds((current) => event.target.checked ? [...current, emp.id] : current.filter((id) => id !== emp.id))} className="accent-violet-600" /><span>{emp.name} <span className="text-slate-500">({emp.department})</span></span></label>)}
+                    {areaEmployees.map((emp) => <label key={emp.id} className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm hover:bg-muted"><input type="checkbox" checked={collaborativeAssigneeIds.includes(emp.id)} onChange={(event) => setCollaborativeAssigneeIds((current) => event.target.checked ? [...current, emp.id] : current.filter((id) => id !== emp.id))} className="accent-primary" /><span>{emp.name} <span className="text-muted-foreground">({emp.department})</span></span></label>)}
                   </div>
                 </div>
               )}
@@ -705,7 +723,7 @@ export function TasksView({ defaultMyTasks = false }: { defaultMyTasks?: boolean
                     required
                     value={giveForm.dueDate}
                     onChange={(e) => setGiveForm({ ...giveForm, dueDate: e.target.value })}
-                    className="w-full min-h-[44px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-violet-600"
+                    className="w-full min-h-[44px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-primary"
                   />
                 </div>
                 <div>
@@ -743,7 +761,7 @@ export function TasksView({ defaultMyTasks = false }: { defaultMyTasks?: boolean
                 </button>
                 <button
                   type="submit"
-                  className="min-h-[42px] px-5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white font-semibold"
+                  className="min-h-[42px] px-5 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground font-semibold"
                 >
                   Give task
                 </button>
@@ -774,7 +792,7 @@ export function TasksView({ defaultMyTasks = false }: { defaultMyTasks?: boolean
                   required
                   value={editForm.title}
                   onChange={(e) => setEditForm({ ...editForm, title: e.target.value })}
-                  className="w-full min-h-[44px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-violet-600"
+                  className="w-full min-h-[44px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-primary"
                 />
               </div>
 
@@ -783,7 +801,7 @@ export function TasksView({ defaultMyTasks = false }: { defaultMyTasks?: boolean
                 <select
                   value={editForm.assignedToId}
                   onChange={(e) => setEditForm({ ...editForm, assignedToId: e.target.value })}
-                  className="w-full min-h-[44px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-violet-600"
+                  className="w-full min-h-[44px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-primary"
                 >
                   {areaEmployees.map((emp) => (
                     <option key={emp.id} value={emp.id}>
@@ -801,7 +819,7 @@ export function TasksView({ defaultMyTasks = false }: { defaultMyTasks?: boolean
                     required
                     value={editForm.dueDate}
                     onChange={(e) => setEditForm({ ...editForm, dueDate: e.target.value })}
-                    className="w-full min-h-[44px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-violet-600"
+                    className="w-full min-h-[44px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-primary"
                   />
                 </div>
                 <div>
@@ -834,7 +852,7 @@ export function TasksView({ defaultMyTasks = false }: { defaultMyTasks?: boolean
                 <select
                   value={editForm.status}
                   onChange={(e) => setEditForm({ ...editForm, status: e.target.value as TaskLifecycleStatus })}
-                  className="w-full min-h-[44px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-violet-600"
+                  className="w-full min-h-[44px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-primary"
                 >
                   {STATUS_TABS.map((s) => (
                     <option key={s.id} value={s.id}>
@@ -854,7 +872,7 @@ export function TasksView({ defaultMyTasks = false }: { defaultMyTasks?: boolean
                 </button>
                 <button
                   type="submit"
-                  className="min-h-[42px] px-5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white font-semibold"
+                  className="min-h-[42px] px-5 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground font-semibold"
                 >
                   Save changes
                 </button>
@@ -887,7 +905,7 @@ export function TasksView({ defaultMyTasks = false }: { defaultMyTasks?: boolean
                   value={noteText}
                   onChange={(e) => setNoteText(e.target.value)}
                   placeholder="Write a short explanation..."
-                  className="w-full p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-violet-600"
+                  className="w-full p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-primary"
                 />
               </div>
               <div className="flex justify-end gap-2">
@@ -900,7 +918,7 @@ export function TasksView({ defaultMyTasks = false }: { defaultMyTasks?: boolean
                 </button>
                 <button
                   type="submit"
-                  className="min-h-[42px] px-5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white font-semibold"
+                  className="min-h-[42px] px-5 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground font-semibold"
                 >
                   Confirm
                 </button>

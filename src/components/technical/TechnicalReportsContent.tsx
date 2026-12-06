@@ -55,14 +55,14 @@ export default function TechnicalReportsContent() {
             type="button"
             onClick={() => setSelectedReport(report)}
             aria-haspopup="dialog"
-            className="group flex h-full flex-col rounded-2xl border border-slate-200 bg-white p-5 text-left shadow-sm transition hover:border-violet-200 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:ring-offset-2 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-violet-900 dark:focus-visible:ring-offset-slate-950 sm:p-6"
+            className="dashboard-liquid-glass technical-glass-card group flex h-full flex-col rounded-2xl border border-slate-200 bg-white p-5 text-left shadow-sm transition hover:border-lime-300 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-lime-500 focus-visible:ring-offset-2 dark:border-[#383b35] dark:bg-[#20221f] dark:hover:border-lime-800 dark:focus-visible:ring-offset-slate-950 sm:p-6"
           >
             <span className="flex w-full items-start justify-between gap-3 border-b border-slate-100 pb-3 dark:border-slate-800">
               <span className="text-[15px] font-semibold leading-6 text-slate-900 dark:text-white">{report.title}</span>
-              <BarChart3 className="mt-0.5 h-4 w-4 shrink-0 text-violet-500" aria-hidden="true" />
+              <BarChart3 className="mt-0.5 h-4 w-4 shrink-0 text-lime-600 dark:text-lime-300" aria-hidden="true" />
             </span>
             <span className="mt-3 text-[13px] leading-5 text-slate-600 dark:text-slate-300">{report.preview}</span>
-            <span className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-violet-700 group-hover:text-violet-800 dark:text-violet-300 dark:group-hover:text-violet-200">
+            <span className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-lime-800 group-hover:text-lime-900 dark:text-lime-300 dark:group-hover:text-lime-200">
               View report <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
             </span>
           </button>

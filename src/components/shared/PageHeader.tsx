@@ -9,27 +9,28 @@ interface PageHeaderProps {
   icon: LucideIcon;
   badge?: string;
   actions?: React.ReactNode;
+  className?: string;
 }
 
-export function PageHeader({ title, subtitle, icon: Icon, badge, actions }: PageHeaderProps) {
+export function PageHeader({ title, subtitle, icon: Icon, badge, actions, className = '' }: PageHeaderProps) {
   return (
-    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white dark:bg-[#130d26] p-5 rounded-2xl border border-purple-200/80 dark:border-purple-900/50 shadow-sm">
+    <div className={`flex flex-col justify-between gap-4 rounded-2xl border border-border bg-card p-5 shadow-[0_3px_14px_rgba(28,31,23,0.035)] sm:flex-row sm:items-center sm:p-6 ${className}`}>
       <div className="flex items-start gap-3">
-        <div className="p-2.5 rounded-xl bg-gradient-to-tr from-violet-600/15 via-fuchsia-500/15 to-blue-600/15 text-violet-600 dark:text-violet-400 shrink-0">
+        <div className="p-2.5 rounded-xl bg-primary/10 text-primary shrink-0">
           <Icon className="w-5 h-5" />
         </div>
         <div>
           <div className="flex items-center gap-2 flex-wrap">
-            <h1 className="text-lg lg:text-xl font-black text-slate-900 dark:text-white tracking-tight">
+            <h1 className="text-xl lg:text-2xl font-bold text-foreground tracking-tight">
               {title}
             </h1>
             {badge && (
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
+              <span className="rounded-full border border-primary/30 bg-accent px-2.5 py-1 text-[10px] font-semibold text-accent-foreground">
                 {badge}
               </span>
             )}
           </div>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{subtitle}</p>
+          <p className="text-sm text-muted-foreground mt-1">{subtitle}</p>
         </div>
       </div>
       {actions && <div className="flex items-center gap-2 shrink-0 flex-wrap">{actions}</div>}

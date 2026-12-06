@@ -13,13 +13,6 @@ import MediaManagementSections, { type MediaTab } from '@/components/media/Media
 import MetaAdsCampaigns from '@/components/media/MetaAdsCampaigns';
 
 const REEL_STAGES: ReelItem['stage'][] = ['Assigned', 'Editing', 'Review', 'Approved', 'Posted'];
-const PLATFORM_ACCOUNT_DEMO: Record<string, { audienceLabel: string; audience: number; performanceLabel: string; performanceKey: 'reach' | 'views' }> = {
-  Instagram: { audienceLabel: 'Followers', audience: 18420, performanceLabel: 'Reach', performanceKey: 'reach' },
-  LinkedIn: { audienceLabel: 'Followers', audience: 12640, performanceLabel: 'Impressions', performanceKey: 'reach' },
-  YouTube: { audienceLabel: 'Subscribers', audience: 5280, performanceLabel: 'Views', performanceKey: 'views' },
-  X: { audienceLabel: 'Followers', audience: 2130, performanceLabel: 'Impressions', performanceKey: 'reach' },
-};
-
 export default function MediaPage() {
   const {
     socialMetrics,
@@ -58,7 +51,7 @@ export default function MediaPage() {
     YouTube: 'bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300',
     X: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200',
   };
-  const tabButtonClass = (active: boolean) => `shrink-0 px-3 py-2 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition-colors ${active ? 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-rose-600 shadow-sm' : 'bg-transparent border-transparent text-slate-500 hover:bg-white/70 dark:hover:bg-slate-900/70 hover:border-slate-200 dark:hover:border-slate-700'}`;
+  const tabButtonClass = (active: boolean) => `shrink-0 px-3 py-2 rounded-xl border text-xs font-semibold flex items-center gap-1.5 transition-colors ${active ? 'bg-primary/25 border-primary/30 text-[#465d17] dark:text-[#e0f4b2] shadow-sm' : 'bg-transparent border-transparent text-muted-foreground hover:bg-muted/70 hover:border-border'}`;
 
   return (
     <div className="media-workspace space-y-6 text-slate-700 dark:text-slate-200">
@@ -78,7 +71,7 @@ export default function MediaPage() {
       />
 
       <div className="relative">
-        <nav aria-label="Media workspace sections" className="max-w-full overflow-x-auto rounded-2xl border border-slate-200 bg-white/80 p-1.5 pr-9 shadow-sm dark:border-slate-800 dark:bg-slate-900/80 sm:pr-1.5">
+        <nav aria-label="Media workspace sections" className="max-w-full overflow-x-auto rounded-2xl border border-border bg-card/90 p-1.5 pr-9 shadow-sm sm:pr-1.5">
         <div className="flex w-max items-center gap-1.5 py-0.5 text-xs">
           <button onClick={() => setTab('OVERVIEW')} className={tabButtonClass(tab === 'OVERVIEW')}>
             <LayoutDashboard className="w-3.5 h-3.5" /> Executive Overview
@@ -103,7 +96,7 @@ export default function MediaPage() {
           </button>
         </div>
         </nav>
-        <span aria-hidden="true" className="pointer-events-none absolute right-2 top-1/2 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-full border border-slate-200 bg-white text-slate-500 shadow-sm sm:hidden dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"><ChevronRight className="h-4 w-4" /></span>
+        <span aria-hidden="true" className="pointer-events-none absolute right-2 top-1/2 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-full border border-border bg-card text-muted-foreground shadow-sm sm:hidden"><ChevronRight className="h-4 w-4" /></span>
       </div>
 
       {tab === 'SOCIAL' && (
@@ -133,20 +126,9 @@ export default function MediaPage() {
                   {topPost && topPost.platform === platform.platform && <span className="flex items-center gap-1 rounded-full bg-amber-50 px-2 py-1 text-[11px] font-medium text-amber-800 dark:bg-amber-950/40 dark:text-amber-300"><Trophy className="h-3 w-3" /> Top reach</span>}
                 </div>
                 <div className="mt-4 grid grid-cols-2 gap-y-3 border-t border-slate-100 pt-3 dark:border-slate-800">
-                  {(() => {
-                    const accountMetrics = PLATFORM_ACCOUNT_DEMO[platform.platform] ?? {
-                      audienceLabel: 'Audience', audience: 0, performanceLabel: 'Reach', performanceKey: 'reach' as const,
-                    };
-                    const performance = accountMetrics.performanceKey === 'views' ? platform.views : platform.reach;
-                    const engagement = platform.likes + platform.comments + platform.shares;
-                    return (
-                      <>
-                        <div><p className="text-[11px] text-slate-500">{accountMetrics.audienceLabel} <span className="text-violet-500">· demo</span></p><p className="mt-0.5 text-sm font-semibold tabular-nums text-slate-900 dark:text-white">{accountMetrics.audience.toLocaleString('en-IN')}</p></div>
-                        <div><p className="text-[11px] text-slate-500">{accountMetrics.performanceLabel}</p><p className="mt-0.5 text-sm font-semibold tabular-nums text-slate-900 dark:text-white">{performance.toLocaleString('en-IN')}</p></div>
-                        <div className="col-span-2"><p className="text-[11px] text-slate-500">Engagement</p><p className="mt-0.5 text-sm font-semibold tabular-nums text-slate-900 dark:text-white">{engagement.toLocaleString('en-IN')}</p></div>
-                      </>
-                    );
-                  })()}
+                  <div><p className="text-[11px] text-slate-500">Reach</p><p className="mt-0.5 text-sm font-semibold tabular-nums text-slate-900 dark:text-white">{platform.reach.toLocaleString('en-IN')}</p></div>
+                  <div><p className="text-[11px] text-slate-500">Views</p><p className="mt-0.5 text-sm font-semibold tabular-nums text-slate-900 dark:text-white">{platform.views.toLocaleString('en-IN')}</p></div>
+                  <div className="col-span-2"><p className="text-[11px] text-slate-500">Engagement</p><p className="mt-0.5 text-sm font-semibold tabular-nums text-slate-900 dark:text-white">{(platform.likes + platform.comments + platform.shares).toLocaleString('en-IN')}</p></div>
                 </div>
               </article>
             ))}
@@ -161,11 +143,11 @@ export default function MediaPage() {
                   <XAxis dataKey="platform" tick={{ fontSize: 11 }} axisLine={false} tickLine={false} />
                   <YAxis tick={{ fontSize: 11 }} axisLine={false} tickLine={false} width={48} tickFormatter={(value) => `${Math.round(Number(value) / 1000)}k`} />
                   <Tooltip formatter={(value) => Number(value).toLocaleString('en-IN')} cursor={{ fill: 'rgba(100,116,139,0.08)' }} />
-                  <Bar dataKey="reach" name="Reach" fill="#be123c" radius={[5, 5, 0, 0]} maxBarSize={40} />
-                  <Bar dataKey="views" name="Views" fill="#94a3b8" radius={[5, 5, 0, 0]} maxBarSize={40} />
+                  <Bar dataKey="reach" name="Reach" fill="var(--chart-1)" radius={[5, 5, 0, 0]} maxBarSize={40} />
+                  <Bar dataKey="views" name="Views" fill="var(--chart-2)" radius={[5, 5, 0, 0]} maxBarSize={40} />
                 </BarChart></ResponsiveContainer> : <p className="grid h-full place-items-center text-sm text-slate-500">No social media metrics available</p>}
               </div>
-              {socialMetrics.length > 0 && <div className="mt-3 flex gap-4 text-xs text-slate-500"><span className="flex items-center gap-2"><i className="h-2 w-2 rounded-full bg-rose-700" />Reach</span><span className="flex items-center gap-2"><i className="h-2 w-2 rounded-full bg-slate-400" />Views</span></div>}
+              {socialMetrics.length > 0 && <div className="mt-3 flex gap-4 text-xs text-slate-500"><span className="flex items-center gap-2"><i className="h-2 w-2 rounded-full bg-primary" />Reach</span><span className="flex items-center gap-2"><i className="h-2 w-2 rounded-full bg-slate-500" />Views</span></div>}
             </section>
 
             <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
@@ -241,20 +223,20 @@ export default function MediaPage() {
           {REEL_STAGES.map((stage) => {
             const items = reels.filter((r) => r.stage === stage);
             return (
-              <div key={stage} className="p-3 rounded-2xl bg-slate-100/80 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 min-h-[340px] space-y-2.5">
+              <div key={stage} className="p-3 rounded-2xl bg-muted/70 dark:bg-card/75 border border-border min-h-[340px] space-y-2.5">
                 <div className="flex justify-between items-center px-1">
                   <span className="text-xs font-bold text-slate-800 dark:text-slate-200">{stage}</span>
                   <StatusBadge label={String(items.length)} />
                 </div>
                 {items.map((r) => (
-                  <div key={r.id} className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-2 text-xs">
+                  <div key={r.id} className="p-3 rounded-xl bg-card border border-border shadow-sm space-y-2 text-xs">
                     <p className="font-bold text-slate-900 dark:text-white">{r.title}</p>
                     <p className="text-[10px] text-slate-500">Editor: {r.editorName} • {r.submissionDate}</p>
                     <p className="text-[10px] text-slate-400 italic">{r.reviewComments}</p>
                     <select
                       value={r.stage}
                       onChange={(e) => updateReelStage(r.id, e.target.value as ReelItem['stage'])}
-                      className="w-full p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-[11px] font-semibold"
+                      className="w-full p-1.5 rounded-lg border border-border bg-muted text-[11px] font-semibold"
                     >
                       {REEL_STAGES.map((s) => <option key={s} value={s}>{s}</option>)}
                     </select>

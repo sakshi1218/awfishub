@@ -57,7 +57,7 @@ export default function CampaignsPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="workshop-workspace space-y-6">
       <PageHeader
         title="Workshop Management"
         subtitle="Manage internal and external workshops, participating teams, milestones, and outcomes."
@@ -66,14 +66,14 @@ export default function CampaignsPage() {
         actions={
           <button
             onClick={() => setShowCreate(true)}
-            className="px-3.5 py-2 rounded-xl bg-orange-600 hover:bg-orange-500 text-white text-xs font-bold flex items-center gap-1.5"
+            className="px-3.5 py-2 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-bold flex items-center gap-1.5"
           >
             <Plus className="w-4 h-4" /> New Workshop
           </button>
         }
       />
 
-      <div role="tablist" aria-label="Workshop categories" className="flex w-full gap-2 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-2 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+      <div role="tablist" aria-label="Workshop categories" className="flex w-full gap-2 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-2 shadow-sm dark:border-slate-800 dark:bg-card">
         {([
           { id: 'all', label: 'All Workshops', icon: LayoutDashboard },
           { id: 'internal', label: 'Internal Workshops', icon: Users },
@@ -88,7 +88,7 @@ export default function CampaignsPage() {
               role="tab"
               aria-selected={selected}
               onClick={() => setActiveTab(tab.id)}
-              className={`inline-flex shrink-0 items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors ${selected ? 'bg-violet-50 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300' : 'text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800'}`}
+              className={`inline-flex shrink-0 items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors ${selected ? 'bg-violet-50 text-primary dark:bg-violet-500/15 dark:text-primary' : 'text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800'}`}
             >
               <Icon className="h-4 w-4" />
               {tab.label}
@@ -99,7 +99,7 @@ export default function CampaignsPage() {
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {visibleWorkshops.map((camp) => (
-          <div key={camp.id} className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+          <div key={camp.id} className="p-5 rounded-2xl bg-white dark:bg-card border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
             <div className="flex justify-between items-start gap-2">
               <div>
                 <span className="font-mono text-[10px] font-bold text-orange-600">{camp.id}</span>
@@ -147,22 +147,22 @@ export default function CampaignsPage() {
         ))}
       </div>
       {visibleWorkshops.length === 0 && (
-        <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center text-sm text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400">
+        <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center text-sm text-slate-500 dark:border-slate-700 dark:bg-card dark:text-slate-400">
           No {activeTab} workshops yet.
         </div>
       )}
 
       {showCreate && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl">
+          <div className="bg-white dark:bg-card border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl">
             <h3 className="text-base font-bold text-slate-900 dark:text-white">Create Workshop</h3>
             <form onSubmit={handleCreate} className="mt-4 space-y-3 text-xs">
-              <input required placeholder="Workshop Title" value={title} onChange={(e) => setTitle(e.target.value)} className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
-              <textarea required rows={3} placeholder="Workshop Objectives" value={objective} onChange={(e) => setObjective(e.target.value)} className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
-              <input type="date" value={deadline} onChange={(e) => setDeadline(e.target.value)} className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
+              <input required placeholder="Workshop Title" value={title} onChange={(e) => setTitle(e.target.value)} className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-muted" />
+              <textarea required rows={3} placeholder="Workshop Objectives" value={objective} onChange={(e) => setObjective(e.target.value)} className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-muted" />
+              <input type="date" value={deadline} onChange={(e) => setDeadline(e.target.value)} className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-muted" />
               <div className="flex justify-end gap-2 pt-2">
                 <button type="button" onClick={() => setShowCreate(false)} className="px-3 py-1.5 text-slate-500">Cancel</button>
-                <button type="submit" className="px-4 py-1.5 rounded-lg bg-orange-600 text-white font-bold">Launch Workspace</button>
+                <button type="submit" className="px-4 py-1.5 rounded-lg bg-primary text-primary-foreground font-bold">Launch Workspace</button>
               </div>
             </form>
           </div>
