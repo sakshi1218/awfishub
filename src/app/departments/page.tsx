@@ -470,9 +470,9 @@ export default function DepartmentsPage() {
                 setSelectedDept(department.name);
               }}
               aria-label={`Open ${department.name} workspace`}
-              className="group w-full overflow-hidden rounded-2xl border border-border bg-card p-0 text-left shadow-sm transition-colors hover:border-primary/50 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="group relative w-full overflow-hidden rounded-2xl border border-border bg-card p-0 text-left shadow-sm transition-colors hover:border-primary/50 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <div className="h-1 bg-primary" />
+              <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 z-10 h-1 bg-primary" />
               <div className="flex min-h-[250px] flex-col p-5">
                 <div className="flex items-start justify-between gap-4">
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-primary/20 bg-accent text-primary">

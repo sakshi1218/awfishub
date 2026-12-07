@@ -92,12 +92,13 @@ export default function Sidebar({
     { label: 'My Tasks', href: '/my-tasks', icon: ListTodo, visible: !isChairperson },
     { label: 'My Attendance', href: '/attendance', icon: Clock3, visible: !isChairperson },
     { label: 'My Leave', href: '/leave', icon: CalendarDays, visible: !isChairperson },
+    { label: 'Education Overview', href: '/education/overview', icon: GraduationCap, visible: true },
     { label: 'Task Management', href: '/tasks', icon: CheckSquare, visible: isChairperson || isDirector || isOperationHead },
     { label: 'Employees', href: '/employees', icon: Users, visible: true },
     { label: 'Organization Chart', href: '/organization', icon: GitFork, visible: true },
     { label: 'Department Dashboard', href: '/departments', icon: Building2, visible: true },
     { label: 'LMS Dashboard', href: '/learning/dashboard', icon: BookOpen, visible: true },
-    { label: 'FDP Sessions', href: '/fdp-sessions', icon: GraduationCap, visible: isChairperson },
+    { label: 'FDP & STP', href: '/fdp-sessions', icon: GraduationCap, visible: isChairperson },
     { label: 'Workshops', href: '/campaigns', icon: Megaphone, visible: true },
     { label: 'Placement Drives', href: '/placement-drives', icon: BriefcaseBusiness, visible: isChairperson },
     { label: 'Events & Expos', href: '/events', icon: CalendarDays, visible: true },
@@ -119,10 +120,10 @@ export default function Sidebar({
   ];
   const navSections: { title: string; items: typeof navItems }[] = [
     { title: 'Home', items: navItems.filter((item) => item.label === 'Home') },
-    { title: 'Work Management', items: navItems.filter((item) => item.label === 'Task Management') },
+    { title: 'Work Management', items: navItems.filter((item) => ['Education Overview', 'Task Management'].includes(item.label)) },
     { title: 'People & Organization', items: navItems.filter((item) => ['Employees', 'Organization Chart', 'Department Dashboard'].includes(item.label)) },
-    { title: 'Learning & Development', items: navItems.filter((item) => ['LMS Dashboard', 'FDP Sessions', 'Workshops'].includes(item.label)) },
-    { title: 'Programs & Opportunities', items: navItems.filter((item) => ['Placement Drives', 'Events & Expos'].includes(item.label)) },
+    { title: 'Learning & Development', items: navItems.filter((item) => ['LMS Dashboard', 'Workshops'].includes(item.label)) },
+    { title: 'Programs & Opportunities', items: navItems.filter((item) => ['Placement Drives', 'FDP & STP', 'Events & Expos'].includes(item.label)) },
     { title: 'Resources', items: navItems.filter((item) => item.label === 'Assets') },
     { title: 'System', items: navItems.filter((item) => ['Notifications', 'Settings & Roles'].includes(item.label)) },
   ];
@@ -138,7 +139,8 @@ export default function Sidebar({
     {
       title: 'Company Pillars',
       items: [
-        { label: 'Education', href: '/education', icon: BookOpen, visible: true },
+        { label: 'Education', href: '/education/overview', icon: GraduationCap, visible: true },
+        { label: 'Education Management', href: '/education', icon: BookOpen, visible: true },
         { label: 'Innovation', href: '/innovation', icon: Lightbulb, visible: true },
         { label: 'AI IT Solutions', href: '/tech', icon: Code2, visible: true },
       ],

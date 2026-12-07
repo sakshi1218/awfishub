@@ -819,6 +819,94 @@ export const mockFDPSessions: FDPSession[] = [
   },
 ];
 
+// Student Training Programs are tracked alongside faculty programs, but kept
+// separate so the FDP and STP views can report their own cohorts and outcomes.
+export const mockSTPSessions: FDPSession[] = [
+  {
+    id: 'STP-001', collegeName: 'Pune Institute of Computer Technology', collegeId: 'CLG-001',
+    sessionTitle: 'Full-Stack Development and Placement Readiness', sessionType: 'Student Training Program',
+    proposedDate: '2026-12-12', assignedEmployee: 'Anchal Agawane', assignedEmployeeId: 'AWF-EMP-002',
+    tpoContact: 'Dr. Suhas Patil', facultyDetails: 'Final-year Computer Engineering students',
+    proposedOffering: 'Six-week full-stack training in React, Node.js, APIs, Git, and interview preparation.',
+    expectedParticipants: 120, meetingDetails: 'Training to run in campus labs in weekend batches.',
+    discussionNotes: 'Department requested a placement-focused curriculum and pre/post skill assessments.',
+    followUpDate: '2026-12-05', proposalDoc: 'PICT_STP_FullStack_Proposal.pdf', supportingDocs: [],
+    status: 'Proposal Sent', createdAt: '2026-11-18',
+  },
+  {
+    id: 'STP-002', collegeName: 'Vishwakarma Institute of Technology', collegeId: 'CLG-008',
+    sessionTitle: 'Data Analytics with Python and Power BI', sessionType: 'Student Training Program',
+    proposedDate: '2027-01-05', assignedEmployee: 'Rutuja Botre', assignedEmployeeId: 'AWF-EMP-003',
+    tpoContact: 'Dr. Deepak Bhoir', facultyDetails: 'Third-year IT and Computer Engineering students',
+    proposedOffering: 'Four-week applied analytics program covering Python, SQL, dashboards, and a capstone.',
+    expectedParticipants: 90, meetingDetails: 'Academic committee meeting scheduled for Dec 9.',
+    discussionNotes: 'VIT is considering two cohorts based on students’ prior Python experience.',
+    followUpDate: '2026-12-09', supportingDocs: [], status: 'Meeting Scheduled', createdAt: '2026-11-21',
+  },
+  {
+    id: 'STP-003', collegeName: 'Sinhgad College of Engineering', collegeId: 'CLG-011',
+    sessionTitle: 'Aptitude, Communication and Mock Interview Bootcamp', sessionType: 'Student Training Program',
+    proposedDate: '2027-01-12', assignedEmployee: 'Pooja Ahire', assignedEmployeeId: 'AWF-EMP-001',
+    tpoContact: 'Mr. Amol Pawar', facultyDetails: 'Pre-final-year engineering students across departments',
+    proposedOffering: 'Ten-day placement bootcamp with aptitude practice, communication labs, and mock interviews.',
+    expectedParticipants: 180, meetingDetails: 'Included in the college placement calendar.',
+    discussionNotes: 'Program approved in principle; final batch list and timetable are pending.',
+    followUpDate: '2026-12-15', supportingDocs: [], status: 'Approved', createdAt: '2026-11-12',
+  },
+  {
+    id: 'STP-004', collegeName: 'College of Engineering Pune', collegeId: 'CLG-002',
+    sessionTitle: 'Cloud and DevOps Foundations for Students', sessionType: 'Student Training Program',
+    proposedDate: '2027-02-02', assignedEmployee: 'Amit Singh', assignedEmployeeId: 'AWF-EMP-005',
+    tpoContact: 'Prof. Ashok Deshpande', facultyDetails: 'Third-year Computer and Electronics students',
+    proposedOffering: 'Hands-on Linux, containers, cloud deployment, and CI/CD project labs.',
+    expectedParticipants: 75, meetingDetails: 'Proposal being reviewed by the department training committee.',
+    discussionNotes: 'College asked for an optional certification assessment at the end.',
+    followUpDate: '2026-12-18', proposalDoc: 'COEP_STP_Cloud_DevOps.pdf', supportingDocs: [],
+    status: 'Proposal Prepared', createdAt: '2026-11-24',
+  },
+  {
+    id: 'STP-005', collegeName: 'MIT College of Engineering', collegeId: 'CLG-004',
+    sessionTitle: 'Cybersecurity and Ethical Hacking Lab', sessionType: 'Student Training Program',
+    proposedDate: '2027-02-16', assignedEmployee: 'Neha Gupta', assignedEmployeeId: 'AWF-EMP-006',
+    tpoContact: 'Mr. Rajesh Kulkarni', facultyDetails: 'Computer Engineering and IT students',
+    proposedOffering: 'A five-day supervised lab on network security, vulnerability assessment, and safe testing.',
+    expectedParticipants: 60, meetingDetails: 'College requested lab setup and trainer credentials before confirmation.',
+    discussionNotes: 'Scope and lab access requirements are under discussion.',
+    followUpDate: '2026-12-20', supportingDocs: [], status: 'Discussion Ongoing', createdAt: '2026-11-26',
+  },
+  {
+    id: 'STP-006', collegeName: 'DY Patil College of Engineering', collegeId: 'CLG-007',
+    sessionTitle: 'IoT Prototyping with Embedded Systems', sessionType: 'Student Training Program',
+    proposedDate: '2027-01-20', assignedEmployee: 'Vikram Nair', assignedEmployeeId: 'AWF-EMP-007',
+    tpoContact: 'Mr. Sandesh More', facultyDetails: 'E&TC and Mechanical Engineering students',
+    proposedOffering: 'Project-based Arduino, sensors, embedded programming, and prototype demonstrations.',
+    expectedParticipants: 55, meetingDetails: 'Negotiating kit costs and shared equipment requirements.',
+    discussionNotes: 'College prefers a per-student fee with reusable lab kits.',
+    followUpDate: '2026-12-11', proposalDoc: 'DYPCOE_STP_IoT.pdf', supportingDocs: [],
+    status: 'Negotiation', createdAt: '2026-11-19',
+  },
+  {
+    id: 'STP-007', collegeName: 'Zeal College of Engineering and Research', collegeId: 'CLG-010',
+    sessionTitle: 'Business Communication and Professional Skills', sessionType: 'Student Training Program',
+    proposedDate: '2027-01-08', assignedEmployee: 'Rutuja Botre', assignedEmployeeId: 'AWF-EMP-003',
+    tpoContact: 'Mr. Vikas Jadhav', facultyDetails: 'Final-year students from all engineering streams',
+    proposedOffering: 'Communication, workplace readiness, presentations, and group discussion practice.',
+    expectedParticipants: 100, meetingDetails: 'Department requested a short demonstration session first.',
+    discussionNotes: 'Demo completed; student feedback and final dates are being collected.',
+    followUpDate: '2026-12-08', supportingDocs: [], status: 'Discussion Ongoing', createdAt: '2026-11-20',
+  },
+  {
+    id: 'STP-008', collegeName: 'Pune Institute of Computer Technology', collegeId: 'CLG-001',
+    sessionTitle: 'AI Foundations and Applied Machine Learning', sessionType: 'Student Training Program',
+    proposedDate: '2027-03-01', assignedEmployee: 'Anchal Agawane', assignedEmployeeId: 'AWF-EMP-002',
+    tpoContact: 'Dr. Suhas Patil', facultyDetails: 'Second and third-year Computer Engineering students',
+    proposedOffering: 'Python, data preparation, machine-learning models, and a guided applied project.',
+    expectedParticipants: 80, meetingDetails: 'Initial curriculum shared with the department coordinator.',
+    discussionNotes: 'Awaiting confirmation of lab availability and preferred batch size.',
+    followUpDate: '2026-12-22', supportingDocs: [], status: 'Not Started', createdAt: '2026-11-27',
+  },
+];
+
 // ─── Tie-ups ─────────────────────────────────────────────────────────────────
 
 export const mockTieups: Tieup[] = [

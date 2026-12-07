@@ -92,7 +92,7 @@ export default function Navbar({
     '/my-profile': 'My Profile',
     '/my-projects': 'My Projects',
     '/my-learning': 'My Learning',
-    '/fdp-sessions': 'FDP Sessions',
+    '/fdp-sessions': 'FDP & STP',
   };
   const routeTitle = pathname.split('/').filter(Boolean).pop()?.replace(/-/g, ' ');
   const pageTitle =

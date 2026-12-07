@@ -22,6 +22,7 @@ import {
   FileText,
   Download,
   Cpu,
+  GraduationCap,
 } from 'lucide-react';
 import {
   CompanyPillar,
@@ -42,7 +43,7 @@ export default function VerticalDetailView({ pillar, onBack }: VerticalDetailVie
   const router = useRouter();
   const { isImmersiveFounderLanding, setHideAppearanceControls } = useWorkspaceHeader();
   const isInnovation = pillar.id === 'innovation';
-  const hasInnovationLayout = isInnovation || pillar.id === 'ai-it-solutions';
+  const hasExecutiveLayout = isInnovation || pillar.id === 'ai-it-solutions' || pillar.id === 'education';
   const [selectedDirector, setSelectedDirector] = useState<VerticalDirector | null>(null);
   const [selectedEmployee, setSelectedEmployee] = useState<VerticalEmployee | null>(null);
   const [selectedProject, setSelectedProject] = useState<VerticalProject | null>(null);
@@ -68,10 +69,10 @@ export default function VerticalDetailView({ pillar, onBack }: VerticalDetailVie
     : [];
 
   useEffect(() => {
-    if (!hasInnovationLayout) return;
+    if (!hasExecutiveLayout) return;
     setHideAppearanceControls(true);
     return () => setHideAppearanceControls(false);
-  }, [hasInnovationLayout, setHideAppearanceControls]);
+  }, [hasExecutiveLayout, setHideAppearanceControls]);
 
   type StatAction = { kind: 'projects'; filter: 'all' | 'active' | 'completed' } | { kind: 'team' } | { kind: 'route'; href: string };
 
@@ -141,12 +142,12 @@ export default function VerticalDetailView({ pillar, onBack }: VerticalDetailVie
   };
 
   return (
-    <div className={`dashboard-spotlight-stage space-y-6 pb-12 ${hasInnovationLayout ? isImmersiveFounderLanding ? 'px-4 pt-6 sm:px-6 lg:px-8' : '' : '-mx-4 -my-6 sm:-mx-6 lg:-mx-8 lg:-my-8'}`}>
-      {hasInnovationLayout ? (
+    <div className={`dashboard-spotlight-stage space-y-6 pb-12 ${hasExecutiveLayout ? isImmersiveFounderLanding ? 'px-4 pt-6 sm:px-6 lg:px-8' : '' : '-mx-4 -my-6 sm:-mx-6 lg:-mx-8 lg:-my-8'}`}>
+      {hasExecutiveLayout ? (
         <PageHeader
           title={pillar.name}
           subtitle={`${pillar.subtitle} · ${pillar.description}`}
-          icon={isInnovation ? Lightbulb : Cpu}
+          icon={isInnovation ? Lightbulb : pillar.id === 'education' ? GraduationCap : Cpu}
           badge="Company Vertical"
           actions={
             <>
@@ -182,7 +183,7 @@ export default function VerticalDetailView({ pillar, onBack }: VerticalDetailVie
       {/* Vertical Hero Header */}
       <div className="p-6 sm:p-7 rounded-2xl bg-white dark:bg-[#20221f] border border-slate-200 dark:border-[#383b35]">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-          {!hasInnovationLayout && <div>
+          {!hasExecutiveLayout && <div>
             <div className="flex items-center gap-2">
               <span className="text-sm font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
                 Company Vertical
@@ -198,7 +199,7 @@ export default function VerticalDetailView({ pillar, onBack }: VerticalDetailVie
           </div>}
 
           {/* Metrics Strip */}
-          <div className={`grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-5 gap-4 ${hasInnovationLayout ? 'w-full' : 'shrink-0'}`}>
+          <div className={`grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-5 gap-4 ${hasExecutiveLayout ? 'w-full' : 'shrink-0'}`}>
             {pillar.stats.map((st) => {
               const numeric = typeof st.value === 'number' ? st.value : Number(String(st.value).replace(/[^0-9.]/g, ''));
               const action = statAction(st.label);
@@ -220,8 +221,7 @@ export default function VerticalDetailView({ pillar, onBack }: VerticalDetailVie
         </div>
       </div>
 
-      {pillar.id !== 'ai-it-solutions' && (
-        <div className="p-6 rounded-2xl bg-white dark:bg-[#20221f] border border-slate-200 dark:border-[#383b35]">
+      <div className="p-6 rounded-2xl bg-white dark:bg-[#20221f] border border-slate-200 dark:border-[#383b35]">
           {/* Assigned Director Details */}
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-2">
@@ -283,8 +283,7 @@ export default function VerticalDetailView({ pillar, onBack }: VerticalDetailVie
               </button>
             </div>
           </div>
-        </div>
-      )}
+      </div>
 
       {/* Projects Section: Active & Completed with Progress & Milestones */}
       <div

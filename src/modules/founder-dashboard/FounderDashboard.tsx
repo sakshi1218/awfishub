@@ -76,7 +76,7 @@ export default function FounderDashboard() {
 
   const openPillar = (pillarId: (typeof founderPillars)[number]['id']) => {
     if (pillarId === 'education') {
-      router.push('/tasks?view=education');
+      router.push('/education/overview');
       return;
     }
 

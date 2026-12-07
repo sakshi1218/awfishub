@@ -18,14 +18,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const hasPlayedDashboardEntrance = useRef(false);
   const pathname = usePathname();
   const { isChairperson, currentEmployee } = useApp();
-  // Education opens /tasks?view=education: keep the normal layout (with sidebar) but show the top vertical pill nav.
-  const [isEducationView, setIsEducationView] = useState(false);
-
-  useEffect(() => {
-    setIsEducationView(
-      pathname === '/tasks' && new URLSearchParams(window.location.search).get('view') === 'education',
-    );
-  }, [pathname]);
+  const isEducationView = pathname === '/education/overview';
 
   const isFounderLanding =
     isChairperson &&

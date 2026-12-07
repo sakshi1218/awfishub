@@ -22,6 +22,7 @@ import {
   mockColleges,
   mockCollegeVisits,
   mockFDPSessions,
+  mockSTPSessions,
   mockTieups,
   mockInterestedClients,
   mockAgreements,
@@ -84,8 +85,8 @@ const SECTIONS: {
   },
   {
     key: 'fdp',
-    label: 'FDP sessions',
-    desc: 'Training sessions for faculty',
+    label: 'FDP & STP',
+    desc: 'Faculty and student training programs',
     icon: GraduationCap,
     tintBg: 'bg-lime-400/10 dark:bg-lime-400/10',
     tintText: 'text-lime-700 dark:text-lime-300',
@@ -221,6 +222,7 @@ export function SalesView({ defaultTab = 'DASHBOARD', fdpOnly = false }: { defau
   };
 
   const [view, setView] = useState<ViewKey>(() => mapInitialView(defaultTab));
+  const [programType, setProgramType] = useState<'FDP' | 'STP'>('FDP');
   const [query, setQuery] = useState('');
   const [openIds, setOpenIds] = useState<Record<string, boolean>>({});
   const [followUps, setFollowUps] = useState<FollowUp[]>(mockSalesFollowUps);
@@ -348,7 +350,7 @@ export function SalesView({ defaultTab = 'DASHBOARD', fdpOnly = false }: { defau
   const getCount = (key: Exclude<ViewKey, 'home'>): number => {
     if (key === 'colleges') return mockColleges.length;
     if (key === 'visits') return mockCollegeVisits.length;
-    if (key === 'fdp') return mockFDPSessions.length;
+    if (key === 'fdp') return mockFDPSessions.length + mockSTPSessions.length;
     if (key === 'ties') return mockTieups.length;
     if (key === 'clients') return mockInterestedClients.length;
     if (key === 'agree') return mockAgreements.length;
@@ -428,7 +430,8 @@ export function SalesView({ defaultTab = 'DASHBOARD', fdpOnly = false }: { defau
     }
 
     if (view === 'fdp') {
-      return mockFDPSessions
+      const sessions = programType === 'FDP' ? mockFDPSessions : mockSTPSessions;
+      return sessions
         .filter((f) => match(f.sessionTitle, f.collegeName, f.status, f.assignedEmployee))
         .map((f) => ({
           id: f.id,
@@ -439,11 +442,11 @@ export function SalesView({ defaultTab = 'DASHBOARD', fdpOnly = false }: { defau
             ['Topic', f.sessionTitle],
             ['Date', formatDateShort(f.actualDate || f.proposedDate)],
             ['Status', f.status],
-            ['Faculty expected', String(f.expectedParticipants)],
+            [programType === 'FDP' ? 'Faculty expected' : 'Students expected', String(f.expectedParticipants)],
             ['Company Coordinator', f.assignedEmployee],
             ['Visited By', f.visitedBy || 'Not recorded'],
             ['College Contact Person', f.tpoContact || 'Not recorded'],
-            ['Venue', f.meetingDetails || 'College seminar hall'],
+            ['Schedule / venue', f.meetingDetails || 'To be confirmed'],
             ['Materials / Handouts Taken', f.materialsTaken || 'Not recorded'],
             ['Assigned Company Equipment', assets
               .filter((asset) => asset.assignedToId === f.assignedEmployeeId)
@@ -563,7 +566,7 @@ export function SalesView({ defaultTab = 'DASHBOARD', fdpOnly = false }: { defau
           ],
         };
       });
-  }, [view, query, followUps, assets, getVisitDetails]);
+  }, [view, query, followUps, assets, getVisitDetails, programType]);
 
   const navigateTo = (nextView: ViewKey) => {
     setView(nextView);
@@ -768,6 +771,30 @@ export function SalesView({ defaultTab = 'DASHBOARD', fdpOnly = false }: { defau
                 className="w-full sm:w-64 min-h-[42px] px-3.5 rounded-xl border border-[#e4e7ec] dark:border-[#383b35] bg-white dark:bg-[#20221f] text-sm text-[#101828] placeholder:text-[#667085] dark:text-[#eef0f5] dark:placeholder:text-[#a9aaa2] focus:outline-none focus:ring-2 focus:ring-[#a6d936]"
               />
             </header>
+
+            {view === 'fdp' && (
+              <div className="mb-5 inline-flex rounded-xl border border-[#e4e7ec] bg-white p-1 dark:border-[#383b35] dark:bg-[#20221f]" aria-label="Training program type">
+                {(['FDP', 'STP'] as const).map((type) => {
+                  const count = type === 'FDP' ? mockFDPSessions.length : mockSTPSessions.length;
+                  return (
+                    <button
+                      key={type}
+                      type="button"
+                      onClick={() => { setProgramType(type); setQuery(''); }}
+                      aria-pressed={programType === type}
+                      className={`inline-flex min-h-10 items-center gap-2 rounded-lg px-4 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a6d936] ${
+                        programType === type
+                          ? 'bg-lime-400 text-[#20221f]'
+                          : 'text-[#667085] hover:bg-[#f6f7fb] dark:text-[#a9aaa2] dark:hover:bg-[#292d28]'
+                      }`}
+                    >
+                      <span>{type === 'FDP' ? 'FDP · Faculty' : 'STP · Students'}</span>
+                      <span className={`rounded-full px-2 py-0.5 text-xs ${programType === type ? 'bg-black/10' : 'bg-[#f2f4f7] dark:bg-[#30332e]'}`}>{count}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
 
             {sectionRecords.length === 0 ? (
               <div className="p-7 text-center rounded-2xl bg-white dark:bg-[#20221f] border border-[#e4e7ec] dark:border-[#383b35] text-sm text-[#667085] dark:text-[#a9aaa2]">

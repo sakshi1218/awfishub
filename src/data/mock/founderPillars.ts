@@ -99,10 +99,10 @@ export const FOUNDER_PILLARS: Record<string, CompanyPillar> = {
     director: {
       id: 'AWF-EMP-002',
       name: 'Anchal Agawane',
-      role: 'Director of Education',
+      role: 'Education Director',
       department: 'Academic & Training Division',
       email: 'anchal.agawane@awfishub.in',
-      phone: '+91 98230 44521',
+      phone: '+91 98220 11002',
       avatar: 'AA',
       bio: 'Leading all educational curriculums, faculty development programs, institutional partnerships, and student placement training pipelines across campus hubs.',
       responsibilities: [
@@ -355,10 +355,10 @@ export const FOUNDER_PILLARS: Record<string, CompanyPillar> = {
     director: {
       id: 'AWF-EMP-004',
       name: 'Shubham Jadhav',
-      role: 'Director of Technology & Accounts',
-      department: 'Technical Engineering & Commercial IT',
-      email: 'shubham.jadhav@awfishub.in',
-      phone: '+91 99870 11928',
+      role: 'Director — Technical Team & Accounts Handler',
+      department: 'Technical Team & Accounts Directorate',
+      email: 'shubham.jadhav@mindlyft.in',
+      phone: '+91 98220 11004',
       avatar: 'SJ',
       bio: 'Directing full-cycle enterprise software development, proprietary AI agent pipelines, cloud infrastructure scalability, and technology revenue delivery.',
       responsibilities: [
