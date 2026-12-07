@@ -1,0 +1,71 @@
+'use client';
+
+import { useState } from 'react';
+import { ArrowUpRight, BookOpen } from 'lucide-react';
+import TechnicalInfoDialog, { type TechnicalInfoItem } from '@/components/technical/TechnicalInfoDialog';
+
+const documents: TechnicalInfoItem[] = [
+  {
+    title: 'CalibiUpx — Placement Assessment Software',
+    preview: 'A sample platform for creating online assessments that measure student skills and placement readiness.',
+    details: [
+      { label: 'Technology stack', value: 'Next.js, TypeScript, PostgreSQL' },
+      { label: 'Overview', value: 'A sample platform for creating online assessments that measure student skills and placement readiness.' },
+      { label: 'Main functionality', value: 'Test creation, timed assessments, automatic scoring, and performance summaries.' },
+      { label: 'Technical notes', value: 'Example structure separates assessment setup, test delivery, and results.' },
+    ],
+  },
+  {
+    title: 'Emellos — Email Campaigning & Newsletter Marketing Software',
+    preview: 'A sample service for designing newsletters and sending campaigns to subscriber lists.',
+    details: [
+      { label: 'Technology stack', value: 'React, Node.js, PostgreSQL' },
+      { label: 'Overview', value: 'A sample service for designing newsletters and sending campaigns to subscriber lists.' },
+      { label: 'Main functionality', value: 'Newsletter editing, subscriber management, campaign scheduling, and delivery analytics.' },
+      { label: 'Technical notes', value: 'Example structure groups campaign content, recipients, and delivery results.' },
+    ],
+  },
+  {
+    title: 'Awficio — Human Resource Management System',
+    preview: 'A sample system for keeping employee records and handling everyday HR work.',
+    details: [
+      { label: 'Technology stack', value: 'Next.js, TypeScript, PostgreSQL' },
+      { label: 'Overview', value: 'A sample system for keeping employee records and handling everyday HR work.' },
+      { label: 'Main functionality', value: 'Employee profiles, attendance, leave, onboarding, and employee self-service.' },
+      { label: 'Technical notes', value: 'Example structure organizes employee information and HR workflows by function.' },
+    ],
+  },
+];
+
+export default function TechnicalDocumentationContent() {
+  const [selectedDocument, setSelectedDocument] = useState<TechnicalInfoItem | null>(null);
+
+  return (
+    <section aria-label="Technical documentation">
+      <div className="grid items-stretch gap-4 md:grid-cols-2 2xl:grid-cols-3">
+        {documents.map((document) => (
+          <button
+            key={document.title}
+            type="button"
+            onClick={() => setSelectedDocument(document)}
+            aria-haspopup="dialog"
+            className="dashboard-liquid-glass technical-glass-card group flex h-full flex-col rounded-2xl border p-5 text-left shadow-sm transition hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 border-border bg-surface hover:border-accent/30 dark:focus-visible:ring-offset-surface sm:p-6"
+          >
+            <span className="flex w-full items-start justify-between gap-3 border-b pb-3 border-border">
+              <span className="text-base font-semibold leading-6 text-text">{document.title}</span>
+              <BookOpen className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
+            </span>
+            <span className="mt-3 text-sm leading-6 text-text">{document.preview}</span>
+            <span className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-accent group-hover:text-accent">
+              View documentation <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </span>
+          </button>
+        ))}
+      </div>
+
+      {selectedDocument && (
+        <TechnicalInfoDialog item={selectedDocument} onClose={() => setSelectedDocument(null)} />
+      )}
+    </section>
+  );
+}

@@ -1,0 +1,4 @@
+export const techPanelClass = 'rounded-2xl border shadow-sm border-border bg-surface';
+export const techPrimaryButtonClass = 'inline-flex items-center justify-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-xs font-semibold text-accent-contrast shadow-sm transition hover:bg-accent/90 focus:outline-none focus:ring-2 focus:ring-accent focus:ring-offset-2 dark:focus:ring-offset-surface';
+export const techSecondaryButtonClass = 'inline-flex items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-xs font-semibold transition focus:outline-none focus:ring-2 focus:ring-accent focus:ring-offset-2 border-border bg-surface text-text hover:border-accent/30 hover:bg-accent-soft dark:focus:ring-offset-surface';
+export const techInputClass = 'w-full rounded-xl border px-3 py-2.5 text-sm outline-none transition focus:ring-2 border-border bg-surface text-text placeholder:text-muted focus:border-accent focus:ring-accent/30';

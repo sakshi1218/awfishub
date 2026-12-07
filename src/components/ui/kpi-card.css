@@ -1,0 +1,66 @@
+/* Shared KPI card behaviour (Media overview + Social Media insights). */
+.kpi-card {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  transition: transform 200ms ease-out, border-color 200ms ease-out;
+}
+
+.kpi-card:hover,
+.kpi-card[data-highlighted],
+.kpi-card-has-hit:focus-within {
+  transform: translateY(-2px);
+  border-color: rgb(var(--primary-rgb) / 45%);
+}
+
+/* Cards whose click target is an overlay button show the focus ring on the card itself. */
+.kpi-card-has-hit:has(.kpi-card-hit:focus-visible) {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.kpi-card-icon {
+  display: inline-flex;
+  transition: transform 200ms ease-out, color 200ms ease-out;
+}
+
+.kpi-card:hover .kpi-card-icon {
+  transform: scale(1.08);
+  color: var(--primary);
+}
+
+/* Soft spotlight that follows the cursor (--spot-x/--spot-y set on pointermove). */
+.kpi-card-spotlight::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: radial-gradient(220px circle at var(--spot-x, 50%) var(--spot-y, 50%), rgb(var(--primary-rgb) / 8%), transparent 70%);
+  content: "";
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 200ms ease-out;
+}
+
+.kpi-card-spotlight:hover::before {
+  opacity: 1;
+}
+
+.kpi-ring-arc {
+  transition: stroke 250ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kpi-card,
+  .kpi-card:hover,
+  .kpi-card[data-highlighted],
+  .kpi-card-has-hit:focus-within,
+  .kpi-card-icon,
+  .kpi-card:hover .kpi-card-icon {
+    transform: none !important;
+    transition: none !important;
+  }
+
+  .kpi-card-spotlight::before {
+    display: none;
+  }
+}
