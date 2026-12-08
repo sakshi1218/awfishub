@@ -3,6 +3,7 @@ import { promisify } from 'node:util';
 import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
+import { authorizeTds, RBAC_FOUNDER_SQL, TDS_SUBJECT_SQL, type TdsPermission, type TdsSubject } from '@/lib/tds-authz';
 
 const scrypt = promisify(scryptCallback);
 const COOKIE = 'tds_session';
@@ -33,26 +34,41 @@ export function isSameOrigin(request: Request) {
   try { return new URL(origin).host === new URL(request.url).host; } catch { return false; }
 }
 
+// The legacy Employee.role column is deliberately NOT selected: TDS authorization never reads it (Phase 8.3).
 export async function getTdsActor() {
   const token = cookies().get(COOKIE)?.value;
   if (!token) return null;
   const session = await prisma.tdsSession.findUnique({
     where: { tokenHash: hashToken(token) },
-    include: { employee: { select: { id: true, employeeId: true, name: true, email: true, role: true, status: true } } },
+    include: { employee: { select: { id: true, employeeId: true, name: true, email: true, status: true } } },
   });
   if (!session || session.expiresAt <= new Date() || session.employee.status !== 'ACTIVE') return null;
   return { employee: session.employee, sessionId: session.id };
 }
 
-export async function requireTdsPermission(permission: 'VIEW' | 'MANAGE' | 'ADMIN') {
-  const actor = await getTdsActor();
-  if (!actor) return { response: NextResponse.json({ error: 'Authentication required.' }, { status: 401 }) };
-  if (actor.employee.role === 'FOUNDER') return { actor };
-  if (permission === 'ADMIN') return { response: NextResponse.json({ error: 'Forbidden.' }, { status: 403 }) };
-  const access = await prisma.tdsAccess.findUnique({ where: { employeeId: actor.employee.id } });
-  const allowed = access && (access.permission === 'MANAGE' || (permission === 'VIEW' && access.permission === 'VIEW'));
-  if (!allowed) return { response: NextResponse.json({ error: 'Forbidden.' }, { status: 403 }) };
-  return { actor };
+/** Fresh RBAC Founder flag + explicit TDS grant for one employee (null: no such employee). */
+export async function loadTdsSubject(employeeId: string): Promise<TdsSubject | null> {
+  const rows = await prisma.$queryRawUnsafe<TdsSubject[]>(TDS_SUBJECT_SQL, employeeId);
+  return rows[0] ?? null;
+}
+
+/** RBAC Founder check (active FOUNDER role assignment), never the legacy Employee.role column. */
+export async function isRbacFounder(employeeId: string): Promise<boolean> {
+  const rows = await prisma.$queryRawUnsafe<{ isFounder: boolean }[]>(RBAC_FOUNDER_SQL, employeeId);
+  return rows[0]?.isFounder === true;
+}
+
+const tdsDeps = { getActor: getTdsActor, loadSubject: loadTdsSubject };
+
+/** The TDS session's effective level for the session route (fails closed like requireTdsPermission). */
+export async function resolveTdsSession() {
+  return authorizeTds(tdsDeps, 'VIEW');
+}
+
+export async function requireTdsPermission(permission: TdsPermission) {
+  const decision = await authorizeTds(tdsDeps, permission);
+  if (!decision.ok) return { response: NextResponse.json({ error: decision.error }, { status: decision.status, headers: { 'Cache-Control': 'no-store' } }) };
+  return { actor: decision.actor, level: decision.level };
 }
 
 export async function createTdsSession(employeeId: string) {

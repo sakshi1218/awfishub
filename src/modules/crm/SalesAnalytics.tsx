@@ -32,7 +32,7 @@ import {
   mockSalesFollowUps,
 } from '@/data/mock/salesCRM';
 
-const PIE_COLORS = ['#7c3aed', '#d946ef', '#2563eb', '#059669', '#d97706', '#e11d48'];
+const PIE_COLORS = ['var(--chart-accent)', '#d946ef', '#2563eb', '#059669', '#d97706', '#e11d48'];
 
 export default function SalesAnalytics() {
   const [employeeFilter, setEmployeeFilter] = useState<string>('All');
@@ -202,7 +202,7 @@ export default function SalesAnalytics() {
                 <XAxis dataKey="month" tick={{ fontSize: 11 }} />
                 <YAxis tick={{ fontSize: 11 }} allowDecimals={false} />
                 <Tooltip />
-                <Bar dataKey="visits" fill="#7c3aed" radius={[6, 6, 0, 0]} />
+                <Bar dataKey="visits" fill="var(--chart-accent)" radius={[6, 6, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>

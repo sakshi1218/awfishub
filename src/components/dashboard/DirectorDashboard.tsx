@@ -74,17 +74,17 @@ export default function DirectorDashboard() {
   return (
     <div className="space-y-6">
       {/* Banner */}
-      <div className="rounded-2xl p-6 bg-gradient-to-r from-violet-700 via-pink-600 to-blue-600 text-white border border-purple-400/30 shadow-lg shadow-purple-600/20 flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="rounded-3xl border border-[#30332e] bg-[#20231f] p-6 text-white shadow-[0_12px_32px_rgba(25,29,18,0.14)] flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-white/20 text-white border border-white/30">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-white/10 text-white border border-white/15">
             <ShieldCheck className="w-3.5 h-3.5" /> Isolated Director Dashboard
           </span>
           <h1 className="text-2xl font-black mt-1.5">{currentEmployee.name}</h1>
-          <p className="text-xs text-purple-100 mt-1">
+          <p className="text-xs text-white/65 mt-1">
             {currentEmployee.designation} • Authorized Team Scope: {allowedDepts.join(', ')}
           </p>
         </div>
-        <Link href="/tasks" className="px-3.5 py-2 rounded-xl bg-white text-violet-700 hover:bg-purple-50 text-xs font-bold flex items-center gap-1.5 w-fit shadow-sm">
+        <Link href="/tasks" className="px-3.5 py-2 rounded-xl bg-primary text-primary-foreground hover:bg-[#b5e137] text-xs font-semibold flex items-center gap-1.5 w-fit shadow-sm">
           Assign Multi-Director Task <ArrowUpRight className="w-4 h-4" />
         </Link>
       </div>

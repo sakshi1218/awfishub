@@ -21,21 +21,21 @@ export default function OrganizationPage() {
   const interns = employees.filter((e) => e.role === 'INTERN');
 
   return (
-    <div className="space-y-6">
+    <div className="organization-workspace space-y-6">
       <PageHeader
         title="Organization Structure & Hierarchy"
         subtitle="Chairperson → Director → Operation Head → Department / Team Lead → Team Members → Interns"
         icon={GitFork}
         badge={`${employees.length} Members • 8 Permanent Departments`}
         actions={
-          <div className="flex bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700">
+          <div className="flex bg-slate-100 dark:bg-muted p-1 rounded-xl border border-slate-200 dark:border-slate-700">
             {(['HIERARCHY', 'DEPARTMENT', 'DIRECTORY'] as const).map((m) => (
               <button
                 key={m}
                 onClick={() => setViewMode(m)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
                   viewMode === m
-                    ? 'bg-white dark:bg-slate-900 text-blue-600 shadow-sm'
+                    ? 'bg-white dark:bg-card text-primary shadow-sm'
                     : 'text-slate-500'
                 }`}
               >
@@ -47,7 +47,7 @@ export default function OrganizationPage() {
       />
 
       {viewMode === 'HIERARCHY' && (
-        <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm overflow-x-auto">
+        <div className="p-6 rounded-2xl bg-white dark:bg-card border border-slate-200 dark:border-slate-800 shadow-sm overflow-x-auto">
           <div className="min-w-[780px] space-y-6">
             {chairperson && (
               <div className="flex flex-col items-center">
@@ -104,16 +104,16 @@ export default function OrganizationPage() {
             )}
 
             <div>
-              <span className="text-[10px] font-bold uppercase text-blue-600 block text-center mb-2">Level 4 • Department & Team Leads</span>
+              <span className="text-[10px] font-bold uppercase text-primary block text-center mb-2">Level 4 • Department & Team Leads</span>
               <div className="grid grid-cols-2 md:grid-cols-6 gap-2.5">
                 {leads.map((l) => (
                   <button
                     key={l.id}
                     onClick={() => setSelectedEmp(l)}
-                    className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 text-center hover:border-blue-400"
+                    className="p-3 rounded-xl bg-slate-50 dark:bg-muted/50 border border-slate-200 dark:border-slate-700 text-center hover:border-blue-400"
                   >
                     <p className="font-bold text-xs text-slate-900 dark:text-white truncate">{l.name}</p>
-                    <p className="text-[10px] text-blue-600 font-semibold truncate">{l.department}</p>
+                    <p className="text-[10px] text-primary font-semibold truncate">{l.department}</p>
                     <p className="text-[9px] font-mono text-slate-400">{l.permanentId}</p>
                   </button>
                 ))}
@@ -121,14 +121,14 @@ export default function OrganizationPage() {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
-              <div className="p-4 rounded-xl bg-slate-50/60 dark:bg-slate-800/30 border border-slate-200 dark:border-slate-800">
+              <div className="p-4 rounded-xl bg-slate-50/60 dark:bg-muted/30 border border-slate-200 dark:border-slate-800">
                 <span className="text-[10px] font-bold uppercase text-emerald-600 block mb-2">Level 5 • Faculty & Staff Members</span>
                 <div className="space-y-2">
                   {members.map((m) => (
                     <button
                       key={m.id}
                       onClick={() => setSelectedEmp(m)}
-                      className="w-full p-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 flex justify-between items-center text-left hover:border-emerald-400"
+                      className="w-full p-2.5 rounded-lg bg-white dark:bg-card border border-slate-200 dark:border-slate-700 flex justify-between items-center text-left hover:border-emerald-400"
                     >
                       <div>
                         <p className="text-xs font-bold text-slate-900 dark:text-white">{m.name}</p>
@@ -140,14 +140,14 @@ export default function OrganizationPage() {
                 </div>
               </div>
 
-              <div className="p-4 rounded-xl bg-slate-50/60 dark:bg-slate-800/30 border border-slate-200 dark:border-slate-800">
+              <div className="p-4 rounded-xl bg-slate-50/60 dark:bg-muted/30 border border-slate-200 dark:border-slate-800">
                 <span className="text-[10px] font-bold uppercase text-teal-600 block mb-2">Level 6 • Interns</span>
                 <div className="space-y-2">
                   {interns.map((i) => (
                     <button
                       key={i.id}
                       onClick={() => setSelectedEmp(i)}
-                      className="w-full p-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 flex justify-between items-center text-left hover:border-teal-400"
+                      className="w-full p-2.5 rounded-lg bg-white dark:bg-card border border-slate-200 dark:border-slate-700 flex justify-between items-center text-left hover:border-teal-400"
                     >
                       <div>
                         <p className="text-xs font-bold text-slate-900 dark:text-white">{i.name}</p>
@@ -168,10 +168,10 @@ export default function OrganizationPage() {
           {PERMANENT_DEPARTMENTS.map((dept) => {
             const deptMembers = employees.filter((e) => e.department === dept.name);
             return (
-              <div key={dept.id} className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
+              <div key={dept.id} className="p-4 rounded-2xl bg-white dark:bg-card border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
                 <div className="flex justify-between items-start">
                   <div>
-                    <span className="text-[10px] font-mono text-blue-600 font-bold">{dept.code}</span>
+                    <span className="text-[10px] font-mono text-primary font-bold">{dept.code}</span>
                     <h3 className="text-sm font-bold text-slate-900 dark:text-white">{dept.name}</h3>
                   </div>
                   <StatusBadge label={`${deptMembers.length} Staff`} variant="info" />
@@ -201,7 +201,7 @@ export default function OrganizationPage() {
             <div
               key={emp.id}
               onClick={() => setSelectedEmp(emp)}
-              className="cursor-pointer p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-blue-400 shadow-sm flex items-start gap-3"
+              className="cursor-pointer p-4 rounded-2xl bg-white dark:bg-card border border-slate-200 dark:border-slate-800 hover:border-blue-400 shadow-sm flex items-start gap-3"
             >
               <div className={`w-10 h-10 rounded-xl ${emp.avatarColor} text-white font-bold flex items-center justify-center text-xs shrink-0`}>
                 {emp.avatarInitials}
@@ -211,7 +211,7 @@ export default function OrganizationPage() {
                   <p className="text-xs font-bold text-slate-900 dark:text-white truncate">{emp.name}</p>
                   <StatusBadge label={emp.employmentStatus} variant={emp.employmentStatus === 'Active' ? 'success' : 'warning'} />
                 </div>
-                <p className="text-[11px] text-blue-600 font-semibold truncate">{emp.designation}</p>
+                <p className="text-[11px] text-primary font-semibold truncate">{emp.designation}</p>
                 <p className="text-[10px] text-slate-400 mt-1">{emp.department} • Reports to {emp.reportingManagerName}</p>
               </div>
             </div>
@@ -222,7 +222,7 @@ export default function OrganizationPage() {
       {/* Profile Drawer */}
       {selectedEmp && (
         <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/50 backdrop-blur-sm">
-          <div className="w-full max-w-md bg-white dark:bg-slate-900 h-full p-6 overflow-y-auto shadow-2xl border-l border-slate-200 dark:border-slate-800">
+          <div className="w-full max-w-md bg-white dark:bg-card h-full p-6 overflow-y-auto shadow-2xl border-l border-slate-200 dark:border-slate-800">
             <div className="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-slate-800">
               <div className="flex items-center gap-3">
                 <div className={`w-12 h-12 rounded-2xl ${selectedEmp.avatarColor} text-white font-black flex items-center justify-center`}>
@@ -230,7 +230,7 @@ export default function OrganizationPage() {
                 </div>
                 <div>
                   <h3 className="text-base font-bold text-slate-900 dark:text-white">{selectedEmp.name}</h3>
-                  <p className="text-xs text-blue-600 font-semibold">{selectedEmp.designation}</p>
+                  <p className="text-xs text-primary font-semibold">{selectedEmp.designation}</p>
                   <p className="text-[10px] font-mono text-slate-400">{selectedEmp.permanentId} • {selectedEmp.roleSeatId}</p>
                 </div>
               </div>
@@ -241,7 +241,7 @@ export default function OrganizationPage() {
 
             <div className="py-4 space-y-3 text-xs">
               <p className="text-slate-600 dark:text-slate-300">{selectedEmp.bio}</p>
-              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 space-y-2">
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-muted/50 space-y-2">
                 <p className="flex items-center gap-2"><Mail className="w-3.5 h-3.5 text-slate-400" /> {selectedEmp.email}</p>
                 <p className="flex items-center gap-2"><Phone className="w-3.5 h-3.5 text-slate-400" /> {selectedEmp.phone}</p>
                 <p className="flex items-center gap-2"><Building2 className="w-3.5 h-3.5 text-slate-400" /> {selectedEmp.department} ({selectedEmp.team})</p>
@@ -260,7 +260,7 @@ export default function OrganizationPage() {
                 switchEmployee(selectedEmp.id);
                 setSelectedEmp(null);
               }}
-              className="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold flex items-center justify-center gap-1.5"
+              className="w-full py-2.5 rounded-xl bg-primary hover:bg-primary/90 text-white text-xs font-bold flex items-center justify-center gap-1.5"
             >
               <ShieldCheck className="w-4 h-4" /> Preview Platform as {selectedEmp.name}
             </button>

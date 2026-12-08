@@ -281,6 +281,7 @@ const MODULE_ROUTE_RULES: { prefix: string; modules: PermissionModule[] }[] = [
   { prefix: '/open-market', modules: ['Sales'] },
   { prefix: '/campaigns', modules: ['Sales'] },
   { prefix: '/placement-drives', modules: ['Sales'] },
+  { prefix: '/fdp-sessions', modules: ['Sales'] },
   { prefix: '/technical', modules: ['Technical Team'] },
   { prefix: '/accounts', modules: ['Accounts'] },
   { prefix: '/hr', modules: ['HR'] },

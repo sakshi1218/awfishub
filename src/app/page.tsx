@@ -3,6 +3,9 @@
 import dynamic from 'next/dynamic';
 import React from 'react';
 import { useApp } from '@/context/AppContext';
+import { useAuth } from '@/context/AuthContext';
+import { useDashboardPresentation } from '@/context/useDashboardPresentation';
+import DashboardAccessState from '@/components/dashboard/DashboardAccessState';
 import FounderDashboard from '@/modules/founder-dashboard/FounderDashboard';
 import DirectorDashboard from '@/components/dashboard/DirectorDashboard';
 import OperationHeadDashboard from '@/components/dashboard/OperationHeadDashboard';
@@ -17,9 +20,30 @@ const AdminDashboard = dynamic(
   { ssr: false }
 );
 
+// M14: the real /api/me identity chooses the dashboard through verified mappings only. A demo persona is used
+// solely while a signed-in user has explicitly opened the demo preview; it is never a fallback.
 export default function MasterDashboardPage() {
   const { currentRole, currentEmployee } = useApp();
+  const { refresh } = useAuth();
+  const { mode, resolution } = useDashboardPresentation();
 
+  if (mode === 'real') {
+    if (resolution.kind === 'mapped' && resolution.dashboard === 'FOUNDER') {
+      return <FounderDashboard />;
+    }
+    if (resolution.kind === 'mapped') {
+      return <DashboardAccessState kind="unsupported" roles={[]} />;
+    }
+    return (
+      <DashboardAccessState
+        kind={resolution.kind}
+        roles={resolution.kind === 'unsupported' ? resolution.roles : undefined}
+        onRetry={() => void refresh()}
+      />
+    );
+  }
+
+  // Demo preview (mock data only).
   if (currentEmployee.id === 'ADMIN-001') {
     return <AdminDashboard />;
   }
@@ -42,13 +66,18 @@ export default function MasterDashboardPage() {
       case 'INTERN':
         return <InternDashboard />;
       default:
-        return <DirectorDashboard />;
+        return null;
     }
   };
 
+  const roleOverview = renderRoleOverview();
+  if (!roleOverview) {
+    return <DashboardAccessState kind="unsupported" roles={[currentRole]} />;
+  }
+
   return (
     <div className="space-y-8">
-      {renderRoleOverview()}
+      {roleOverview}
       {currentRole !== 'STAFF' && <DashboardModuleLauncher />}
     </div>
   );

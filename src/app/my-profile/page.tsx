@@ -6,7 +6,7 @@ import { useApp } from '@/context/AppContext';
 import { PageHeader } from '@/components/shared/PageHeader';
 
 export default function MyProfilePage() {
-  const { currentEmployee, updateEmployee } = useApp();
+  const { currentEmployee, updateEmployee, demoPreview } = useApp();
   const [email, setEmail] = useState(currentEmployee.email);
   const [phone, setPhone] = useState(currentEmployee.phone);
   const [bio, setBio] = useState(currentEmployee.bio);
@@ -24,7 +24,8 @@ export default function MyProfilePage() {
     setSaved(true);
   };
 
-  if (currentEmployee.role !== 'STAFF') {
+  // M14: the profile shown here is a demo persona's, so it appears only inside an active demo preview.
+  if (!demoPreview || currentEmployee.role !== 'STAFF') {
     return <p className="rounded-2xl border border-slate-200 bg-white p-6 text-sm text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">My Profile is available in the Staff role preview.</p>;
   }
 

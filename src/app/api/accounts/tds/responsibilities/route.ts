@@ -30,7 +30,7 @@ export async function GET(request: Request) {
       deducteeCategory: category, financialYear, quarter,
       ...(filingStatus === 'OVERDUE' ? { status: { not: 'FILED' } } : {}),
       ...(assignedAt ? { assignedAt } : {}), ...(dueDate || filingStatus === 'OVERDUE' ? { dueDate: dueDateFilter } : {}), ...(filingDate ? { filingDate } : {}),
-      ...(q ? { OR: [{ assignedTo: { name: { contains: q } } }, { assignedTo: { employeeId: { contains: q } } }, { deducteeName: { contains: q } }, { deducteeReference: { contains: q } }, { deducteeEmployee: { employeeId: { contains: q } } }, { deducteeCollege: { code: { contains: q } } }] } : {}),
+      ...(q ? { OR: [{ assignedTo: { name: { contains: q, mode: 'insensitive' as const } } }, { assignedTo: { employeeId: { contains: q, mode: 'insensitive' as const } } }, { deducteeName: { contains: q, mode: 'insensitive' as const } }, { deducteeReference: { contains: q, mode: 'insensitive' as const } }, { deducteeEmployee: { employeeId: { contains: q, mode: 'insensitive' as const } } }, { deducteeCollege: { code: { contains: q, mode: 'insensitive' as const } } }] } : {}),
     };
     const records = await prisma.tdsFiling.findMany({
       where,
@@ -42,7 +42,7 @@ export async function GET(request: Request) {
       orderBy: [{ dueDate: 'asc' }, { assignedAt: 'asc' }, { updatedAt: 'desc' }],
     });
     const now = new Date();
-    const mapped = records.map((record) => ({ ...record, filingStatus: record.status !== 'FILED' && record.dueDate && record.dueDate < now ? 'OVERDUE' : record.status }));
+    const mapped = records.map((record) => ({ ...record, tdsAmount: Number(record.tdsAmount), filingStatus: record.status !== 'FILED' && record.dueDate && record.dueDate < now ? 'OVERDUE' : record.status }));
     const [total, assigned, inProgress, completed, unassigned, overdue] = await Promise.all([
       prisma.tdsFiling.count(),
       prisma.tdsFiling.count({ where: { assignedToId: { not: null } } }),

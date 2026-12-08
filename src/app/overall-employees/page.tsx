@@ -75,7 +75,7 @@ export default function OverallEmployeesPage() {
   const selectedEmployee = DEMO_OVERALL_EMPLOYEES.find((employee) => employee.id === selectedEmployeeId);
 
   return (
-    <div className="space-y-5">
+    <div className="overall-employees space-y-5">
       <PageHeader
         title="MindLyft Employee"
         subtitle="Independent company-wide demo directory, separate from Education employee records."
@@ -88,14 +88,14 @@ export default function OverallEmployeesPage() {
           { label: 'Total employees', value: DEMO_OVERALL_EMPLOYEES.length, detail: 'In this demo directory', icon: Users },
           { label: 'Active employees', value: activeCount, detail: 'Currently active', icon: Building2 },
         ].map(({ label, value, detail, icon: Icon }) => (
-          <div key={label} className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-violet-50 text-violet-600 dark:bg-violet-950/40 dark:text-violet-300">
+          <div key={label} className="flex items-center gap-3 rounded-2xl border border-border bg-card p-4 shadow-sm">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/15 text-[#536d19] dark:text-[#d9f8a0]">
               <Icon className="h-5 w-5" />
             </span>
             <div>
-              <p className="text-[11px] font-semibold text-slate-500">{label}</p>
+              <p className="text-sm font-semibold text-slate-600 dark:text-slate-300">{label}</p>
               <p className="text-xl font-black text-slate-900 dark:text-white">{value}</p>
-              <p className="text-[10px] text-slate-400">{detail}</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">{detail}</p>
             </div>
           </div>
         ))}
@@ -104,13 +104,13 @@ export default function OverallEmployeesPage() {
       <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-sm font-bold text-slate-900 dark:text-white">Company directory</h2>
-            <p className="mt-1 text-xs text-slate-500">
+            <h2 className="text-lg font-bold text-slate-900 dark:text-white">Company directory</h2>
+            <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
               Showing {filteredEmployees.length} of {DEMO_OVERALL_EMPLOYEES.length} demo employees
             </p>
           </div>
           <div className="flex w-full flex-wrap gap-2 sm:w-auto">
-            <label className="flex min-w-56 flex-1 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs dark:border-slate-800 dark:bg-slate-900 sm:flex-none">
+            <label className="flex min-w-56 flex-1 items-center gap-2 rounded-xl border border-border bg-background px-3 py-2.5 text-sm sm:flex-none">
               <Search className="h-4 w-4 text-slate-400" />
               <span className="sr-only">Search employees</span>
               <input
@@ -125,7 +125,7 @@ export default function OverallEmployeesPage() {
               value={departmentFilter}
               onChange={(event) => setDepartmentFilter(event.target.value)}
               aria-label="Filter by department"
-              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs dark:border-slate-800 dark:bg-slate-900"
+              className="rounded-xl border border-border bg-background px-3 py-2.5 text-sm text-foreground"
             >
               <option value="ALL">All departments</option>
               {departments.map((department) => (
@@ -135,10 +135,10 @@ export default function OverallEmployeesPage() {
           </div>
         </div>
 
-        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[760px] text-left text-xs">
-              <thead className="bg-slate-50 text-[10px] font-bold uppercase text-slate-500 dark:bg-slate-800/60">
+            <table className="w-full min-w-[760px] text-left text-sm">
+              <thead className="bg-muted text-xs font-bold uppercase text-slate-600 dark:text-slate-300">
                 <tr>
                   <th className="px-5 py-3">Employee</th>
                   <th className="px-5 py-3">Department</th>
@@ -149,17 +149,17 @@ export default function OverallEmployeesPage() {
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                 {filteredEmployees.map((employee) => (
-                  <tr key={employee.id} onClick={() => setSelectedEmployeeId(employee.id)} className="cursor-pointer transition-colors hover:bg-violet-50/60 dark:hover:bg-violet-950/20">
-                    <td className="px-5 py-3.5">
-                      <button type="button" onClick={() => setSelectedEmployeeId(employee.id)} className="text-left font-bold text-slate-900 hover:text-violet-700 dark:text-white dark:hover:text-violet-300">{employee.name}</button>
-                      <button type="button" onClick={() => setSelectedEmployeeId(employee.id)} className="ml-2 text-[10px] font-semibold text-violet-600 hover:underline dark:text-violet-300">View profile</button>
-                      <p className="mt-0.5 text-[10px] text-slate-500">{employee.email}</p>
-                      <p className="mt-0.5 font-mono text-[10px] text-slate-400">{employee.id}</p>
+                  <tr key={employee.id} onClick={() => setSelectedEmployeeId(employee.id)} className="overall-employee-row cursor-pointer transition-colors">
+                    <td className="px-5 py-4">
+                      <button type="button" onClick={() => setSelectedEmployeeId(employee.id)} className="text-left font-bold text-slate-900 hover:text-[#536d19] dark:text-white dark:hover:text-[#d9f8a0]">{employee.name}</button>
+                      <button type="button" onClick={() => setSelectedEmployeeId(employee.id)} className="ml-2 text-xs font-semibold text-[#536d19] hover:underline dark:text-[#d9f8a0]">View profile</button>
+                      <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">{employee.email}</p>
+                      <p className="mt-1 font-mono text-xs text-slate-500 dark:text-slate-400">{employee.id}</p>
                     </td>
-                    <td className="px-5 py-3.5 font-semibold text-slate-700 dark:text-slate-200">{employee.department}</td>
-                    <td className="px-5 py-3.5 text-slate-600 dark:text-slate-300">{employee.title}</td>
-                    <td className="px-5 py-3.5 text-slate-600 dark:text-slate-300">{employee.location}</td>
-                    <td className="px-5 py-3.5">
+                    <td className="px-5 py-4 font-semibold text-slate-800 dark:text-slate-100">{employee.department}</td>
+                    <td className="px-5 py-4 text-slate-700 dark:text-slate-200">{employee.title}</td>
+                    <td className="px-5 py-4 text-slate-700 dark:text-slate-200">{employee.location}</td>
+                    <td className="px-5 py-4">
                       <StatusBadge label={employee.status} variant={statusVariant[employee.status]} />
                     </td>
                   </tr>
@@ -183,7 +183,7 @@ export default function OverallEmployeesPage() {
             <h2 className="text-sm font-bold text-slate-900 dark:text-white">Daily activity history</h2>
             <p className="mt-1 text-xs text-slate-500">Review independent demo activity records by date.</p>
           </div>
-          <label className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs dark:border-slate-800 dark:bg-slate-900">
+          <label className="flex items-center gap-2 rounded-xl border border-border bg-background px-3 py-2 text-xs">
             <CalendarDays className="h-4 w-4 text-slate-400" />
             <span className="sr-only">Select activity date</span>
             <input
@@ -195,7 +195,7 @@ export default function OverallEmployeesPage() {
           </label>
         </div>
 
-        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
           {dailyActivities.length > 0 ? (
             <div className="divide-y divide-slate-100 dark:divide-slate-800">
               {dailyActivities.map((entry) => (
@@ -228,8 +228,8 @@ export default function OverallEmployeesPage() {
               onClick={() => setSelectedActivityDate(date)}
               className={`rounded-lg border px-2.5 py-1.5 text-[10px] font-semibold ${
                 selectedActivityDate === date
-                  ? 'border-violet-300 bg-violet-50 text-violet-700 dark:border-violet-800 dark:bg-violet-950/40 dark:text-violet-300'
-                  : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300'
+                  ? 'border-primary/50 bg-primary/15 text-foreground'
+                  : 'border-border bg-background text-muted-foreground hover:bg-muted'
               }`}
             >
               {new Date(`${date}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
@@ -244,12 +244,12 @@ export default function OverallEmployeesPage() {
 
 function EmployeeProfileModal({ employee, onClose }: { employee: OverallEmployee; onClose: () => void }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm" onMouseDown={onClose}>
-      <div role="dialog" aria-modal="true" aria-labelledby="employee-profile-title" className="max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-2xl border border-slate-200 bg-slate-50 p-5 shadow-2xl dark:border-slate-700 dark:bg-slate-950" onMouseDown={(event) => event.stopPropagation()}>
-        <div className="mb-5 flex items-start justify-between gap-4"><div><p className="text-[10px] font-bold uppercase tracking-wide text-violet-600">Employee profile</p><h2 id="employee-profile-title" className="mt-1 text-xl font-black text-slate-900 dark:text-white">{employee.name}</h2><p className="text-xs text-slate-500">{employee.email}</p></div><button type="button" onClick={onClose} className="rounded-lg px-3 py-1.5 text-xs font-bold text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-800">Close</button></div>
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3"><section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900 lg:col-span-2"><div className="grid grid-cols-2 gap-4">{[['Department', employee.department], ['Role', employee.title], ['Reporting manager', 'Not assigned'], ['Joining date', 'Not provided'], ['Status', employee.status.toUpperCase()], ['Location', employee.location]].map(([label, value]) => <div key={label}><p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">{label}</p><p className="mt-1 text-sm font-semibold text-slate-900 dark:text-white">{value}</p></div>)}</div></section><section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"><h3 className="text-sm font-bold">Workload</h3><p className="mt-3 text-3xl font-black text-violet-600">0%</p><p className="text-xs text-slate-500">0 open tasks</p><div className="mt-4 border-t border-slate-100 pt-4 dark:border-slate-800"><p className="text-[10px] font-bold uppercase text-slate-400">Attendance</p><p className="mt-1 text-lg font-bold">0%</p><p className="text-xs text-slate-500">0 report days logged</p></div></section></div>
-        <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">{[['Leave balance', '18 days', 'of 18 annual days'], ['Last report', 'Not submitted', 'No report yet'], ['Manager approval', 'No report submitted', 'Manager: Not assigned'], ['Assets assigned', 'No company assets assigned.', 'Company property currently in custody.']].map(([title, body, note]) => <section key={title} className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"><h3 className="text-sm font-bold">{title}</h3><p className="mt-3 text-lg font-bold">{body}</p><p className="mt-1 text-xs text-slate-500">{note}</p></section>)}</div>
-        <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">{['Current tasks', 'Pending tasks', 'Leave history', 'Daily reports'].map((title) => <section key={title} className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"><h3 className="text-sm font-bold">{title}</h3><p className="mt-3 text-xs text-slate-500">No records available for this employee.</p></section>)}</div>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-sm" onMouseDown={onClose}>
+      <div role="dialog" aria-modal="true" aria-labelledby="employee-profile-title" className="max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-2xl border border-border bg-card p-5 text-card-foreground shadow-2xl" onMouseDown={(event) => event.stopPropagation()}>
+        <div className="mb-5 flex items-start justify-between gap-4"><div><p className="text-[10px] font-bold uppercase tracking-wide text-primary">Employee profile</p><h2 id="employee-profile-title" className="mt-1 text-xl font-black">{employee.name}</h2><p className="text-xs text-muted-foreground">{employee.email}</p></div><button type="button" onClick={onClose} className="rounded-lg px-3 py-1.5 text-xs font-bold text-muted-foreground hover:bg-muted">Close</button></div>
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3"><section className="rounded-2xl border border-border bg-background p-5 lg:col-span-2"><div className="grid grid-cols-2 gap-4">{[['Department', employee.department], ['Role', employee.title], ['Reporting manager', 'Not assigned'], ['Joining date', 'Not provided'], ['Status', employee.status.toUpperCase()], ['Location', employee.location]].map(([label, value]) => <div key={label}><p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">{label}</p><p className="mt-1 text-sm font-semibold">{value}</p></div>)}</div></section><section className="rounded-2xl border border-border bg-background p-5"><h3 className="text-sm font-bold">Workload</h3><p className="mt-3 text-3xl font-black text-primary">0%</p><p className="text-xs text-muted-foreground">0 open tasks</p><div className="mt-4 border-t border-border pt-4"><p className="text-[10px] font-bold uppercase text-muted-foreground">Attendance</p><p className="mt-1 text-lg font-bold">0%</p><p className="text-xs text-muted-foreground">0 report days logged</p></div></section></div>
+        <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">{[['Leave balance', '18 days', 'of 18 annual days'], ['Last report', 'Not submitted', 'No report yet'], ['Manager approval', 'No report submitted', 'Manager: Not assigned'], ['Assets assigned', 'No company assets assigned.', 'Company property currently in custody.']].map(([title, body, note]) => <section key={title} className="rounded-2xl border border-border bg-background p-5"><h3 className="text-sm font-bold">{title}</h3><p className="mt-3 text-lg font-bold">{body}</p><p className="mt-1 text-xs text-muted-foreground">{note}</p></section>)}</div>
+        <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">{['Current tasks', 'Pending tasks', 'Leave history', 'Daily reports'].map((title) => <section key={title} className="rounded-2xl border border-border bg-background p-5"><h3 className="text-sm font-bold">{title}</h3><p className="mt-3 text-xs text-muted-foreground">No records available for this employee.</p></section>)}</div>
       </div>
     </div>
   );

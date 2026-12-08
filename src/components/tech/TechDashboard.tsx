@@ -69,7 +69,7 @@ const projectActivity = [
 
 const budgetBreakdown = [
   { name: 'Salaries', value: 150000, color: '#4f46e5' },
-  { name: 'Cloud / Hosting', value: 45000, color: '#7c3aed' },
+  { name: 'Cloud / Hosting', value: 45000, color: 'var(--chart-accent)' },
   { name: 'Tools & Licenses', value: 30000, color: '#a78bfa' },
   { name: 'Miscellaneous', value: 20000, color: '#cbd5e1' },
 ];
@@ -142,7 +142,7 @@ export default function TechDashboard() {
                   width={52}
                 />
                 <Tooltip contentStyle={chartTooltipStyle} formatter={(value) => [`₹${Number(value).toLocaleString('en-IN')}`, 'Expenditure']} />
-                <Line type="monotone" dataKey="amount" stroke="#7c3aed" strokeWidth={3} dot={{ r: 4, fill: '#7c3aed' }} activeDot={{ r: 6 }} />
+                <Line type="monotone" dataKey="amount" stroke="var(--chart-accent)" strokeWidth={3} dot={{ r: 4, fill: 'var(--chart-accent)' }} activeDot={{ r: 6 }} />
               </LineChart>
             </ResponsiveContainer>
           </div>
@@ -169,7 +169,7 @@ export default function TechDashboard() {
                 <XAxis dataKey="name" tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} />
                 <YAxis tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} />
                 <Tooltip contentStyle={chartTooltipStyle} />
-                <Bar dataKey="tasks" fill="#7c3aed" radius={[5, 5, 0, 0]} />
+                <Bar dataKey="tasks" fill="var(--chart-accent)" radius={[5, 5, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>

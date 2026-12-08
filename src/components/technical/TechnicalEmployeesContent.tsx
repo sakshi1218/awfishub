@@ -95,7 +95,7 @@ const demoTasks: DemoTask[] = [
         body: JSON.stringify({
           ...form,
           departmentId: selectedEmployee.departmentId,
-          assignedById: currentUser.id,
+          // The assigner is never sent from the browser: the server takes it from the verified session (Phase 8.3).
           assignedToId: selectedEmployee.id,
           startDate: new Date().toISOString(),
         }),
@@ -115,10 +115,10 @@ const demoTasks: DemoTask[] = [
     <section className="space-y-5" aria-label="Technical employees">
       {error && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-300">{error}</p>}
 
-      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+      <div className="technical-glass-card technical-matrix-surface overflow-hidden rounded-2xl border border-slate-200 bg-[#f1f5e9] shadow-sm dark:border-[#383b35] dark:bg-[#20221f]">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[780px] text-left text-sm">
-            <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:bg-slate-800/70 dark:text-slate-400">
+            <thead className="bg-[#e2ead5] text-sm uppercase tracking-wide text-slate-700 dark:bg-[#211d2b] dark:text-slate-200">
               <tr>
                 <th className="px-5 py-3.5 font-semibold">Employee</th>
                 <th className="px-5 py-3.5 font-semibold">Employee task</th>
@@ -126,7 +126,7 @@ const demoTasks: DemoTask[] = [
                 <th className="px-5 py-3.5 text-right font-semibold">Task assignment</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+            <tbody className="divide-y divide-slate-200 bg-[#f8faf4] dark:divide-[#30263a] dark:bg-[#20221f]">
               {loading ? (
                 <tr><td colSpan={4} className="px-5 py-12 text-center text-slate-500"><LoaderCircle className="mr-2 inline h-4 w-4 animate-spin" />Loading technical employees…</td></tr>
               ) : visibleEmployees.length === 0 ? (
@@ -146,23 +146,23 @@ const demoTasks: DemoTask[] = [
                         setDetailsEmployee(employee);
                       }
                     }}
-                    className={`align-top ${canOpenDetails ? 'cursor-pointer transition-colors active:bg-violet-100 focus:bg-violet-50/60 focus:outline-none dark:active:bg-violet-950/50 dark:focus:bg-violet-950/20' : ''}`}
+                    className={`align-top ${canOpenDetails ? 'cursor-pointer transition-colors active:bg-violet-100 focus:bg-violet-50/60 focus:outline-none dark:active:bg-violet-950/50 dark:focus:bg-violet-950/20 dark:hover:bg-violet-950/20' : ''}`}
                   >
                     <td className="px-5 py-4">
                       <div className="flex items-start gap-3">
-                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300"><UserRound className="h-4 w-4" /></span>
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-lime-100 text-lime-800 dark:bg-violet-950/60 dark:text-violet-300"><UserRound className="h-4 w-4" /></span>
                         <span className="min-w-0">
-                          <strong className="block font-semibold text-slate-900 dark:text-white">{employee.name}</strong>
-                          <button type="button" onClick={(event) => { event.stopPropagation(); setDetailsEmployee(employee); }} className="mt-1 text-xs font-medium text-violet-700 underline-offset-2 hover:underline focus:outline-none focus-visible:rounded focus-visible:ring-2 focus-visible:ring-violet-500 dark:text-violet-300">View profile</button>
+                          <strong className="block text-base font-semibold text-slate-900 dark:text-white">{employee.name}</strong>
+                          <button type="button" onClick={(event) => { event.stopPropagation(); setDetailsEmployee(employee); }} className="mt-1 text-sm font-medium text-lime-800 underline-offset-2 hover:underline focus:outline-none focus-visible:rounded focus-visible:ring-2 focus-visible:ring-lime-500 dark:text-lime-300">View profile</button>
                         </span>
                       </div>
                     </td>
                     <td className="max-w-sm px-5 py-4">
-                      <span className="inline-flex items-start gap-1.5 text-xs leading-5 text-slate-600 dark:text-slate-300"><ClipboardList className="mt-0.5 h-3.5 w-3.5 shrink-0" />{[...demoTasksForEmployee.map((task) => task.title), ...employeeTasks.slice(0, 3).map((task) => task.title)].join(', ') || demoTasks[index % demoTasks.length].title}</span>
+                      <span className="inline-flex items-start gap-1.5 text-base leading-6 text-slate-700 dark:text-slate-300"><ClipboardList className="mt-1 h-4 w-4 shrink-0" />{[...demoTasksForEmployee.map((task) => task.title), ...employeeTasks.slice(0, 3).map((task) => task.title)].join(', ') || demoTasks[index % demoTasks.length].title}</span>
                     </td>
-                    <td className="px-5 py-4 text-sm text-slate-600 dark:text-slate-300">{employee.responsibilities?.trim() || demoProjects[index % demoProjects.length]}</td>
+                    <td className="px-5 py-4 text-base leading-6 text-slate-700 dark:text-slate-300">{employee.responsibilities?.trim() || demoProjects[index % demoProjects.length]}</td>
                     <td className="px-5 py-4 text-right">
-                      <button type="button" disabled={!isFounder && !(employee.isDemo && !currentUser)} onClick={(event) => { event.stopPropagation(); setError(''); setSelectedEmployee(employee); }} className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 dark:focus:ring-offset-slate-900">Assign Task</button>
+                      <button type="button" disabled={!isFounder && !(employee.isDemo && !currentUser)} onClick={(event) => { event.stopPropagation(); setError(''); setSelectedEmployee(employee); }} className="inline-flex items-center justify-center gap-2 rounded-lg bg-lime-400 px-4 py-2.5 text-sm font-semibold text-slate-950 shadow-sm transition hover:bg-lime-300 focus:outline-none focus:ring-2 focus:ring-lime-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-[#c18cff] dark:text-[#21152b] dark:hover:bg-[#d0a6ff] dark:focus:ring-violet-400 dark:focus:ring-offset-slate-900">Assign Task</button>
                     </td>
                   </tr>
                 );
@@ -173,8 +173,8 @@ const demoTasks: DemoTask[] = [
       </div>
 
       {detailsEmployee && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4" onMouseDown={(event) => { if (event.target === event.currentTarget) setDetailsEmployee(null); }}>
-          <section role="dialog" aria-modal="true" aria-labelledby="employee-task-details-heading" className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-5 shadow-xl dark:border-slate-700 dark:bg-slate-900 sm:p-6">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-md" onMouseDown={(event) => { if (event.target === event.currentTarget) setDetailsEmployee(null); }}>
+          <section role="dialog" aria-modal="true" aria-labelledby="employee-task-details-heading" className="dashboard-liquid-glass technical-glass-card technical-glass-dialog w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-5 shadow-xl dark:border-slate-700 dark:bg-slate-900 sm:p-6">
             <div className="flex items-start justify-between gap-4">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wide text-violet-600 dark:text-violet-300">Employee profile</p>
@@ -225,8 +225,8 @@ const demoTasks: DemoTask[] = [
       )}
 
       {selectedEmployee && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4" onMouseDown={(event) => { if (event.target === event.currentTarget && !saving) setSelectedEmployee(null); }}>
-          <section role="dialog" aria-modal="true" aria-labelledby="assign-technical-task-heading" className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-5 shadow-xl dark:border-slate-700 dark:bg-slate-900 sm:p-6">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-md" onMouseDown={(event) => { if (event.target === event.currentTarget && !saving) setSelectedEmployee(null); }}>
+          <section role="dialog" aria-modal="true" aria-labelledby="assign-technical-task-heading" className="dashboard-liquid-glass technical-glass-card technical-glass-dialog w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-5 shadow-xl dark:border-slate-700 dark:bg-slate-900 sm:p-6">
             <div className="mb-5 flex items-start justify-between gap-4"><div><h3 id="assign-technical-task-heading" className="text-lg font-bold text-slate-900 dark:text-white">Assign task</h3><p className="mt-1 text-sm text-slate-500">Assigning to {selectedEmployee.name}</p></div><button type="button" aria-label="Close" disabled={saving} onClick={() => setSelectedEmployee(null)} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 disabled:opacity-50 dark:hover:bg-slate-800"><X className="h-4 w-4" /></button></div>
             <form onSubmit={assignTask} className="space-y-4">
               <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">Task title<input required maxLength={120} className={`${inputClass} mt-1.5`} value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} /></label>
@@ -235,7 +235,7 @@ const demoTasks: DemoTask[] = [
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">Deadline<input required type="date" min={new Date().toISOString().slice(0, 10)} className={`${inputClass} mt-1.5`} value={form.deadline} onChange={(event) => setForm({ ...form, deadline: event.target.value })} /></label>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">Priority<select className={`${inputClass} mt-1.5`} value={form.priority} onChange={(event) => setForm({ ...form, priority: event.target.value })}><option value="LOW">Low</option><option value="MEDIUM">Medium</option><option value="HIGH">High</option><option value="CRITICAL">Critical</option></select></label>
               </div>
-              <div className="flex justify-end gap-2 border-t border-slate-100 pt-4 dark:border-slate-800"><button type="button" disabled={saving} onClick={() => setSelectedEmployee(null)} className="rounded-lg border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800">Cancel</button><button type="submit" disabled={saving} className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-60">{saving && <LoaderCircle className="h-3.5 w-3.5 animate-spin" />}Assign task</button></div>
+              <div className="flex justify-end gap-2 border-t border-slate-100 pt-4 dark:border-slate-800"><button type="button" disabled={saving} onClick={() => setSelectedEmployee(null)} className="rounded-lg border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800">Cancel</button><button type="submit" disabled={saving} className="inline-flex items-center gap-2 rounded-lg bg-lime-400 px-4 py-2.5 text-sm font-semibold text-slate-950 hover:bg-lime-300 disabled:opacity-60">{saving && <LoaderCircle className="h-3.5 w-3.5 animate-spin" />}Assign task</button></div>
             </form>
           </section>
         </div>

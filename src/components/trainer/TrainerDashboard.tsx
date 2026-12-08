@@ -155,7 +155,7 @@ function statusStyle(status: string) {
 
 function Badge({ children, tone }: { children: ReactNode; tone?: string }) {
   return (
-    <span className={`inline-flex w-fit items-center rounded-full px-2.5 py-1 text-[10px] font-semibold ${tone ?? statusStyle(String(children))}`}>
+    <span className={`inline-flex w-fit items-center rounded-full px-2.5 py-1 text-xs font-semibold ${tone ?? statusStyle(String(children))}`}>
       {children}
     </span>
   );
@@ -180,8 +180,8 @@ function Panel({
     <section id={id} className={`scroll-mt-6 rounded-2xl border border-[#ece9f4] bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900 ${className}`}>
       <div className="flex flex-col justify-between gap-3 border-b border-slate-100 px-4 py-4 dark:border-slate-800 sm:flex-row sm:items-center sm:px-5">
         <div>
-          <h2 className="text-sm font-bold text-slate-900 dark:text-white">{title}</h2>
-          {subtitle && <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">{subtitle}</p>}
+          <h2 className="text-base font-bold text-slate-900 dark:text-white">{title}</h2>
+          {subtitle && <p className="mt-1 text-sm text-slate-700 dark:text-slate-300">{subtitle}</p>}
         </div>
         {action}
       </div>
@@ -273,16 +273,16 @@ function SessionRow({ session }: { session: (typeof demoTrainerSessions)[number]
         ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300'
         : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300';
   return (
-    <article className="grid gap-3 px-4 py-4 sm:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_auto] sm:items-center sm:px-5">
+    <article className="grid gap-3 px-4 py-4 transition-colors hover:bg-slate-50/70 dark:hover:bg-slate-800/30 sm:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_auto] sm:items-center sm:px-5">
       <div className="min-w-0">
-        <p className="text-xs font-bold text-slate-900 dark:text-white">{session.title}</p>
-        <p className="mt-1 text-[10px] text-slate-500">{session.course}</p>
-        <p className="mt-1 text-[10px] text-slate-500">
+        <p className="text-sm font-semibold leading-5 text-slate-900 dark:text-white">{session.title}</p>
+        <p className="mt-1 text-xs leading-5 text-slate-600 dark:text-slate-400">{session.course}</p>
+        <p className="mt-1 text-xs leading-5 text-slate-600 dark:text-slate-400">
           {session.batchId} · {trainer?.name ?? 'Trainer unassigned'}
         </p>
       </div>
-      <div className="text-[10px] text-slate-600 dark:text-slate-300">
-        <p className="flex items-center gap-1"><Clock3 className="h-3 w-3" />{formatDate(session.sessionDate)} · {session.startTime}–{session.endTime}</p>
+      <div className="text-xs leading-5 text-slate-700 dark:text-slate-300">
+        <p className="flex items-center gap-1"><Clock3 className="h-3.5 w-3.5 shrink-0" />{formatDate(session.sessionDate)} · {session.startTime}–{session.endTime}</p>
         <p className="mt-1">{session.location} · {session.mode}</p>
       </div>
       <div className="flex flex-wrap items-center gap-2 sm:justify-end">
@@ -290,7 +290,7 @@ function SessionRow({ session }: { session: (typeof demoTrainerSessions)[number]
         <Badge tone={badgeTone(attendanceStatus)}>Attendance {attendanceStatus}</Badge>
         <Badge tone={badgeTone(reportStatus)}>Report {reportStatus}</Badge>
         {session.rescheduledTo && (
-          <span className="w-full text-right text-[10px] text-amber-700 dark:text-amber-300">
+          <span className="w-full text-right text-xs text-amber-700 dark:text-amber-300">
             Rescheduled to {formatDate(session.rescheduledTo)}
           </span>
         )}
@@ -390,7 +390,7 @@ export default function TrainerDashboard() {
 
   return (
     <div className="-m-4 min-h-full space-y-6 bg-[#f8f7ff] p-4 sm:p-6 lg:-m-8 lg:p-8 dark:bg-slate-950">
-      <PageHeader title="Trainer Workspace" subtitle="Training delivery, batch health, learner outcomes and trainer workload." icon={BookOpen} actions={<><Link href="/departments" className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 transition hover:border-violet-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"><ArrowLeft className="h-4 w-4" /> Back</Link><Link href="/trainer/schedule" className="inline-flex items-center justify-center gap-2 rounded-xl bg-violet-600 px-3.5 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-violet-700"><CalendarDays className="h-4 w-4" /> View schedule</Link></>} />
+      <PageHeader title="Trainer Workspace" subtitle="Training delivery, batch health, learner outcomes and trainer workload." icon={BookOpen} actions={<><Link href="/departments" className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 transition hover:border-primary dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"><ArrowLeft className="h-4 w-4" /> Back</Link><Link href="/trainer/schedule" className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-3.5 py-2.5 text-xs font-semibold text-primary-foreground shadow-sm transition hover:bg-primary/90"><CalendarDays className="h-4 w-4" /> View schedule</Link></>} />
 
       <DashboardTabs id="trainer-dashboard" ariaLabel="Trainer dashboard sections" tabs={dashboardTabs} value={activeDashboardTab} onChange={setActiveDashboardTab}>
       {activeDashboardTab === 'team' && <MetricSummary items={[{ label: 'Active trainers', value: activeTrainers, icon: Users, tone: 'violet' }, { label: 'Active batches', value: activeBatches.length, icon: BookOpen, tone: 'blue', onClick: () => setActiveDashboardTab('batches') }, { label: 'Learners', value: activeStudents.length, icon: GraduationCap, tone: 'emerald', onClick: () => setActiveDashboardTab('batches') }, { label: 'Today', value: todaySessions.length, icon: CalendarDays, tone: 'amber', onClick: () => setActiveDashboardTab('sessions') }, { label: 'Attendance', value: `${averageAttendance}%`, icon: CheckCircle2, tone: 'blue', onClick: () => setActiveDashboardTab('batches') }, { label: 'Pending reports', value: pendingReports, icon: ClipboardCheck, tone: 'rose', onClick: () => setActiveDashboardTab('sessions') }]} />}
@@ -402,16 +402,16 @@ export default function TrainerDashboard() {
         <div className="flex flex-col gap-3 border-b border-slate-100 p-4 dark:border-slate-800 sm:flex-row">
           <label className="relative flex-1">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search trainer, role or expertise" className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-9 pr-3 text-xs outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-100 dark:border-slate-700 dark:bg-slate-950 dark:focus:ring-violet-950" />
+            <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search trainer, role or expertise" className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-9 pr-3 text-sm outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-100 dark:border-slate-700 dark:bg-slate-950 dark:focus:ring-violet-950" />
           </label>
-          <select aria-label="Filter trainers by status" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs text-slate-700 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200">
+          <select aria-label="Filter trainers by status" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200">
             <option>All statuses</option><option>Assigned</option><option>Available</option>
           </select>
-          <select aria-label="Filter trainers by workload" value={workloadFilter} onChange={(event) => setWorkloadFilter(event.target.value as WorkloadFilter)} className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs text-slate-700 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200">
+          <select aria-label="Filter trainers by workload" value={workloadFilter} onChange={(event) => setWorkloadFilter(event.target.value as WorkloadFilter)} className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200">
             <option>All workloads</option><option>Balanced</option><option>Busy</option><option>High</option>
           </select>
         </div>
-        <div className="space-y-3 p-4 xl:hidden">
+        <div className="space-y-3 p-4 lg:hidden">
           {filteredTrainers.map((trainer) => {
             const metrics = getTrainerMetrics(trainer.id);
             return (
@@ -424,7 +424,7 @@ export default function TrainerDashboard() {
                     aria-label={`Open ${trainer.name} details`}
                   >
                     <span className="block text-base font-bold text-slate-900 dark:text-white">{trainer.name}</span>
-                    <span className="mt-1 block text-xs text-slate-500">{trainer.designation} · {trainer.expertise}</span>
+                    <span className="mt-1 block text-[13px] text-slate-600 dark:text-slate-400">{trainer.designation} · {trainer.expertise}</span>
                   </button>
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge tone={metrics.workload === 'High' ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300' : metrics.workload === 'Busy' ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300' : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'}>
@@ -437,15 +437,15 @@ export default function TrainerDashboard() {
                 </div>
                 <dl className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
                   <div className="rounded-lg bg-slate-50 px-3 py-2 dark:bg-slate-800/60">
-                    <dt className="text-[10px] text-slate-500 dark:text-slate-400">Active batches</dt>
+                    <dt className="text-xs text-slate-600 dark:text-slate-400">Active batches</dt>
                     <dd className="mt-1 text-sm font-semibold text-slate-900 dark:text-white">{metrics.activeBatches.length}</dd>
                   </div>
                   <div className="rounded-lg bg-slate-50 px-3 py-2 dark:bg-slate-800/60">
-                    <dt className="text-[10px] text-slate-500 dark:text-slate-400">Sessions</dt>
+                    <dt className="text-xs text-slate-600 dark:text-slate-400">Sessions</dt>
                     <dd className="mt-1 text-xs font-semibold text-slate-900 dark:text-white">{metrics.conductedSessions.length} conducted · {metrics.scheduledSessions.length} scheduled</dd>
                   </div>
                   <div className="rounded-lg bg-slate-50 px-3 py-2 dark:bg-slate-800/60">
-                    <dt className="text-[10px] text-slate-500 dark:text-slate-400">Open work</dt>
+                    <dt className="text-xs text-slate-600 dark:text-slate-400">Open work</dt>
                     <dd className="mt-1 text-xs font-semibold text-slate-900 dark:text-white">
                       {metrics.pendingWork.length} pending
                       {metrics.overdueWork.length > 0 && <span className="ml-1 text-rose-700 dark:text-rose-300">· {metrics.overdueWork.length} overdue</span>}
@@ -457,9 +457,9 @@ export default function TrainerDashboard() {
           })}
           {!filteredTrainers.length && <p className="rounded-xl bg-slate-50 px-4 py-8 text-center text-xs text-slate-500 dark:bg-slate-800/60">No trainers match these filters.</p>}
         </div>
-        <div className="hidden overflow-x-auto xl:block">
-          <table className="w-full min-w-[900px] text-left text-xs">
-            <thead className="bg-slate-50 text-slate-500 dark:bg-slate-950/60">
+        <div className="hidden overflow-x-auto lg:block">
+          <table className="w-full min-w-[900px] text-left text-sm">
+            <thead className="bg-slate-50 text-slate-600 dark:bg-slate-950/60 dark:text-slate-400">
               <tr>
                 <th className="px-4 py-3 font-semibold">Trainer</th>
                 <th className="px-3 py-3 font-semibold">Active batches</th>
@@ -477,7 +477,7 @@ export default function TrainerDashboard() {
                     <td className="px-4 py-3">
                       <button type="button" onClick={() => { setSelectedTrainerId(trainer.id); setSelectedTab('Overview'); }} className="text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500" aria-label={`Open ${trainer.name} details`}>
                         <span className="block text-sm font-bold text-slate-900 dark:text-white">{trainer.name}</span>
-                        <span className="mt-1 block text-xs text-slate-500">{trainer.designation} · {trainer.expertise}</span>
+                        <span className="mt-1 block text-[13px] text-slate-600 dark:text-slate-400">{trainer.designation} · {trainer.expertise}</span>
                       </button>
                     </td>
                     <td className="px-3 py-3 text-slate-700 dark:text-slate-200">{metrics.activeBatches.length}</td>
@@ -496,8 +496,8 @@ export default function TrainerDashboard() {
           </table>
         </div>
         <details className="border-t border-slate-100 px-4 py-3 dark:border-slate-800">
-          <summary className="cursor-pointer text-[11px] font-semibold text-slate-600 dark:text-slate-300">How workload is scored</summary>
-          <p className="mt-2 text-[10px] leading-4 text-slate-500">Active batch: 20 points; sessions scheduled in 7 days: 10 points each; open work: 5 points per priority point. Score is capped at 100.</p>
+          <summary className="cursor-pointer text-xs font-semibold text-slate-700 dark:text-slate-300">How workload is scored</summary>
+          <p className="mt-2 text-xs leading-5 text-slate-600 dark:text-slate-400">Active batch: 20 points; sessions scheduled in 7 days: 10 points each; open work: 5 points per priority point. Score is capped at 100.</p>
         </details>
       </Panel>}
       {activeDashboardTab === 'team' && <Panel
@@ -523,22 +523,22 @@ export default function TrainerDashboard() {
           {batchMetrics.map(({ batch, learners, attendance, progress, evaluation, health }) => {
             const trainer = demoFaculty.find((member) => member.id === batch.facultyId);
             return (
-              <article key={batch.id} className="rounded-xl border border-slate-200 p-4 dark:border-slate-800">
+              <article key={batch.id} className="rounded-xl border border-slate-200 p-4 shadow-sm transition-shadow hover:shadow-md dark:border-slate-800">
                 <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0"><p className="text-[10px] font-bold uppercase tracking-wide text-violet-700 dark:text-violet-300">{batch.provider} · {batch.id}</p><h3 className="mt-1 text-sm font-bold text-slate-900 dark:text-white">{batch.course}</h3></div>
+                  <div className="min-w-0"><p className="text-sm font-bold uppercase tracking-wide text-violet-700 dark:text-violet-300">{batch.provider} · {batch.id}</p><h3 className="mt-1 text-base font-bold leading-5 text-slate-900 dark:text-white">{batch.course}</h3></div>
                   <Badge>{health}</Badge>
                 </div>
-                <div className="mt-3 grid grid-cols-2 gap-3 text-[10px]">
-                  <span className="text-slate-500">Trainer<strong className="mt-1 block text-xs text-slate-800 dark:text-slate-200">{trainer?.name ?? 'Unassigned'}</strong></span>
-                  <span className="text-slate-500">Batch status<strong className="mt-1 block text-xs text-slate-800 dark:text-slate-200">{batch.status}</strong></span>
-                  <span className="text-slate-500">Active students<strong className="mt-1 block text-xs text-slate-800 dark:text-slate-200">{learners.length} / {batch.capacity}</strong></span>
-                  <span className="text-slate-500">Attendance<strong className="mt-1 block text-xs text-slate-800 dark:text-slate-200">{attendance}%</strong></span>
-                  <span className="text-slate-500">Course progress<strong className="mt-1 block text-xs text-slate-800 dark:text-slate-200">{progress}%</strong></span>
-                  <span className="text-slate-500">Assessment completion<strong className="mt-1 block text-xs text-slate-800 dark:text-slate-200">{evaluation}%</strong></span>
-                  <span className="text-slate-500">Start date<strong className="mt-1 block text-xs text-slate-800 dark:text-slate-200">{formatDate(batch.startDate)}</strong></span>
-                  <span className="text-slate-500">Expected completion<strong className="mt-1 block text-xs text-slate-800 dark:text-slate-200">{formatDate(batch.endDate)}</strong></span>
+                <div className="mt-3 grid grid-cols-2 gap-3 text-sm text-slate-700 dark:text-slate-300">
+                  <span>Trainer<strong className="mt-1 block text-sm font-semibold text-slate-900 dark:text-slate-200">{trainer?.name ?? 'Unassigned'}</strong></span>
+                  <span>Batch status<strong className="mt-1 block text-sm font-semibold text-slate-900 dark:text-slate-200">{batch.status}</strong></span>
+                  <span>Active students<strong className="mt-1 block text-sm font-semibold text-slate-900 dark:text-slate-200">{learners.length} / {batch.capacity}</strong></span>
+                  <span>Attendance<strong className="mt-1 block text-sm font-semibold text-slate-900 dark:text-slate-200">{attendance}%</strong></span>
+                  <span>Course progress<strong className="mt-1 block text-sm font-semibold text-slate-900 dark:text-slate-200">{progress}%</strong></span>
+                  <span>Assessment completion<strong className="mt-1 block text-sm font-semibold text-slate-900 dark:text-slate-200">{evaluation}%</strong></span>
+                  <span>Start date<strong className="mt-1 block text-sm font-semibold text-slate-900 dark:text-slate-200">{formatDate(batch.startDate)}</strong></span>
+                  <span>Expected completion<strong className="mt-1 block text-sm font-semibold text-slate-900 dark:text-slate-200">{formatDate(batch.endDate)}</strong></span>
                 </div>
-                <Link href={`/learning/batches/${batch.id}`} className="mt-4 inline-flex items-center gap-1 text-[10px] font-semibold text-violet-700 hover:text-violet-900 dark:text-violet-300">Open batch <ArrowRight className="h-3 w-3" /></Link>
+                <Link href={`/learning/batches/${batch.id}`} className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-violet-700 hover:text-violet-900 dark:text-violet-300">Open batch <ArrowRight className="h-3.5 w-3.5" /></Link>
               </article>
             );
           })}

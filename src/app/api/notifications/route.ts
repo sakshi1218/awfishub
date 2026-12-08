@@ -1,60 +1,12 @@
-import { NextResponse } from 'next/server';
+// Phase 9.2: replaces the lockdown stub. Authorization: verified session + RBAC + record scope (see the service).
 import prisma from '@/lib/prisma';
+import { requireActor } from '@/lib/authz';
+import { handleListNotifications, handleMarkRead } from '@/lib/ops/notifications';
 
-export async function GET(request: Request) {
-  try {
-    const { searchParams } = new URL(request.url);
-    const recipientId = searchParams.get('recipientId');
+const deps = () => ({ authorize: requireActor, db: prisma });
 
-    const notifications = await prisma.notification.findMany({
-      where: recipientId ? { recipientId } : undefined,
-      include: {
-        recipient: {
-          select: { id: true, name: true, designation: true },
-        },
-      },
-      orderBy: { createdAt: 'desc' },
-      take: 40,
-    });
+// Per-request identity: never prerendered or cached.
+export const dynamic = 'force-dynamic';
 
-    return NextResponse.json(notifications);
-  } catch (error) {
-    console.error('Error fetching notifications:', error);
-    return NextResponse.json({ error: 'Failed to fetch notifications' }, { status: 500 });
-  }
-}
-
-export async function PATCH() {
-  try {
-    await prisma.notification.updateMany({
-      where: { isRead: false },
-      data: { isRead: true },
-    });
-    return NextResponse.json({ success: true });
-  } catch (error) {
-    console.error('Error marking notifications as read:', error);
-    return NextResponse.json({ error: 'Failed to update notifications' }, { status: 500 });
-  }
-}
-
-export async function POST(request: Request) {
-  try {
-    const body = await request.json();
-    const { recipientId, title, message, type, linkUrl } = body;
-
-    const notif = await prisma.notification.create({
-      data: {
-        recipientId,
-        title,
-        message,
-        type: type || 'SYSTEM',
-        linkUrl,
-      },
-    });
-
-    return NextResponse.json(notif, { status: 201 });
-  } catch (error) {
-    console.error('Error creating notification:', error);
-    return NextResponse.json({ error: 'Failed to create notification' }, { status: 500 });
-  }
-}
+export const GET = (request: Request) => handleListNotifications(request, deps());
+export const PATCH = (request: Request) => handleMarkRead(request, deps());

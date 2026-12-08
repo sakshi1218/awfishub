@@ -3,8 +3,10 @@
 import React from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
+import { motion, useReducedMotion } from 'framer-motion';
 import {
   LayoutDashboard,
+  House,
   CheckSquare,
   ListTodo,
   Users,
@@ -14,6 +16,7 @@ import {
   Building2,
   CalendarDays,
   BriefcaseBusiness,
+  GraduationCap,
   HardDrive,
   Bell,
   Settings,
@@ -37,10 +40,13 @@ import {
   Code2,
 } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
+import { useDashboardPresentation } from '@/context/useDashboardPresentation';
 
 interface SidebarProps {
   collapsed: boolean;
   setCollapsed: (collapsed: boolean) => void;
+  hovered: boolean;
+  setHovered: (hovered: boolean) => void;
   mobileOpen: boolean;
   setMobileOpen: (open: boolean) => void;
   showBusinessPillarsSidebar: boolean;
@@ -50,18 +56,31 @@ interface SidebarProps {
 export default function Sidebar({
   collapsed,
   setCollapsed,
+  hovered,
+  setHovered,
   mobileOpen,
   setMobileOpen,
   showBusinessPillarsSidebar,
   showAccountsSidebar,
 }: SidebarProps) {
+  const expanded = !collapsed || hovered || mobileOpen;
+  const shouldReduceMotion = useReducedMotion();
   const pathname = usePathname();
   const router = useRouter();
-  const { currentEmployee, isChairperson, isDirector, isOperationHead, notifications } = useApp();
+  const { notifications } = useApp();
+  // M14: navigation variant comes from the real identity (verified mapping) unless a demo preview is active.
+  // Unmapped real roles get the least-privileged variant. Visibility is not authorization: APIs check every request.
+  const {
+    founderExperience: isChairperson,
+    directorExperience: isDirector,
+    operationHeadExperience: isOperationHead,
+    adminConsole: isAdmin,
+    staffWorkspace: isEmployee,
+    notificationOwnerId,
+  } = useDashboardPresentation();
   const unreadCount = notifications.filter(
-    (n) => (!n.userId || n.userId === currentEmployee.id) && !n.isRead
+    (n) => (!n.userId || n.userId === notificationOwnerId) && !n.isRead
   ).length;
-  const isAdmin = currentEmployee.id === 'ADMIN-001';
   const useAdminConsoleSidebar = isAdmin && pathname !== '/tasks';
   const accountsNavItems = [
     { label: 'Executive Overview', section: 'OVERVIEW', icon: Building2 },
@@ -79,16 +98,18 @@ export default function Sidebar({
   const [activeAccountsSection, setActiveAccountsSection] = React.useState('OVERVIEW');
 
   const navItems = [
-    { label: 'MindLyft Verticals', href: '/overview', icon: LayoutDashboard, visible: true },
+    { label: 'Home', href: '/overview', icon: House, visible: true },
     { label: 'My Tasks', href: '/my-tasks', icon: ListTodo, visible: !isChairperson },
     { label: 'My Attendance', href: '/attendance', icon: Clock3, visible: !isChairperson },
     { label: 'My Leave', href: '/leave', icon: CalendarDays, visible: !isChairperson },
+    { label: 'Education Overview', href: '/education/overview', icon: GraduationCap, visible: true },
     { label: 'Task Management', href: '/tasks', icon: CheckSquare, visible: isChairperson || isDirector || isOperationHead },
     { label: 'Employees', href: '/employees', icon: Users, visible: true },
-    { label: 'Department Dashboard', href: '/departments', icon: Building2, visible: true },
     { label: 'Organization Chart', href: '/organization', icon: GitFork, visible: true },
-    { label: 'Workshops', href: '/campaigns', icon: Megaphone, visible: true },
+    { label: 'Department Dashboard', href: '/departments', icon: Building2, visible: true },
     { label: 'LMS Dashboard', href: '/learning/dashboard', icon: BookOpen, visible: true },
+    { label: 'FDP & STP', href: '/fdp-sessions', icon: GraduationCap, visible: isChairperson },
+    { label: 'Workshops', href: '/campaigns', icon: Megaphone, visible: true },
     { label: 'Placement Drives', href: '/placement-drives', icon: BriefcaseBusiness, visible: isChairperson },
     { label: 'Events & Expos', href: '/events', icon: CalendarDays, visible: true },
     {
@@ -107,6 +128,15 @@ export default function Sidebar({
     },
     { label: 'Settings & Roles', href: '/settings', icon: Settings, visible: true },
   ];
+  const navSections: { title: string; items: typeof navItems }[] = [
+    { title: 'Home', items: navItems.filter((item) => item.label === 'Home') },
+    { title: 'Work Management', items: navItems.filter((item) => ['Education Overview', 'Task Management'].includes(item.label)) },
+    { title: 'People & Organization', items: navItems.filter((item) => ['Employees', 'Organization Chart', 'Department Dashboard'].includes(item.label)) },
+    { title: 'Learning & Development', items: navItems.filter((item) => ['LMS Dashboard', 'Workshops'].includes(item.label)) },
+    { title: 'Programs & Opportunities', items: navItems.filter((item) => ['Placement Drives', 'FDP & STP', 'Events & Expos'].includes(item.label)) },
+    { title: 'Resources', items: navItems.filter((item) => item.label === 'Assets') },
+    { title: 'System', items: navItems.filter((item) => ['Notifications', 'Settings & Roles'].includes(item.label)) },
+  ];
   const adminNavSections: { title: string; items: typeof navItems }[] = [
     {
       title: 'Admin Console',
@@ -119,7 +149,8 @@ export default function Sidebar({
     {
       title: 'Company Pillars',
       items: [
-        { label: 'Education', href: '/education', icon: BookOpen, visible: true },
+        { label: 'Education', href: '/education/overview', icon: GraduationCap, visible: true },
+        { label: 'Education Management', href: '/education', icon: BookOpen, visible: true },
         { label: 'Innovation', href: '/innovation', icon: Lightbulb, visible: true },
         { label: 'AI IT Solutions', href: '/tech', icon: Code2, visible: true },
       ],
@@ -149,11 +180,10 @@ export default function Sidebar({
     { label: 'Notifications', href: '/notifications', icon: Bell, visible: true },
   ];
   const overviewNavItems: typeof navItems = [
-    { label: 'MindLyft Verticals', href: '/overview', icon: LayoutDashboard, visible: true },
+    { label: 'Home', href: '/overview', icon: House, visible: true },
     { label: 'MindLyft Employee', href: '/overall-employees', icon: Users, visible: isChairperson },
   ];
   const isPodcastWorkspace = pathname === '/podcast' || pathname.startsWith('/podcast/');
-  const isEmployee = currentEmployee.role === 'STAFF';
   React.useEffect(() => {
     if (showAccountsSidebar) setActiveAccountsSection('OVERVIEW');
   }, [pathname, showAccountsSidebar]);
@@ -182,11 +212,11 @@ export default function Sidebar({
         onClick={() => setMobileOpen(false)}
         onMouseEnter={() => router.prefetch(item.href)}
         onFocus={() => router.prefetch(item.href)}
-        title={collapsed ? item.label : undefined}
+        title={!expanded ? item.label : undefined}
         className={`group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-medium transition-all duration-200 ${
           isActive
-            ? 'bg-primary text-primary-foreground shadow-sm shadow-primary/25'
-            : 'text-slate-600 dark:text-slate-300 hover:bg-accent hover:text-accent-foreground'
+            ? 'bg-primary text-primary-foreground shadow-sm shadow-black/10'
+            : 'text-slate-600 dark:text-slate-300 hover:bg-muted hover:text-foreground'
         }`}
       >
         <Icon
@@ -194,49 +224,60 @@ export default function Sidebar({
             isActive ? 'text-primary-foreground' : 'text-slate-400 group-hover:text-primary'
           }`}
         />
-        {!collapsed && (
-          <div className="flex flex-1 items-center justify-between gap-2 min-w-0">
-            <span className="truncate">{item.label}</span>
-            {item.badge && (
-              <span
-                className={`shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-bold leading-none ${
-                  isActive
-                    ? 'bg-white/20 text-white'
-                    : 'bg-accent text-accent-foreground'
-                }`}
-              >
-                {item.badge}
-              </span>
-            )}
-          </div>
-        )}
+        <div className="sidebar-label flex min-w-0 items-center justify-between gap-2">
+          <span className="truncate">{item.label}</span>
+          {item.badge && (
+            <span
+              className={`shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-bold leading-none ${
+                isActive
+                  ? 'bg-white/15 text-primary-foreground'
+                  : 'bg-accent/70 text-accent-foreground'
+              }`}
+            >
+              {item.badge}
+            </span>
+          )}
+        </div>
       </Link>
     );
   };
 
   return (
     <>
-      {mobileOpen && (
-        <div
-          className="fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-sm lg:hidden"
-          onClick={() => setMobileOpen(false)}
-        />
-      )}
+      <motion.div
+        initial={false}
+        animate={{ opacity: mobileOpen ? 1 : 0 }}
+        transition={{ duration: shouldReduceMotion ? 0 : 0.22, ease: 'easeOut' }}
+        aria-hidden={!mobileOpen}
+        className={`fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-sm lg:hidden ${
+          mobileOpen ? 'pointer-events-auto' : 'pointer-events-none'
+        }`}
+        onClick={() => setMobileOpen(false)}
+      />
 
-      <aside
-        className={`fixed inset-y-0 left-0 z-40 flex flex-col border-r border-border bg-card transition-all duration-300 ease-in-out ${
-          collapsed ? 'w-[76px]' : 'w-[264px]'
+      <motion.aside
+        initial={false}
+        animate={{ width: expanded ? 248 : 72 }}
+        transition={{
+          width: shouldReduceMotion
+            ? { duration: 0 }
+            : { type: 'spring', stiffness: 320, damping: 34, mass: 0.85 },
+        }}
+        onMouseEnter={() => setHovered(true)}
+        onMouseLeave={() => setHovered(false)}
+        className={`sidebar-shell fixed inset-y-0 left-0 z-40 flex flex-col border-r border-border/80 bg-card ${
+          expanded ? 'sidebar-shell-expanded' : ''
         } ${mobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}
       >
         {/* Brand */}
         <div
-          className={`flex h-16 shrink-0 items-center border-b border-border ${
-            collapsed ? 'justify-center px-2' : 'justify-between px-4'
+          className={`flex h-[68px] shrink-0 items-center border-b border-border/80 ${
+            expanded ? 'justify-between px-4' : 'justify-center px-2'
           }`}
         >
-          {!collapsed ? (
+          {expanded ? (
             <Link href="/" className="flex min-w-0 items-center gap-2.5">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-tr from-violet-600 via-purple-500 to-blue-500 text-sm font-black text-white shadow-sm shadow-primary/30">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary text-sm font-bold text-primary-foreground">
                 A
               </div>
               <div className="min-w-0 leading-tight">
@@ -254,27 +295,28 @@ export default function Sidebar({
           ) : (
             <Link
               href="/"
-              className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-tr from-violet-600 via-purple-500 to-blue-500 text-sm font-black text-white shadow-sm shadow-primary/30"
+              aria-label="AWFIS HUB"
+              className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-sm font-bold text-primary-foreground"
             >
               A
             </Link>
           )}
 
-          {!collapsed && (
+          {expanded && (
             <button
               onClick={() => setCollapsed(!collapsed)}
               className="hidden h-7 w-7 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-primary lg:flex"
-              title="Collapse sidebar"
+              title={collapsed ? 'Pin sidebar open' : 'Collapse sidebar'}
             >
-              <ChevronLeft className="h-4 w-4" />
+              {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
             </button>
           )}
         </div>
 
         {/* Nav List */}
         <nav className="custom-scrollbar flex-1 space-y-1 overflow-y-auto px-3 py-4">
-          {!collapsed && !useAdminConsoleSidebar && (
-            <p className="px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground/70">
+          {expanded && !useAdminConsoleSidebar && (useWorkspaceSidebar || isEmployee || showAccountsSidebar) && (
+            <p className="sidebar-section-label px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground/70">
               {showAccountsSidebar ? 'Accounts' : isEmployee ? 'Employee Workspace' : useWorkspaceSidebar ? 'Workspace' : 'Main Menu'}
             </p>
           )}
@@ -286,11 +328,11 @@ export default function Sidebar({
                 setMobileOpen(false);
                 router.push('/overview');
               }}
-              title={collapsed ? 'Back to workspace' : undefined}
+              title={!expanded ? 'Back to workspace' : undefined}
               className="mb-2 flex w-full items-center gap-3 rounded-xl border border-border px-3 py-2.5 text-left text-[13px] font-semibold text-slate-600 transition-colors hover:bg-accent hover:text-primary dark:text-slate-300"
             >
               <ArrowLeft className="h-[18px] w-[18px] shrink-0" />
-              {!collapsed && <span>Back to workspace</span>}
+              <span className="sidebar-label">Back to workspace</span>
             </button>
           )}
 
@@ -315,40 +357,38 @@ export default function Sidebar({
                   window.dispatchEvent(new CustomEvent('accounts-section-change', { detail: item.section }));
                   setMobileOpen(false);
                 }}
-                title={collapsed ? item.label : undefined}
+                title={!expanded ? item.label : undefined}
                 aria-current={isActive ? 'page' : undefined}
                 className={`group relative flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[13px] font-medium transition-all duration-200 ${
                   isActive
-                    ? 'bg-primary text-primary-foreground shadow-sm shadow-primary/25'
-                    : 'text-slate-600 dark:text-slate-300 hover:bg-accent hover:text-accent-foreground'
+                    ? 'bg-primary text-primary-foreground shadow-sm shadow-purple-900/20'
+                    : 'text-slate-600 dark:text-slate-300 hover:bg-muted hover:text-foreground'
                 }`}
               >
                 <Icon className={`h-[18px] w-[18px] shrink-0 ${isActive ? 'text-primary-foreground' : 'text-slate-400 group-hover:text-primary'}`} />
-                {!collapsed && <span className="truncate">{item.label}</span>}
+                <span className="sidebar-label truncate">{item.label}</span>
               </button>
             );
-          }) : displayedNavItems.filter((item) => item.visible).map(renderNavItem)}
+          }) : useWorkspaceSidebar || isEmployee ? displayedNavItems.filter((item) => item.visible).map(renderNavItem) : navSections.map((section) => {
+            const visibleItems = section.items.filter((item) => item.visible && (!isAdmin || item.href !== '/overview'));
+            if (!visibleItems.length) return null;
+            return (
+              <div key={section.title} className="space-y-1">
+                {expanded && <p className="sidebar-nav-section-label px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground/70">{section.title}</p>}
+                {visibleItems.map(renderNavItem)}
+              </div>
+            );
+          })}
 
-          {collapsed && (
-            <button
-              onClick={() => setCollapsed(false)}
-              className="mt-2 flex w-full items-center justify-center rounded-xl py-2.5 text-muted-foreground transition-colors hover:bg-accent hover:text-primary"
-              title="Expand sidebar"
-            >
-              <ChevronRight className="h-[18px] w-[18px]" />
-            </button>
-          )}
         </nav>
 
-        {!collapsed && (
-          <div className="shrink-0 border-t border-border p-3">
-            <div className="flex items-center justify-center gap-1.5 rounded-lg bg-muted/60 py-2 text-[11px] font-medium text-muted-foreground">
-              <Sparkles className="h-3.5 w-3.5 text-primary" />
-              <span>MindLyft · Mock UI State</span>
-            </div>
+        <div className="sidebar-footer shrink-0 border-t border-border">
+          <div className="flex items-center justify-center gap-1.5 rounded-lg bg-muted/60 py-2 text-[11px] font-medium text-muted-foreground">
+            <Sparkles className="h-3.5 w-3.5 text-primary" />
+            <span>MindLyft · Mock UI State</span>
           </div>
-        )}
-      </aside>
+        </div>
+      </motion.aside>
     </>
   );
 }

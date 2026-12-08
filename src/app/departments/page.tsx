@@ -142,7 +142,7 @@ function DepartmentEmployeeProfile({
         {priorityTasks.length ? (
           <div className="mt-3 space-y-2">
             {priorityTasks.map((task) => (
-              <div key={task.id} className="rounded-xl border border-rose-100 bg-white/90 p-3 dark:border-rose-900/50 dark:bg-slate-900/70">
+              <div key={task.id} className="rounded-xl border border-rose-100 bg-white/90 p-3 dark:border-rose-900/50 dark:bg-card/70">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0">
                     <p className="font-semibold text-slate-900 dark:text-white">{task.title}</p>
@@ -172,13 +172,13 @@ function DepartmentEmployeeProfile({
         </h4>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {profileFields.map(([label, value]) => (
-            <div key={label} className="rounded-xl border border-slate-100 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-800/50">
+            <div key={label} className="rounded-xl border border-slate-100 bg-slate-50 p-3 dark:border-slate-800 dark:bg-muted/50">
               <span className="text-[10px] font-bold uppercase text-slate-400">{label}</span>
               <p className="mt-0.5 break-words font-semibold text-slate-800 dark:text-slate-200">{value}</p>
             </div>
           ))}
         </div>
-        <div className="mt-2 rounded-xl border border-slate-100 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-800/50">
+        <div className="mt-2 rounded-xl border border-slate-100 bg-slate-50 p-3 dark:border-slate-800 dark:bg-muted/50">
           <span className="text-[10px] font-bold uppercase text-slate-400">Profile</span>
           <p className="mt-0.5 text-slate-700 dark:text-slate-300">{employee.bio || 'No profile summary provided.'}</p>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
@@ -200,7 +200,7 @@ function DepartmentEmployeeProfile({
         </div>
       </section>
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+      <section className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-card">
         <div className="flex items-center gap-2">
           <CalendarDays className="h-4 w-4 text-indigo-600" />
           <div>
@@ -211,7 +211,7 @@ function DepartmentEmployeeProfile({
         {leaveHistory.length ? (
           <div className="mt-3 space-y-2">
             {leaveHistory.map((record) => (
-              <div key={record.id} className="flex flex-col gap-2 rounded-xl border border-slate-100 bg-slate-50 p-3 sm:flex-row sm:items-center sm:justify-between dark:border-slate-800 dark:bg-slate-800/50">
+              <div key={record.id} className="flex flex-col gap-2 rounded-xl border border-slate-100 bg-slate-50 p-3 sm:flex-row sm:items-center sm:justify-between dark:border-slate-800 dark:bg-muted/50">
                 <div>
                   <p className="font-semibold text-slate-800 dark:text-slate-200">{record.leaveType} leave · {record.totalDays} day{record.totalDays === 1 ? '' : 's'}</p>
                   <p className="mt-0.5 text-[10px] text-slate-500">{formatDate(record.startDate)}{record.startDate !== record.endDate ? ` – ${formatDate(record.endDate)}` : ''} · {record.reason}</p>
@@ -220,7 +220,7 @@ function DepartmentEmployeeProfile({
               </div>
             ))}
           </div>
-        ) : <p className="mt-3 rounded-xl bg-slate-50 p-3 text-xs italic text-slate-500 dark:bg-slate-800/50">No leave history recorded for this employee.</p>}
+        ) : <p className="mt-3 rounded-xl bg-slate-50 p-3 text-xs italic text-slate-500 dark:bg-muted/50">No leave history recorded for this employee.</p>}
       </section>
 
       <section>
@@ -233,7 +233,7 @@ function DepartmentEmployeeProfile({
             { title: 'In progress / pending', items: pendingTasks },
             { title: 'Completed', items: completedTasks },
           ].map(({ title, items }) => (
-            <div key={title} className="rounded-xl border border-slate-100 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-800/50">
+            <div key={title} className="rounded-xl border border-slate-100 bg-slate-50 p-3 dark:border-slate-800 dark:bg-muted/50">
               <h5 className="mb-2 font-bold text-slate-700 dark:text-slate-300">{title} ({items.length})</h5>
               {items.length ? (
                 <ul className="space-y-2">
@@ -262,7 +262,7 @@ function DepartmentEmployeeProfile({
         {recentReports.length ? (
           <div className="space-y-2">
             {recentReports.map((report) => (
-              <div key={report.id} className="rounded-xl border border-slate-100 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-800/50">
+              <div key={report.id} className="rounded-xl border border-slate-100 bg-slate-50 p-3 dark:border-slate-800 dark:bg-muted/50">
                 <div className="flex flex-wrap justify-between gap-2">
                   <span className="font-bold text-slate-800 dark:text-slate-200">{formatDate(report.date)}</span>
                   <span className="text-slate-500">{report.timeSpentHours} hrs · {report.status}</span>
@@ -281,7 +281,7 @@ function DepartmentEmployeeProfile({
         {employee.activityHistory.length ? (
           <ul className="space-y-2">
             {employee.activityHistory.slice(0, 5).map((activity, index) => (
-              <li key={`${activity.date}-${index}`} className="rounded-lg bg-slate-50 p-2.5 text-slate-600 dark:bg-slate-800/50 dark:text-slate-300">
+              <li key={`${activity.date}-${index}`} className="rounded-lg bg-slate-50 p-2.5 text-slate-600 dark:bg-muted/50 dark:text-slate-300">
                 <span className="font-semibold">{formatDate(activity.date)}</span> · {activity.action}
               </li>
             ))}
@@ -440,7 +440,7 @@ export default function DepartmentsPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="department-workspace space-y-6">
       <PageHeader
         title="Department Dashboard"
         subtitle="Select a department to view its current work, workflows and team members without leaving this dashboard."
@@ -449,13 +449,13 @@ export default function DepartmentsPage() {
       />
 
       {currentRole === 'DIRECTOR' && (
-        <div className="p-3 rounded-xl bg-slate-100 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs text-slate-600 dark:text-slate-300 flex items-center gap-2">
+        <div className="p-3 rounded-xl bg-slate-100 dark:bg-muted/60 border border-slate-200 dark:border-slate-700 text-xs text-slate-600 dark:text-slate-300 flex items-center gap-2">
           <Lock className="w-4 h-4 text-purple-500 shrink-0" />
           Showing only departments assigned to <b>{currentEmployee.name}</b>. Other Directors&apos; departments and private metrics are hidden.
         </div>
       )}
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
         {visibleDepartments.map((department) => (
             <button
               type="button"
@@ -470,21 +470,21 @@ export default function DepartmentsPage() {
                 setSelectedDept(department.name);
               }}
               aria-label={`Open ${department.name} workspace`}
-              className="group w-full overflow-hidden rounded-2xl border border-slate-200 bg-white p-0 text-left shadow-sm transition-colors hover:border-violet-400 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 dark:border-slate-800 dark:bg-slate-900"
+              className="group relative w-full overflow-hidden rounded-2xl border border-border bg-card p-0 text-left shadow-sm transition-colors hover:border-primary/50 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <div className={`h-1 bg-gradient-to-r ${department.color}`} />
-              <div className="min-h-44 p-5">
+              <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 z-10 h-1 bg-primary" />
+              <div className="flex min-h-[250px] flex-col p-5">
                 <div className="flex items-start justify-between gap-4">
-                <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${department.accent}`}>
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-primary/20 bg-accent text-primary">
                   <Building2 className="h-5 w-5" />
                 </span>
                 <span className="text-[10px] font-semibold text-slate-400">Workspace</span>
                 </div>
                 <span className="mt-5 block min-w-0">
-                  <span className="block text-lg font-bold tracking-tight text-slate-900 transition-colors group-hover:text-violet-700 dark:text-white dark:group-hover:text-violet-200">{department.name}</span>
+                  <span className="block text-lg font-bold tracking-tight text-slate-900 transition-colors group-hover:text-primary dark:text-white">{department.name}</span>
                   <span className="mt-2 block text-sm leading-6 text-slate-500 line-clamp-3 dark:text-slate-400">{department.description}</span>
                 </span>
-                <div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-3 text-xs dark:border-slate-800"><span className="font-semibold text-slate-600 dark:text-slate-300">Open workspace</span><span className="text-lg text-slate-400 transition-transform group-hover:translate-x-1">→</span></div>
+                <div className="mt-auto flex items-center justify-between border-t border-border pt-3 text-xs"><span className="font-semibold text-slate-600 dark:text-slate-300">Open workspace</span><span className="text-lg text-muted-foreground transition-transform group-hover:translate-x-1">→</span></div>
               </div>
             </button>
         ))}
@@ -492,7 +492,7 @@ export default function DepartmentsPage() {
           type="button"
           onClick={() => router.push('/media')}
           aria-label="Open Podcast workspace"
-          className="group w-full overflow-hidden rounded-2xl border border-slate-200 bg-white p-0 text-left shadow-sm transition duration-200 hover:-translate-y-1 hover:border-violet-300 hover:shadow-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 dark:border-slate-800 dark:bg-slate-900"
+          className="group w-full overflow-hidden rounded-2xl border border-slate-200 bg-white p-0 text-left shadow-sm transition duration-200 hover:-translate-y-1 hover:border-violet-300 hover:shadow-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 dark:border-slate-800 dark:bg-card"
         >
           <div className="h-1.5 bg-gradient-to-r from-rose-500 to-orange-400" />
           <div className="flex min-h-32 items-start gap-4 bg-gradient-to-br from-white via-white to-slate-50 px-5 py-6 transition group-hover:from-rose-50 group-hover:to-orange-50 dark:from-slate-900 dark:via-slate-900 dark:to-slate-800 dark:group-hover:from-slate-800 dark:group-hover:to-orange-950">
@@ -504,7 +504,7 @@ export default function DepartmentsPage() {
 
       {selectedDept && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
-          <div className="flex max-h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white p-6 text-xs shadow-2xl dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex max-h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white p-6 text-xs shadow-2xl dark:border-slate-800 dark:bg-card">
             <div className="mb-5 flex shrink-0 items-center justify-between gap-3 rounded-2xl border border-violet-100 bg-gradient-to-r from-violet-50 via-white to-blue-50 p-4 dark:border-slate-700 dark:from-slate-800 dark:via-slate-900 dark:to-indigo-950">
               <div className="flex min-w-0 items-center gap-3">
                 <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-violet-600 to-blue-600 text-white shadow-md">
@@ -514,14 +514,14 @@ export default function DepartmentsPage() {
                   {selectedMember ? (
                     <>
                       {selectedMember.name}
-                      <span className="mt-0.5 block text-[10px] font-semibold uppercase tracking-wide text-violet-600 dark:text-violet-300">
+                      <span className="mt-0.5 block text-[10px] font-semibold uppercase tracking-wide text-primary dark:text-primary">
                         Employee profile · {selectedMember.designation}
                       </span>
                     </>
                   ) : (
                     <>
                       {selectedDept} Department
-                      <span className="mt-0.5 block text-[10px] font-semibold uppercase tracking-wide text-violet-600 dark:text-violet-300">
+                      <span className="mt-0.5 block text-[10px] font-semibold uppercase tracking-wide text-primary dark:text-primary">
                         Current work · workflows · team
                       </span>
                     </>
@@ -532,7 +532,7 @@ export default function DepartmentsPage() {
                 {selectedMember && (
                   <button
                     onClick={() => setSelectedMemberId(null)}
-                    className="whitespace-nowrap rounded-xl border border-violet-200 bg-white px-3 py-2 font-bold text-violet-700 shadow-sm transition hover:bg-violet-50 dark:border-slate-600 dark:bg-slate-800 dark:text-violet-200 dark:hover:bg-slate-700"
+                    className="whitespace-nowrap rounded-xl border border-violet-200 bg-white px-3 py-2 font-bold text-primary shadow-sm transition hover:bg-violet-50 dark:border-slate-600 dark:bg-muted dark:text-violet-200 dark:hover:bg-slate-700"
                   >
                     Back to department
                   </button>
@@ -542,7 +542,7 @@ export default function DepartmentsPage() {
                     setSelectedDept(null);
                     setSelectedMemberId(null);
                   }}
-                  className="rounded-xl border border-slate-200 bg-white px-3 py-2 font-bold text-slate-500 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-rose-950/30"
+                  className="rounded-xl border border-slate-200 bg-white px-3 py-2 font-bold text-slate-500 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 dark:border-slate-700 dark:bg-muted dark:hover:bg-rose-950/30"
                 >
                   Close
                 </button>
@@ -581,17 +581,17 @@ export default function DepartmentsPage() {
                   </div>
 
                   <div className="grid md:grid-cols-2 gap-4">
-                    <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900">
+                    <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-card">
                       <h4 className="mb-3 flex items-center gap-2 font-bold text-slate-900 dark:text-white">
-                        <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-violet-100 text-violet-700 dark:bg-violet-950/60 dark:text-violet-300">
+                        <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-violet-100 text-primary dark:bg-violet-950/60 dark:text-primary">
                           <Activity className="h-4 w-4" />
                         </span>
                         Department workflows
                       </h4>
                       <ul className="space-y-2.5 text-slate-600 dark:text-slate-300">
                         {departmentWorkflows[department.name].map((workflow) => (
-                          <li key={workflow} className="flex gap-2.5 rounded-xl bg-slate-50 p-2.5 dark:bg-slate-800/70">
-                            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-violet-100 text-[10px] font-black text-violet-700 dark:bg-violet-950/60 dark:text-violet-300">✓</span>
+                          <li key={workflow} className="flex gap-2.5 rounded-xl bg-slate-50 p-2.5 dark:bg-muted/70">
+                            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-violet-100 text-[10px] font-black text-primary dark:bg-violet-950/60 dark:text-primary">✓</span>
                             <span className="leading-relaxed">{workflow}</span>
                           </li>
                         ))}
@@ -604,10 +604,10 @@ export default function DepartmentsPage() {
                       )}
                     </section>
 
-                    <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900">
+                    <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-card">
                       <div className="flex items-center justify-between mb-3">
                         <h4 className="font-bold text-slate-900 dark:text-white">Team members & contributors</h4>
-                        <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                        <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-semibold text-slate-600 dark:bg-muted dark:text-slate-300">
                           {departmentMembers.length} members
                         </span>
                       </div>
@@ -621,7 +621,7 @@ export default function DepartmentsPage() {
                               type="button"
                               onClick={() => setSelectedMemberId(employee.id)}
                               aria-label={`View profile for ${employee.name}`}
-                              className="group/member flex w-full items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50 p-2.5 text-left transition hover:border-violet-200 hover:bg-violet-50 hover:shadow-sm dark:border-slate-800 dark:bg-slate-800/60 dark:hover:border-violet-800 dark:hover:bg-violet-950/30"
+                              className="group/member flex w-full items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50 p-2.5 text-left transition hover:border-violet-200 hover:bg-violet-50 hover:shadow-sm dark:border-slate-800 dark:bg-muted/60 dark:hover:border-violet-800 dark:hover:bg-violet-950/30"
                             >
                               <div className="flex min-w-0 items-center gap-2.5">
                                 <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${employee.avatarColor} text-[10px] font-bold text-white`}>
@@ -635,7 +635,7 @@ export default function DepartmentsPage() {
                               <div className="flex shrink-0 items-center gap-1.5">
                                 {hasConflict && <StatusBadge label="Conflict" variant="danger" />}
                                 <span className="hidden text-[10px] text-slate-500 sm:inline">{employeeTasks.length} tasks</span>
-                                <ArrowRight className="h-4 w-4 text-slate-300 transition group-hover/member:translate-x-0.5 group-hover/member:text-violet-600" />
+                                <ArrowRight className="h-4 w-4 text-slate-300 transition group-hover/member:translate-x-0.5 group-hover/member:text-primary" />
                               </div>
                             </button>
                           );
@@ -644,10 +644,10 @@ export default function DepartmentsPage() {
                     </section>
                   </div>
 
-                  <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900">
+                  <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-card">
                     <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
-                        <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-blue-100 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">
+                        <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-blue-100 text-primary dark:bg-blue-950/60 dark:text-blue-300">
                           <CheckSquare className="h-4 w-4" />
                         </span>
                         <div>
@@ -671,7 +671,7 @@ export default function DepartmentsPage() {
                                     <button
                                       type="button"
                                       onClick={() => setSelectedMemberId(task.assignedToId)}
-                                      className="inline-flex items-center gap-0.5 font-bold text-violet-600 hover:text-violet-800 dark:text-violet-300 dark:hover:text-violet-200"
+                                      className="inline-flex items-center gap-0.5 font-bold text-primary hover:text-violet-800 dark:text-primary dark:hover:text-violet-200"
                                     >
                                       {task.assignedToName}
                                       <ArrowRight className="h-3 w-3" />

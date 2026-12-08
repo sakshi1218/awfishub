@@ -9,15 +9,17 @@ interface DashboardMetricCardProps {
   subtext?: string;
   icon: LucideIcon;
   tone?: 'blue' | 'emerald' | 'amber' | 'rose' | 'purple' | 'indigo';
+  compact?: boolean;
 }
 
+// Icons are neutral; colour is reserved for status. `tone` is kept for API compatibility.
 const toneMap = {
-  blue: 'text-blue-600 dark:text-blue-400 bg-blue-500/10',
-  emerald: 'text-emerald-600 dark:text-emerald-400 bg-emerald-500/10',
-  amber: 'text-amber-600 dark:text-amber-400 bg-amber-500/10',
-  rose: 'text-rose-600 dark:text-rose-400 bg-rose-500/10',
-  purple: 'text-purple-600 dark:text-purple-400 bg-purple-500/10',
-  indigo: 'text-indigo-600 dark:text-indigo-400 bg-indigo-500/10',
+  blue: 'text-muted-foreground',
+  emerald: 'text-muted-foreground',
+  amber: 'text-muted-foreground',
+  rose: 'text-muted-foreground',
+  purple: 'text-muted-foreground',
+  indigo: 'text-muted-foreground',
 };
 
 export function DashboardMetricCard({
@@ -26,19 +28,21 @@ export function DashboardMetricCard({
   subtext,
   icon: Icon,
   tone = 'blue',
+  compact = false,
 }: DashboardMetricCardProps) {
+  const cardSize = compact ? 'p-6' : 'p-6 sm:p-8';
+  const iconSize = 'h-5 w-5';
+  const valueSize = 'mt-4 text-3xl';
   return (
-    <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+    <div className={`group rounded-2xl border border-border bg-card ${cardSize} transition-colors duration-200 ease-out hover:border-primary/40`}>
       <div className="flex items-center justify-between">
-        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+        <span className="text-xs text-muted-foreground">
           {label}
         </span>
-        <div className={`p-1.5 rounded-lg ${toneMap[tone]}`}>
-          <Icon className="w-4 h-4" />
-        </div>
+        <Icon className={`${iconSize} ${toneMap[tone]}`} aria-hidden="true" />
       </div>
-      <p className="text-2xl font-black text-slate-900 dark:text-white mt-2">{value}</p>
-      {subtext && <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">{subtext}</p>}
+      <p className={`${valueSize} font-semibold tracking-tight text-foreground`}>{value}</p>
+      {subtext && <p className="mt-2 text-xs text-muted-foreground">{subtext}</p>}
     </div>
   );
 }

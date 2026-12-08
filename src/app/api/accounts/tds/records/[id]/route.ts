@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { ensureOrigin, requireTdsPermission } from '@/lib/tds-auth';
+import { isUuid } from '@/lib/ids';
 
 const include = {
   assignedTo: { select: { id: true, employeeId: true, name: true } },
@@ -14,9 +15,10 @@ const include = {
 export async function GET(_request: Request, { params }: { params: { id: string } }) {
   const auth = await requireTdsPermission('VIEW');
   if (auth.response) return auth.response;
+  if (!isUuid(params.id)) return NextResponse.json({ error: 'Filing record not found.' }, { status: 404 });
   const record = await prisma.tdsFiling.findUnique({ where: { id: params.id }, include });
   if (!record) return NextResponse.json({ error: 'Filing record not found.' }, { status: 404 });
-  return NextResponse.json(record, { headers: { 'Cache-Control': 'private, no-store' } });
+  return NextResponse.json({ ...record, tdsAmount: Number(record.tdsAmount) }, { headers: { 'Cache-Control': 'private, no-store' } });
 }
 
 export async function PATCH(request: Request, { params }: { params: { id: string } }) {
@@ -24,6 +26,7 @@ export async function PATCH(request: Request, { params }: { params: { id: string
   if (originError) return originError;
   const auth = await requireTdsPermission('MANAGE');
   if (auth.response) return auth.response;
+  if (!isUuid(params.id)) return NextResponse.json({ error: 'Filing record not found.' }, { status: 404 });
   try {
     const body = await request.json();
     if ('assignedToId' in body || 'responsibilityStatus' in body) return NextResponse.json({ error: 'Update staff responsibility through the responsibility workflow.' }, { status: 400 });
@@ -33,7 +36,7 @@ export async function PATCH(request: Request, { params }: { params: { id: string
     const status = String(body.status ?? current.status);
     const quarter = String(body.quarter ?? current.quarter);
     const financialYear = String(body.financialYear ?? current.financialYear);
-    const tdsAmount = body.tdsAmount ?? current.tdsAmount;
+    const tdsAmount = body.tdsAmount ?? Number(current.tdsAmount);
     if (!['CLIENT', 'EMPLOYEE', 'VENDOR'].includes(category) || !['PENDING', 'IN_PROGRESS', 'FILED'].includes(status) || !['Q1', 'Q2', 'Q3', 'Q4'].includes(quarter)) return NextResponse.json({ error: 'Category, quarter, or filing status is invalid.' }, { status: 400 });
     if (!/^\d{4}-\d{2,4}$/.test(financialYear) || typeof tdsAmount !== 'number' || !Number.isFinite(tdsAmount) || tdsAmount < 0) return NextResponse.json({ error: 'Financial year or TDS amount is invalid.' }, { status: 400 });
     if (body.returnType !== undefined && (typeof body.returnType !== 'string' || !/^[A-Z0-9_-]{1,16}$/i.test(body.returnType))) return NextResponse.json({ error: 'Return type is invalid.' }, { status: 400 });
@@ -78,7 +81,7 @@ export async function PATCH(request: Request, { params }: { params: { id: string
       } });
       return result;
     });
-    return NextResponse.json(updated, { headers: { 'Cache-Control': 'private, no-store' } });
+    return NextResponse.json({ ...updated, tdsAmount: Number(updated.tdsAmount) }, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch (error) {
     if (error && typeof error === 'object' && 'code' in error && error.code === 'P2002') return NextResponse.json({ error: 'This filing revision already exists.' }, { status: 409 });
     return NextResponse.json({ error: 'Unable to update TDS filing record.' }, { status: 400 });

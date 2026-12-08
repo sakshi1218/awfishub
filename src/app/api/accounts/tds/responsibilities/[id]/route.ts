@@ -1,12 +1,14 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { ensureOrigin, requireTdsPermission } from '@/lib/tds-auth';
+import { isUuid } from '@/lib/ids';
 
 export async function PATCH(request: Request, { params }: { params: { id: string } }) {
   const originError = ensureOrigin(request);
   if (originError) return originError;
   const auth = await requireTdsPermission('MANAGE');
   if (auth.response) return auth.response;
+  if (!isUuid(params.id)) return NextResponse.json({ error: 'Filing record not found.' }, { status: 404 });
   try {
     const body = await request.json();
     const current = await prisma.tdsFiling.findUnique({ where: { id: params.id } });
@@ -31,7 +33,7 @@ export async function PATCH(request: Request, { params }: { params: { id: string
       } });
       return updated;
     });
-    return NextResponse.json(result, { headers: { 'Cache-Control': 'private, no-store' } });
+    return NextResponse.json({ ...result, tdsAmount: Number(result.tdsAmount) }, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch {
     return NextResponse.json({ error: 'Unable to update filing responsibility.' }, { status: 400 });
   }

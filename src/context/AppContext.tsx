@@ -1,6 +1,8 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
+import { useAuth } from './AuthContext';
+import { readDarkPalettePreference, saveDarkPalettePreference } from '@/lib/dark-palette-preference';
 import {
   RoleType,
   DepartmentType,
@@ -67,14 +69,21 @@ import {
   MOCK_GST_RECORDS,
 } from '@/data/mock/financeAssets';
 
+export type DarkPalette = 'default' | 'gold';
+
 interface AppContextType {
   // Active Role & Theme
   currentRole: RoleType;
   currentEmployee: Employee;
   switchRole: (role: RoleType, employeeId?: string) => void;
   switchEmployee: (employeeId: string) => void;
+  /** M14: true only after an explicit demo persona choice AND while signed in with an eligible identity. Mock-data presentation only; never identity. */
+  demoPreview: boolean;
+  exitDemoPreview: () => void;
   darkMode: boolean;
   toggleDarkMode: () => void;
+  darkPalette: DarkPalette;
+  setDarkPalette: (palette: DarkPalette) => void;
 
   // Role helpers
   isChairperson: boolean;
@@ -206,6 +215,38 @@ interface AppContextType {
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
+// M14: the distinct neutral state every consumer sees whenever no demo preview is active (the default, and always
+// for signed-out, unlinked, unverified, loading or failed sessions). It is NOT a persona and NOT an identity: its
+// role is a sentinel that equals no real RoleType (so every is*/role check is false), its id matches no record and it
+// holds no permissions. Routes that present persona workflows are not rendered in neutral mode at all
+// (see '@/lib/demo-persona-routes' and AppLayout), so no employee action or browser-storage write can run here.
+export const NO_PERSONA_ROLE = 'NO_PERSONA' as unknown as RoleType;
+const NO_DEMO_PERSONA: Employee = {
+  id: 'NO-DEMO-PERSONA',
+  permanentId: 'NO-DEMO-PERSONA',
+  name: 'No demo persona',
+  email: '',
+  phone: '',
+  designation: 'Demo preview is off',
+  role: NO_PERSONA_ROLE,
+  department: 'Interns',
+  team: 'No demo persona',
+  employmentType: 'Full-time',
+  joiningDate: '',
+  reportingManagerId: null,
+  reportingManagerName: '',
+  reportingDirectorId: null,
+  responsibleDepartments: [],
+  roleSeatId: '',
+  employmentStatus: 'Active',
+  avatarInitials: 'ND',
+  avatarColor: 'bg-slate-500',
+  bio: '',
+  responsibilities: [],
+  skills: [],
+  activityHistory: [],
+};
+
 function getDefaultEmployee(role: RoleType, list: Employee[]): Employee {
   const map: Record<RoleType, string> = {
     CHAIRPERSON: 'AWF-EMP-001',
@@ -221,6 +262,8 @@ function getDefaultEmployee(role: RoleType, list: Employee[]): Employee {
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [darkMode, setDarkMode] = useState(false);
+  const [darkPalette, setDarkPaletteState] = useState<DarkPalette>('default');
+  const paletteTransitionTimer = useRef<number | null>(null);
   const [employees, setEmployees] = useState<Employee[]>(MOCK_EMPLOYEES);
   const [roleSeats] = useState<RoleSeat[]>(MOCK_ROLE_SEATS);
   const [permissionMatrix, setPermissionMatrix] = useState<PermissionMatrixRow[]>(INITIAL_PERMISSION_MATRIX);
@@ -295,23 +338,63 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setActiveToast(newNotif);
   };
 
-  const [currentRole, setCurrentRole] = useState<RoleType>('CHAIRPERSON');
-  const [currentEmployee, setCurrentEmployee] = useState<Employee>(() =>
-    getDefaultEmployee('CHAIRPERSON', MOCK_EMPLOYEES)
-  );
+  // M14: the selected persona is demo state only. It is presented ONLY while a demo preview is explicitly active
+  // AND the real /api/me identity is signed in AND eligible (identity.eligible === true); otherwise every consumer
+  // gets NO_DEMO_PERSONA. Auth status and eligibility flow into this context (to switch the preview off); nothing
+  // flows back: demo state never reaches AuthContext or APIs.
+  const { status: authStatus, identity: authIdentity } = useAuth();
+  // Preview needs a verified, signed-in AND eligible identity: /api/me reports 'signed-in' for ineligible accounts too.
+  const previewEligible = authStatus === 'signed-in' && authIdentity?.eligible === true;
+  const [personaRole, setCurrentRole] = useState<RoleType>(NO_DEMO_PERSONA.role);
+  const [personaEmployee, setCurrentEmployee] = useState<Employee>(NO_DEMO_PERSONA);
+  const [demoPreviewRequested, setDemoPreview] = useState(false);
+  const demoPreview = demoPreviewRequested && previewEligible;
+  // Losing eligibility (sign-out, unlink, unverify, failure) ends the preview; it never resumes without a new choice.
+  useEffect(() => {
+    if (!previewEligible) setDemoPreview(false);
+  }, [previewEligible]);
+  const currentRole: RoleType = demoPreview ? personaRole : NO_DEMO_PERSONA.role;
+  const currentEmployee: Employee = demoPreview ? personaEmployee : NO_DEMO_PERSONA;
+  const exitDemoPreview = () => setDemoPreview(false);
   const [directorPriorityOrder, setDirectorPriorityOrder] = useState<string>(
     'Equal Authority (Founder Resolves Conflicts)'
   );
 
   useEffect(() => {
-    if (typeof document !== 'undefined') {
-      document.documentElement.classList.toggle('dark', darkMode);
+    const root = document.documentElement;
+    root.classList.toggle('dark', darkMode);
+    if (darkMode && darkPalette === 'gold') {
+      root.dataset.darkPalette = 'gold';
+    } else {
+      delete root.dataset.darkPalette;
     }
-  }, [darkMode]);
+  }, [darkMode, darkPalette]);
+
+  useEffect(() => {
+    setDarkPaletteState(readDarkPalettePreference());
+  }, []);
+
+  const setDarkPalette = (palette: DarkPalette) => {
+    const root = document.documentElement;
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      root.dataset.darkPaletteTransition = 'true';
+      if (paletteTransitionTimer.current !== null) {
+        window.clearTimeout(paletteTransitionTimer.current);
+      }
+      paletteTransitionTimer.current = window.setTimeout(() => {
+        delete root.dataset.darkPaletteTransition;
+        paletteTransitionTimer.current = null;
+      }, 400);
+    }
+    setDarkPaletteState(palette);
+    saveDarkPalettePreference(palette);
+  };
 
   const toggleDarkMode = () => setDarkMode((d) => !d);
 
   const switchRole = (role: RoleType, employeeId?: string) => {
+    if (!previewEligible) return;
+    setDemoPreview(true);
     setCurrentRole(role);
     if (role === 'CHAIRPERSON' && employeeId === 'ADMIN-001') {
       const chairperson = employees.find((employee) => employee.id === 'AWF-EMP-001');
@@ -339,8 +422,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   };
 
   const switchEmployee = (employeeId: string) => {
+    if (!previewEligible) return;
     const target = employees.find((e) => e.id === employeeId);
     if (target) {
+      setDemoPreview(true);
       setCurrentEmployee(target);
       setCurrentRole(target.role);
     }
@@ -499,7 +584,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const updateEmployee = (id: string, updates: Partial<Employee>) => {
     setEmployees((prev) => prev.map((e) => (e.id === id ? { ...e, ...updates } : e)));
-    if (currentEmployee.id === id) setCurrentEmployee((prev) => ({ ...prev, ...updates }));
+    if (demoPreview && personaEmployee.id === id) setCurrentEmployee((prev) => ({ ...prev, ...updates }));
   };
 
   const transferEmployeeDepartment = (id: string, dept: DepartmentType, seatId: string) => {
@@ -1013,27 +1098,27 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const returnAsset = (assetId: string, status: AssetLifecycleStatus) => {
     const today = new Date().toISOString().split('T')[0];
     setAssets((prev) =>
-      prev.map((a) => {
-        if (a.id !== assetId) return a;
+      prev.map((asset) => {
+        if (asset.id !== assetId) return asset;
         const isCompletedReturn = status === 'Returned' || status === 'Available';
         const activeHistoryIndex = isCompletedReturn
-          ? a.custodyHistory.findIndex(
-              (entry) => !entry.returned && entry.employeeName === a.assignedToName
+          ? asset.custodyHistory.findIndex(
+              (entry) => !entry.returned && entry.employeeName === asset.assignedToName
             )
           : -1;
         const custodyHistory =
           activeHistoryIndex >= 0
-            ? a.custodyHistory.map((entry, index) =>
+            ? asset.custodyHistory.map((entry, index) =>
                 index === activeHistoryIndex ? { ...entry, returned: today } : entry
               )
-            : a.custodyHistory;
+            : asset.custodyHistory;
 
         return {
-          ...a,
+          ...asset,
           status,
-          actualReturnDate: isCompletedReturn ? today : a.actualReturnDate,
-          assignedToId: status === 'Available' ? null : a.assignedToId,
-          assignedToName: status === 'Available' ? null : a.assignedToName,
+          actualReturnDate: isCompletedReturn ? today : asset.actualReturnDate,
+          assignedToId: status === 'Available' ? null : asset.assignedToId,
+          assignedToName: status === 'Available' ? null : asset.assignedToName,
           custodyHistory,
         };
       })
@@ -1084,8 +1169,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         currentEmployee,
         switchRole,
         switchEmployee,
+        demoPreview,
+        exitDemoPreview,
         darkMode,
         toggleDarkMode,
+        darkPalette,
+        setDarkPalette,
         isChairperson: currentRole === 'CHAIRPERSON',
         isDirector: currentRole === 'DIRECTOR',
         isOperationHead: currentRole === 'OPERATION_HEAD',

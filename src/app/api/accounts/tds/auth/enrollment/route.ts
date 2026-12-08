@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import { ensureOrigin, generateSetupToken, hashPassword, requireTdsPermission, setupExpiry, setupTokenHash, validPassword } from '@/lib/tds-auth';
+import { isUuid } from '@/lib/ids';
+import { ensureOrigin, generateSetupToken, hashPassword, isRbacFounder, requireTdsPermission, setupExpiry, setupTokenHash, validPassword } from '@/lib/tds-auth';
 
 export async function POST(request: Request) {
   const originError = ensureOrigin(request);
@@ -9,8 +10,10 @@ export async function POST(request: Request) {
   if (auth.response) return auth.response;
   try {
     const { employeeId } = await request.json();
-    const employee = await prisma.employee.findFirst({ where: { id: employeeId, status: 'ACTIVE' }, select: { id: true, name: true, role: true } });
-    if (!employee || employee.role === 'FOUNDER') return NextResponse.json({ error: 'Choose an active non-admin employee.' }, { status: 400 });
+    if (!isUuid(employeeId)) return NextResponse.json({ error: 'Choose an active non-admin employee.' }, { status: 400 });
+    const employee = await prisma.employee.findFirst({ where: { id: employeeId, status: 'ACTIVE' }, select: { id: true, name: true } });
+    // The Founder's credential comes only from the bootstrap flow: refuse it here (RBAC check, not Employee.role).
+    if (!employee || await isRbacFounder(employee.id)) return NextResponse.json({ error: 'Choose an active non-admin employee.' }, { status: 400 });
     const token = generateSetupToken();
     await prisma.$transaction(async (tx) => {
       await tx.tdsCredential.upsert({ where: { employeeId }, create: { employeeId, setupTokenHash: setupTokenHash(token), setupTokenExpiresAt: setupExpiry() }, update: { passwordHash: null, setupTokenHash: setupTokenHash(token), setupTokenExpiresAt: setupExpiry() } });

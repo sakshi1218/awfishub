@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import { ensureOrigin, requireTdsPermission } from '@/lib/tds-auth';
+import { isUuid } from '@/lib/ids';
+import { ensureOrigin, isRbacFounder, requireTdsPermission } from '@/lib/tds-auth';
 
 export async function GET() {
   const auth = await requireTdsPermission('ADMIN');
@@ -20,8 +21,10 @@ export async function POST(request: Request) {
   try {
     const { employeeId, permission } = await request.json();
     if (!['VIEW', 'MANAGE'].includes(permission)) return NextResponse.json({ error: 'Permission must be VIEW or MANAGE.' }, { status: 400 });
-    const employee = await prisma.employee.findFirst({ where: { id: employeeId, status: 'ACTIVE', role: { not: 'FOUNDER' } } });
-    if (!employee) return NextResponse.json({ error: 'Active non-admin employee not found.' }, { status: 400 });
+    if (!isUuid(employeeId)) return NextResponse.json({ error: 'Active non-admin employee not found.' }, { status: 400 });
+    const employee = await prisma.employee.findFirst({ where: { id: employeeId, status: 'ACTIVE' }, select: { id: true } });
+    // The Founder already holds TDS ADMIN through RBAC; a grant row for them is refused (RBAC check, not Employee.role).
+    if (!employee || await isRbacFounder(employee.id)) return NextResponse.json({ error: 'Active non-admin employee not found.' }, { status: 400 });
     const grant = await prisma.tdsAccess.upsert({ where: { employeeId }, create: { employeeId, permission, grantedById: auth.actor!.employee.id }, update: { permission, grantedById: auth.actor!.employee.id } });
     return NextResponse.json(grant, { status: 201 });
   } catch {

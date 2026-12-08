@@ -187,23 +187,23 @@ export default function EmployeesPage() {
     URL.revokeObjectURL(url);
   };
 
-  return <div className="space-y-6">
+  return <div className="employees-directory-page space-y-6">
     <PageHeader
       title="Employee Management"
       subtitle="Directory, reporting assignments, historical transitions, and profile records"
       icon={Users}
       badge={`${employees.length} Employees`}
-      actions={<button type="button" disabled title="Administrator authentication is required" className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white opacity-60"><UserPlus className="h-4 w-4" />Add New Employee</button>}
+      actions={<button type="button" disabled title="Administrator authentication is required" className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground opacity-60"><UserPlus className="h-4 w-4" />Add New Employee</button>}
     />
     <section aria-label="Employee groups" className="space-y-3">
       <div className="flex items-end justify-between gap-3">
         <div>
-          <h2 className="text-sm font-bold text-slate-900 dark:text-white">Browse by team</h2>
-          <p className="text-xs text-slate-500 mt-0.5">Choose a group to view its employees.</p>
+          <h2 className="text-base font-bold text-slate-900 dark:text-white">Browse by team</h2>
+          <p className="text-sm text-slate-500 mt-0.5">Choose a group to view its employees.</p>
         </div>
-        {selectedGroup && <button type="button" onClick={() => setSelectedGroup(null)} className="text-xs font-semibold text-blue-600 hover:text-blue-700">Show all employees</button>}
+        {selectedGroup && <button type="button" onClick={() => setSelectedGroup(null)} className="text-sm font-semibold text-[#607c1e] hover:underline dark:text-primary">Show all employees</button>}
       </div>
-      <div role="tablist" aria-label="Employee team filters" className="flex w-full overflow-x-auto rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+      <div role="tablist" aria-label="Employee team filters" className="flex w-full overflow-x-auto rounded-2xl border border-border bg-card">
         {EMPLOYEE_GROUPS.map((group) => {
           const count = employees.filter(group.matches).length;
           const selected = selectedGroup === group.name;
@@ -214,38 +214,38 @@ export default function EmployeesPage() {
               role="tab"
               aria-selected={selected}
               onClick={() => { setSelectedGroup(group.name); window.setTimeout(() => employeeDirectoryRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0); }}
-              className={`flex min-w-[220px] flex-1 items-center justify-between gap-3 border-r border-slate-200 px-5 py-4 text-left transition-colors last:border-r-0 dark:border-slate-800 ${selected ? 'bg-blue-50/70 dark:bg-blue-950/30' : 'hover:bg-slate-50 dark:hover:bg-slate-800/60'}`}
+              className={`flex min-w-[240px] flex-1 items-center justify-between gap-3 border-r border-border px-6 py-5 text-left transition-colors last:border-r-0 ${selected ? 'bg-primary/10' : 'hover:bg-muted/70'}`}
             >
               <span className="flex min-w-0 items-center gap-3">
-                <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${group.accent}`}><Users className="h-4 w-4" /></span>
-                <span className={`truncate text-sm font-semibold ${selected ? 'text-blue-700 dark:text-blue-300' : 'text-slate-600 dark:text-slate-300'}`}>{group.name}</span>
+                <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${group.accent}`}><Users className="h-5 w-5" /></span>
+                <span className={`truncate text-base font-semibold ${selected ? 'text-[#607c1e] dark:text-primary' : 'text-slate-600 dark:text-slate-300'}`}>{group.name}</span>
               </span>
-              <span className="shrink-0 text-lg font-bold tabular-nums text-slate-900 dark:text-white">{count}</span>
+              <span className="shrink-0 text-xl font-bold tabular-nums text-slate-900 dark:text-white">{count}</span>
             </button>
           );
         })}
       </div>
     </section>
-    <section className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 space-y-3">
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-2">
-        <label className="relative"><Search className="w-4 h-4 absolute left-3 top-2.5 text-slate-400"/><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name, email, manager…" className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"/></label>
-        <select value={department} onChange={(e) => setDepartment(e.target.value)} className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"><option value="ALL">All departments</option>{departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
-        <select value={designation} onChange={(e) => setDesignation(e.target.value)} className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"><option value="ALL">All designations</option>{designations.map((d) => <option key={d} value={d}>{d}</option>)}</select>
-        <select value={role} onChange={(e) => setRole(e.target.value)} className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"><option value="ALL">All system roles</option>{Array.from(new Set([...SYSTEM_ROLES, ...employees.map((e) => e.role)])).sort().map((r) => <option key={r}>{r}</option>)}</select>
-        <select value={status} onChange={(e) => setStatus(e.target.value)} className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"><option value="ALL">All statuses</option><option value="ACTIVE">Active</option><option value="INACTIVE">Inactive</option></select>
+    <section className="rounded-2xl bg-card border border-border p-5 space-y-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-3">
+        <label className="relative"><Search className="w-4 h-4 absolute left-3 top-3 text-muted-foreground"/><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name, email, manager…" className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-input bg-muted text-sm"/></label>
+        <select value={department} onChange={(e) => setDepartment(e.target.value)} className="px-3 py-2.5 rounded-xl border border-input bg-muted text-sm"><option value="ALL">All departments</option>{departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
+        <select value={designation} onChange={(e) => setDesignation(e.target.value)} className="px-3 py-2.5 rounded-xl border border-input bg-muted text-sm"><option value="ALL">All designations</option>{designations.map((d) => <option key={d} value={d}>{d}</option>)}</select>
+        <select value={role} onChange={(e) => setRole(e.target.value)} className="px-3 py-2.5 rounded-xl border border-input bg-muted text-sm"><option value="ALL">All system roles</option>{Array.from(new Set([...SYSTEM_ROLES, ...employees.map((e) => e.role)])).sort().map((r) => <option key={r}>{r}</option>)}</select>
+        <select value={status} onChange={(e) => setStatus(e.target.value)} className="px-3 py-2.5 rounded-xl border border-input bg-muted text-sm"><option value="ALL">All statuses</option><option value="ACTIVE">Active</option><option value="INACTIVE">Inactive</option></select>
       </div>
-      <button onClick={clearFilters} className="inline-flex gap-1.5 items-center text-xs text-blue-700 dark:text-blue-300"><RotateCcw className="w-3.5 h-3.5"/>Clear filters</button>
+      <button onClick={clearFilters} className="inline-flex gap-1.5 items-center text-sm text-[#607c1e] dark:text-primary"><RotateCcw className="w-4 h-4"/>Clear filters</button>
     </section>
-    {error && <div role="alert" className="p-4 rounded-xl border border-rose-200 bg-rose-50 text-rose-800 text-sm">{error}</div>}
-    {loading ? <div className="p-12 text-center text-sm text-slate-500">Loading team members…</div> : <div ref={employeeDirectoryRef} className="scroll-mt-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-x-auto">
-      <table className="w-full min-w-[980px] text-left text-xs">
-        <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-[10px] uppercase text-slate-500"><tr>{['Team member', 'Designation', 'System role', 'Department', 'Email', 'Reporting manager', 'Status'].map((h) => <th className="py-3 px-4 font-bold" key={h}>{h}</th>)}</tr></thead>
-        <tbody className="divide-y divide-slate-100 dark:divide-slate-800">{filtered.map((employee) => <tr key={employee.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/30">
-          <td className="py-3 px-4"><button type="button" onClick={() => setSelectedEmployee(employee)} className="group flex items-center gap-3 text-left"><div className="w-9 h-9 rounded-full bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 flex items-center justify-center overflow-hidden shrink-0">{employee.avatarUrl ? <Image src={employee.avatarUrl} alt="" width={36} height={36} unoptimized className="w-full h-full object-cover"/> : <UserRound className="w-4 h-4"/>}</div><span><span className="block font-bold text-slate-900 group-hover:text-blue-700 dark:text-white dark:group-hover:text-blue-300">{employee.name}</span><span className="block text-[10px] text-slate-500">{employee.employeeId}</span><span className="mt-1 block text-[10px] font-semibold text-blue-600 opacity-80 group-hover:opacity-100">View profile →</span></span></button></td>
-          <td className="py-3 px-4">{employee.designation || '—'}</td><td className="py-3 px-4"><span className="font-mono text-[10px]">{employee.role}</span></td><td className="py-3 px-4">{employee.department?.name || '—'}</td><td className="py-3 px-4"><a className="text-blue-700 dark:text-blue-300 hover:underline" href={`mailto:${employee.email}`}>{employee.email}</a></td><td className="py-3 px-4">{employee.reportingManager?.name || '—'}</td><td className="py-3 px-4"><StatusBadge label={employee.status === 'ACTIVE' ? 'Active' : 'Inactive'} variant={employee.status === 'ACTIVE' ? 'success' : 'danger'}/></td>
-        </tr>)}{filtered.length === 0 && <tr><td colSpan={7} className="py-12 text-center text-slate-500">No team members match these filters.</td></tr>}</tbody>
+    {error && <div role="alert" className="p-4 rounded-xl border border-rose-200 bg-rose-50 text-rose-800 text-sm dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200">{error}</div>}
+    {loading ? <div className="p-12 text-center text-sm text-slate-500">Loading team members…</div> : <div ref={employeeDirectoryRef} className="scroll-mt-6 rounded-2xl border border-border bg-card shadow-sm overflow-x-auto">
+      <table className="w-full min-w-[980px] text-left text-sm">
+        <thead className="bg-muted border-b border-border text-xs uppercase text-muted-foreground"><tr>{['Team member', 'Designation', 'System role', 'Department', 'Email', 'Reporting manager', 'Status'].map((h) => <th className="py-4 px-5 font-bold" key={h}>{h}</th>)}</tr></thead>
+        <tbody className="divide-y divide-border">{filtered.map((employee) => <tr key={employee.id} className="hover:bg-muted/50">
+          <td className="py-4 px-5"><button type="button" onClick={() => setSelectedEmployee(employee)} className="group flex items-center gap-3 text-left"><div className="w-10 h-10 rounded-full bg-primary/10 text-primary flex items-center justify-center overflow-hidden shrink-0">{employee.avatarUrl ? <Image src={employee.avatarUrl} alt="" width={40} height={40} unoptimized className="w-full h-full object-cover"/> : <UserRound className="w-5 h-5"/>}</div><span><span className="block text-sm font-bold text-slate-900 group-hover:text-[#607c1e] dark:text-white dark:group-hover:text-primary">{employee.name}</span><span className="block text-xs text-slate-500">{employee.employeeId}</span><span className="mt-1 block text-xs font-semibold text-[#607c1e] dark:text-primary">View profile →</span></span></button></td>
+          <td className="py-4 px-5">{employee.designation || '—'}</td><td className="py-4 px-5"><span className="font-mono text-xs">{employee.role}</span></td><td className="py-4 px-5">{employee.department?.name || '—'}</td><td className="py-4 px-5"><a className="text-[#607c1e] hover:underline dark:text-primary" href={`mailto:${employee.email}`}>{employee.email}</a></td><td className="py-4 px-5">{employee.reportingManager?.name || '—'}</td><td className="py-4 px-5"><StatusBadge label={employee.status === 'ACTIVE' ? 'Active' : 'Inactive'} variant={employee.status === 'ACTIVE' ? 'success' : 'danger'}/></td>
+        </tr>)}{filtered.length === 0 && <tr><td colSpan={7} className="py-12 text-center text-sm text-slate-500">No team members match these filters.</td></tr>}</tbody>
       </table>
-      <div className="px-4 py-3 border-t border-slate-100 dark:border-slate-800 text-[11px] text-slate-500">Showing {filtered.length} of {employees.length} employees</div>
+      <div className="px-5 py-4 border-t border-border text-xs text-muted-foreground">Showing {filtered.length} of {employees.length} employees</div>
     </div>}
     {selectedEmployee && (
       <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4" onClick={() => setSelectedEmployee(null)}>

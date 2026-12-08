@@ -49,9 +49,9 @@ export async function GET(request: Request) {
       ...(dueDate || status === 'OVERDUE' ? { dueDate: dueDateFilter } : {}),
       ...(filingDate ? { filingDate } : {}),
       ...(q ? { OR: [
-        { deducteeName: { contains: q } }, { deducteeReference: { contains: q } },
-        { deducteeEmployee: { employeeId: { contains: q } } }, { deducteeCollege: { code: { contains: q } } },
-        { assignedTo: { name: { contains: q } } }, { assignedTo: { employeeId: { contains: q } } },
+        { deducteeName: { contains: q, mode: 'insensitive' as const } }, { deducteeReference: { contains: q, mode: 'insensitive' as const } },
+        { deducteeEmployee: { employeeId: { contains: q, mode: 'insensitive' as const } } }, { deducteeCollege: { code: { contains: q, mode: 'insensitive' as const } } },
+        { assignedTo: { name: { contains: q, mode: 'insensitive' as const } } }, { assignedTo: { employeeId: { contains: q, mode: 'insensitive' as const } } },
       ] } : {}),
     };
     const records = await prisma.tdsFiling.findMany({ where, include: recordInclude, orderBy: [{ dueDate: 'asc' }, { updatedAt: 'desc' }] });
@@ -64,8 +64,8 @@ export async function GET(request: Request) {
       prisma.tdsFiling.aggregate({ _sum: { tdsAmount: true } }),
     ]);
     return NextResponse.json({
-      records: records.map((record) => ({ ...record, status: record.status !== 'FILED' && record.dueDate && record.dueDate < now ? 'OVERDUE' : record.status })),
-      summary: { total, filed, pending, inProgress, overdue, amount: amount._sum.tdsAmount || 0 },
+      records: records.map((record) => ({ ...record, tdsAmount: Number(record.tdsAmount), status: record.status !== 'FILED' && record.dueDate && record.dueDate < now ? 'OVERDUE' : record.status })),
+      summary: { total, filed, pending, inProgress, overdue, amount: Number(amount._sum.tdsAmount ?? 0) },
     }, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch {
     return NextResponse.json({ error: 'Unable to read TDS filing records.' }, { status: 400 });
@@ -140,7 +140,7 @@ export async function POST(request: Request) {
       await tx.tdsAssignmentHistory.create({ data: { filingId: created.id, assignedToId: created.assignedToId, fromAssignedToId: null, actorId: auth.actor!.employee.id, toStatus: created.responsibilityStatus, remarks: created.responsibilityRemarks || 'Initial responsibility assigned' } });
       return created;
     });
-    return NextResponse.json(record, { status: 201, headers: { 'Cache-Control': 'private, no-store' } });
+    return NextResponse.json({ ...record, tdsAmount: Number(record.tdsAmount) }, { status: 201, headers: { 'Cache-Control': 'private, no-store' } });
   } catch (error) {
     if (error && typeof error === 'object' && 'code' in error && error.code === 'P2002') return NextResponse.json({ error: 'This filing revision already exists. Use a new revision for a correction.' }, { status: 409 });
     return NextResponse.json({ error: 'Unable to create TDS filing record.' }, { status: 400 });

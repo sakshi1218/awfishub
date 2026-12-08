@@ -134,23 +134,23 @@ export default function TechnicalProjectsContent() {
             onClick={() => setSelectedProject(project)}
             aria-haspopup="dialog"
             aria-label={`View details for ${project.name}`}
-            className="flex h-full w-full flex-col items-stretch justify-start rounded-2xl border border-slate-200 bg-white p-5 text-left shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-violet-200 hover:bg-violet-50/40 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:ring-offset-2 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-violet-800 dark:hover:bg-violet-950/20 dark:focus-visible:ring-offset-slate-950 sm:p-6"
+            className="dashboard-liquid-glass technical-glass-card flex h-full w-full flex-col items-stretch justify-start rounded-2xl border border-slate-200 bg-white p-5 text-left shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-lime-300 hover:bg-lime-50/40 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-lime-500 focus-visible:ring-offset-2 dark:border-[#383b35] dark:bg-[#20221f] dark:hover:border-lime-800 dark:hover:bg-[#252820] dark:focus-visible:ring-offset-slate-950 sm:p-6"
           >
-            <h2 className="break-words text-base font-semibold leading-6 tracking-tight text-slate-900 dark:text-white">
+            <h2 className="break-words text-lg font-semibold leading-6 tracking-tight text-slate-900 dark:text-white">
               {project.name}
             </h2>
-            <p className="mt-1.5 break-words text-xs font-medium leading-5 text-violet-700 dark:text-violet-300">
+            <p className="mt-1.5 break-words text-sm font-medium leading-5 text-lime-800 dark:text-lime-300">
               {project.category}
             </p>
             <div className="mt-5 border-t border-slate-100 pt-4 dark:border-slate-800">
-              <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400 dark:text-slate-500">
+              <p className="mb-2 text-xs font-semibold uppercase tracking-[0.12em] text-slate-600 dark:text-slate-400">
                 Team members
               </p>
               <div className="flex flex-wrap gap-2">
                 {project.members.map((member) => (
                   <span
                     key={member}
-                    className="inline-flex items-center rounded-full border border-violet-100 bg-violet-50/80 px-2.5 py-1 text-[11px] font-medium leading-4 text-slate-700 dark:border-violet-900/70 dark:bg-violet-950/40 dark:text-slate-200"
+                    className="inline-flex items-center rounded-full border border-lime-200 bg-lime-50 px-2.5 py-1 text-xs font-medium leading-4 text-slate-700 dark:border-lime-800 dark:bg-lime-950/40 dark:text-slate-200"
                   >
                     {member}
                   </span>
@@ -163,22 +163,22 @@ export default function TechnicalProjectsContent() {
 
       {selectedProject && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-3 backdrop-blur-sm sm:p-6"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-3 backdrop-blur-md sm:p-6"
           onClick={() => setSelectedProject(null)}
         >
           <section
             role="dialog"
             aria-modal="true"
             aria-labelledby="project-dialog-title"
-            className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-violet-100 bg-white p-5 shadow-2xl dark:border-slate-700 dark:bg-slate-900 sm:rounded-3xl sm:p-7"
+            className="dashboard-liquid-glass technical-glass-card technical-glass-dialog max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-[#383b35] dark:bg-[#20221f] sm:rounded-3xl sm:p-7"
             onClick={(event) => event.stopPropagation()}
           >
-            <div className="flex items-start justify-between gap-4 border-b border-violet-100 pb-5 dark:border-slate-800">
+            <div className="flex items-start justify-between gap-4 border-b border-slate-100 pb-5 dark:border-[#383b35]">
               <div className="min-w-0">
                 <h2 id="project-dialog-title" className="break-words text-xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-2xl">
                   {selectedProject.name}
                 </h2>
-                <p className="mt-2 text-sm font-medium leading-5 text-violet-700 dark:text-violet-300">
+                <p className="mt-2 text-sm font-medium leading-5 text-lime-800 dark:text-lime-300">
                   {selectedProject.category}
                 </p>
               </div>
@@ -186,7 +186,7 @@ export default function TechnicalProjectsContent() {
                 type="button"
                 onClick={() => setSelectedProject(null)}
                 aria-label="Close project details"
-                className="shrink-0 rounded-lg p-2 text-slate-500 transition hover:bg-violet-50 hover:text-violet-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 dark:hover:bg-violet-950/50 dark:hover:text-violet-300"
+                className="shrink-0 rounded-lg p-2 text-slate-500 transition hover:bg-lime-50 hover:text-lime-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-lime-500 dark:hover:bg-lime-950/50 dark:hover:text-lime-300"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -220,7 +220,7 @@ export default function TechnicalProjectsContent() {
                 {selectedProject.members.map((member) => (
                   <span
                     key={member}
-                    className="inline-flex items-center rounded-full border border-violet-100 bg-violet-50/80 px-3 py-1.5 text-xs font-medium text-slate-700 dark:border-violet-900/70 dark:bg-violet-950/40 dark:text-slate-200"
+                    className="inline-flex items-center rounded-full border border-lime-200 bg-lime-50 px-3 py-1.5 text-xs font-medium text-slate-700 dark:border-lime-800 dark:bg-lime-950/40 dark:text-slate-200"
                   >
                     {member}
                   </span>

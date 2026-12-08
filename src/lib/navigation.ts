@@ -23,6 +23,13 @@ export const navigationSections: NavigationSection[] = [
     ],
   },
   {
+    label: 'Work Management',
+    entries: [
+      { label: 'Education Overview', href: '/education/overview', description: 'Education leadership, programmes, teams and outcomes.', icon: 'learning' },
+      { label: 'Task Management', href: '/tasks', description: 'Task board and work queue.', icon: 'tasks' },
+    ],
+  },
+  {
     label: 'Organization',
     entries: [
       { label: 'Employees', href: '/employees', description: 'Employee directory and profiles.', icon: 'people' },
@@ -35,7 +42,6 @@ export const navigationSections: NavigationSection[] = [
   {
     label: 'Operations',
     entries: [
-      { label: 'Tasks', href: '/tasks', description: 'Task board and work queue.', icon: 'tasks' },
       { label: 'Projects', href: '/projects', description: 'Project portfolio and progress overview.', icon: 'projects' },
       { label: 'Workspaces', href: '/workspaces', description: 'Department and team workspaces.', icon: 'workspace' },
       { label: 'Task Handover', href: '/task-handover', description: 'Frontend preview for task transitions.', icon: 'tasks' },
@@ -119,7 +125,7 @@ export const navigationSections: NavigationSection[] = [
         children: [
           { label: 'Sales Dashboard', href: '/sales', description: 'Sales workspace overview.' },
           { label: 'College Visits', href: '/sales/visits', description: 'College visits and outcomes.' },
-          { label: 'FDP Sessions', href: '/sales/fdp', description: 'Faculty development program sessions.' },
+          { label: 'FDP & STP', href: '/sales/fdp', description: 'Faculty development and student training programs.' },
           { label: 'College Agreements', href: '/sales/agreements', description: 'College agreements and renewals.' },
           { label: 'CRM Leads', href: '/sales/leads', description: 'CRM lead pipeline.' },
           { label: 'Sales Follow-ups', href: '/sales/follow-ups', description: 'Sales follow-up overview.' },
@@ -158,6 +164,7 @@ export const navigationSections: NavigationSection[] = [
   {
     label: 'Learning Management',
     entries: [
+      { label: 'Education Management', href: '/education', description: 'Manage courses, batches, students and imports.', icon: 'learning' },
       { label: 'LMS Dashboard', href: '/learning/dashboard', description: 'Learning management overview.', icon: 'learning' },
       { label: 'Programmes', href: '/learning/programmes', description: 'Browse programme providers and catalogue.', icon: 'learning' },
       { label: 'Specializations', href: '/learning/specializations', description: 'Programme specialization overview.', icon: 'learning' },

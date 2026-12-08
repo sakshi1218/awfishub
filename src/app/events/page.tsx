@@ -79,7 +79,7 @@ const DEMO_EVENT_REPORT_DATA: Record<string, DemoEventReport> = {
 const getReportButtonClassName = (status: string) => {
   const widthClass =
     status === 'Ongoing' ? 'min-w-[78px]' : status === 'Completed' ? 'min-w-[88px]' : 'min-w-[84px]';
-  return `inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 text-xs font-bold text-indigo-600 transition hover:border-indigo-300 hover:bg-indigo-50 dark:border-slate-800 dark:bg-slate-900 dark:text-indigo-400 dark:hover:bg-slate-800 ${widthClass}`;
+  return `inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-border bg-card px-3 text-xs font-bold text-primary transition hover:border-primary/50 hover:bg-accent ${widthClass}`;
 };
 
 export default function EventsPage() {
@@ -245,7 +245,7 @@ export default function EventsPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="events-workspace space-y-6">
       <PageHeader
         title="Events, Expos & Post-Event ROI"
         subtitle="Unified management for Expos, Internal Workshops, College Workshops, FDPs, and External Events."
@@ -262,8 +262,8 @@ export default function EventsPage() {
                 onClick={() => setTypeFilter(t)}
                 className={`h-9 px-3 rounded-xl text-xs font-bold ${
                   typeFilter === t
-                    ? 'bg-indigo-600 text-white'
-                    : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300'
+                    ? 'bg-primary text-primary-foreground'
+                    : 'border border-border bg-card text-muted-foreground hover:bg-muted'
                 }`}
               >
                 {t}
@@ -278,7 +278,7 @@ export default function EventsPage() {
               onChange={(event) => setSearchQuery(event.target.value)}
               placeholder="Search event name, venue, organizer..."
               aria-label="Search events"
-              className="h-full w-full rounded-xl border border-slate-200 bg-slate-50 pl-9 pr-3 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:border-indigo-400 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+              className="h-full w-full rounded-xl border border-input bg-background pl-9 pr-3 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-ring"
             />
           </div>
           <select
@@ -290,7 +290,7 @@ export default function EventsPage() {
               }
             }}
             aria-label="Filter events by status"
-            className="h-9 min-w-[220px] flex-1 rounded-xl border border-slate-200 bg-white px-4 text-sm text-slate-900 outline-none focus:border-indigo-400 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+            className="h-9 min-w-[220px] flex-1 rounded-xl border border-input bg-background px-4 text-sm text-foreground outline-none focus:border-ring"
           >
             <option value="ALL">All</option>
             <option value="Upcoming">Upcoming</option>
@@ -306,7 +306,7 @@ export default function EventsPage() {
               setStatusFilter('ALL');
               setTypeFilter('ALL');
             }}
-            className="mt-3 text-sm font-medium text-indigo-600 hover:text-indigo-700 dark:text-indigo-400"
+            className="mt-3 text-sm font-medium text-primary hover:text-primary/80"
           >
             Clear filters
           </button>
@@ -316,7 +316,7 @@ export default function EventsPage() {
       <div className="grid grid-cols-1 items-stretch gap-4 md:grid-cols-2 auto-rows-fr">
         {filtered.map((evt) => (
           <div key={evt.id} className="h-full">
-            <div className="h-full overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:border-indigo-300 dark:border-slate-800 dark:bg-slate-900">
+            <div className="h-full overflow-hidden rounded-2xl border border-border bg-card shadow-sm transition hover:border-primary/50">
               <div
                 role="button"
                 tabIndex={0}
@@ -332,12 +332,12 @@ export default function EventsPage() {
                     setShowTeamMembers(false);
                   }
                 }}
-                className="flex h-full cursor-pointer flex-col p-5 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                className="flex h-full cursor-pointer flex-col p-5 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                   <div className="space-y-3">
                     <div className="flex justify-between items-start">
                   <div>
-                    <span className="font-mono text-[10px] font-bold text-indigo-600">{evt.id} • {evt.eventType}</span>
+                    <span className="font-mono text-[11px] font-bold text-primary">{evt.id} • {evt.eventType}</span>
                     <h3 className="text-base font-bold text-slate-900 dark:text-white mt-0.5">{evt.name}</h3>
                   </div>
                   <div className="flex flex-col items-end gap-2">
@@ -357,24 +357,28 @@ export default function EventsPage() {
                   </div>
                 </div>
 
-                  <p className="flex items-center gap-1.5 text-slate-500">
+                  <p className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
                     <MapPin className="w-3.5 h-3.5 shrink-0" /> {evt.venue} • {evt.date}
                   </p>
                   {evt.boothDetails && <p className="text-indigo-600 font-semibold">Expo Stall: {evt.boothDetails}</p>}
-                  <p className="text-slate-500">External Organizer: <b>{evt.externalOrganizerName}</b> · {evt.externalOrganizerOrganization}</p>
-                  <p className="text-slate-500">Team Lead (MindLyftAI): <b>{demoTeamLeads[evt.id] ?? 'Unassigned'}</b></p>
+                  {evt.externalOrganizerName || evt.externalOrganizerOrganization ? (
+                    <p className="text-slate-600 dark:text-slate-300">External Organizer: <b>{evt.externalOrganizerName ?? 'Not provided'}</b>{evt.externalOrganizerOrganization ? ` · ${evt.externalOrganizerOrganization}` : ''}</p>
+                  ) : (
+                    <p className="text-slate-600 dark:text-slate-300">Organizer: <b>{evt.organizer}</b></p>
+                  )}
+                  <p className="text-slate-600 dark:text-slate-300">Team Lead (MindLyftAI): <b>{demoTeamLeads[evt.id] ?? 'Unassigned'}</b></p>
                 </div>
 
                 {/* Post-Event Report Metrics */}
-                <div className="mt-auto grid grid-cols-4 gap-2 border-t border-slate-100 pt-3 text-center dark:border-slate-800">
-                  <div className="p-2 rounded-xl bg-slate-50 dark:bg-slate-800/40"><b>{evt.leadsCollected}</b><span className="block text-[10px] text-slate-400">Leads</span></div>
-                  <div className="p-2 rounded-xl bg-slate-50 dark:bg-slate-800/40"><b>{evt.qualifiedLeads}</b><span className="block text-[10px] text-slate-400">Qualified</span></div>
-                  <div className="p-2 rounded-xl bg-slate-50 dark:bg-slate-800/40"><b className="text-emerald-600">{evt.conversions}</b><span className="block text-[10px] text-slate-400">Converted</span></div>
-                  <div className="p-2 rounded-xl bg-slate-50 dark:bg-slate-800/40">
+                <div className="mt-auto grid grid-cols-4 gap-2 border-t border-border pt-3 text-center">
+                  <div className="rounded-xl bg-muted/50 p-2"><b>{evt.leadsCollected}</b><span className="block text-xs text-muted-foreground">Leads</span></div>
+                  <div className="rounded-xl bg-muted/50 p-2"><b>{evt.qualifiedLeads}</b><span className="block text-xs text-muted-foreground">Qualified</span></div>
+                  <div className="rounded-xl bg-muted/50 p-2"><b className="text-emerald-600">{evt.conversions}</b><span className="block text-xs text-muted-foreground">Converted</span></div>
+                  <div className="rounded-xl bg-muted/50 p-2">
                     {isChairperson ? (
                       <>
                         <b>₹{(evt.expenseRef / 100000).toFixed(1)}L</b>
-                        <span className="block text-[10px] text-slate-400">Expense</span>
+                        <span className="block text-xs text-muted-foreground">Expense</span>
                       </>
                     ) : (
                       <span className="text-[10px] text-slate-400 flex flex-col items-center justify-center h-full">
@@ -406,11 +410,11 @@ export default function EventsPage() {
             aria-modal="true"
             aria-labelledby="event-details-title"
             onClick={(event) => event.stopPropagation()}
-            className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-slate-800 dark:bg-slate-900"
+            className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-border bg-card p-5 shadow-2xl"
           >
             <div className="flex items-start justify-between gap-4">
               <div>
-                <p className="font-mono text-[10px] font-bold text-indigo-600">
+                <p className="font-mono text-[10px] font-bold text-primary">
                   {selectedEvent.id} • {selectedEvent.eventType}
                 </p>
                 <h2 id="event-details-title" className="mt-1 text-base font-bold text-slate-900 dark:text-white">
@@ -439,7 +443,7 @@ export default function EventsPage() {
                     setShowTeamMembers(false);
                   }}
                   aria-label="Close event details"
-                  className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+                  className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -451,7 +455,7 @@ export default function EventsPage() {
                 <MapPin className="h-3.5 w-3.5 shrink-0" /> {selectedEvent.venue} • {selectedEvent.date}
               </p>
               {selectedEvent.boothDetails && (
-                <p className="font-semibold text-indigo-600">Expo Stall: {selectedEvent.boothDetails}</p>
+                <p className="font-semibold text-primary">Expo Stall: {selectedEvent.boothDetails}</p>
               )}
               <p className="text-slate-500">
                 External Organizer: <b>{selectedEvent.externalOrganizerName}</b> · {selectedEvent.externalOrganizerOrganization}
@@ -504,20 +508,20 @@ export default function EventsPage() {
                 )}
               </div>
 
-              <div className="grid grid-cols-2 gap-2 border-t border-slate-100 pt-3 text-center dark:border-slate-800 sm:grid-cols-4">
-                <div className="rounded-xl bg-slate-50 p-2 dark:bg-slate-800/40">
+              <div className="grid grid-cols-2 gap-2 border-t border-border pt-3 text-center sm:grid-cols-4">
+                <div className="rounded-xl bg-muted/50 p-2">
                   <b>{selectedEvent.leadsCollected}</b>
                   <span className="block text-[10px] text-slate-400">Leads</span>
                 </div>
-                <div className="rounded-xl bg-slate-50 p-2 dark:bg-slate-800/40">
+                <div className="rounded-xl bg-muted/50 p-2">
                   <b>{selectedEvent.qualifiedLeads}</b>
                   <span className="block text-[10px] text-slate-400">Qualified</span>
                 </div>
-                <div className="rounded-xl bg-slate-50 p-2 dark:bg-slate-800/40">
+                <div className="rounded-xl bg-muted/50 p-2">
                   <b className="text-emerald-600">{selectedEvent.conversions}</b>
                   <span className="block text-[10px] text-slate-400">Converted</span>
                 </div>
-                <div className="rounded-xl bg-slate-50 p-2 dark:bg-slate-800/40">
+                <div className="rounded-xl bg-muted/50 p-2">
                   {isChairperson ? (
                     <>
                       <b>₹{(selectedEvent.expenseRef / 100000).toFixed(1)}L</b>

@@ -1,112 +1,236 @@
-import { PrismaClient } from '@prisma/client';
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+import { Prisma, PrismaClient } from '@prisma/client';
+import { resolveSeedTarget } from '../src/lib/seed-guard';
 
-const prisma = new PrismaClient();
+// SAFETY GUARD: this seed is additive only. It never deletes, truncates, updates or overwrites existing rows.
+// It may only ever run against the local awfishub_dev PostgreSQL database, and only when explicitly allowed.
+function resolveLocalSeedUrl(): string {
+  const refuse = (reason: string): never => {
+    console.error(`Seed refused: ${reason}`);
+    process.exit(1);
+  };
+  // The rules and their order live in src/lib/seed-guard.ts (behaviour-tested offline in seed-guard.test.ts): the
+  // opt-in is checked BEFORE .env is loaded, so a .env file can never supply ALLOW_LOCAL_SEED itself; every rule is then
+  // checked again after loading.
+  // Prisma only loads .env inside the PrismaClient constructor, which runs after this guard.
+  // Load the repository .env here; values already set in the shell are not overwritten.
+  const envFile = path.resolve(__dirname, '..', '.env');
+  const resolved = resolveSeedTarget(process.env, () => {
+    if (existsSync(envFile)) process.loadEnvFile(envFile);
+  });
+  if (!resolved.ok) return refuse(resolved.reason);
+  console.log(`Seed target: ${resolved.target}`);
+  return resolved.url;
+}
+
+const prisma = new PrismaClient({ datasourceUrl: resolveLocalSeedUrl() });
+
+type Tx = Prisma.TransactionClient;
+
+/** Existing data conflicts with the demo fixtures. Raised before anything is written. */
+class SeedConflict extends Error {}
+
+/** Set just before a conflict is thrown, so the diagnostic survives even if the transaction layer wraps the error. */
+let conflictReport: string | null = null;
+
+// Unique keys of the demo fixtures. They are used only to detect what already exists; existing rows are never changed.
+const FIXTURE = {
+  founderEmployeeId: 'ML-F01',
+  employees: [
+    { employeeId: 'ML-D01', email: 'anchal.agawane@mindlyft.in' },
+    { employeeId: 'ML-D02', email: 'rutuja.botre@mindlyft.in' },
+    { employeeId: 'ML-D03', email: 'shubham.jadhav@mindlyft.in' },
+    { employeeId: 'ML-M01', email: 'ananya.iyer@mindlyft.in' },
+    { employeeId: 'ML-M02', email: 'rohit.verma@mindlyft.in' },
+    { employeeId: 'ML-M03', email: 'sneha.kapoor@mindlyft.in' },
+    { employeeId: 'ML-E01', email: 'amit.patel@mindlyft.in' },
+    { employeeId: 'ML-E02', email: 'rohan.sen@mindlyft.in' },
+    { employeeId: 'ML-E03', email: 'neha.gupta@mindlyft.in' },
+    { employeeId: 'ML-E04', email: 'devanshi.shah@mindlyft.in' },
+    { employeeId: 'ML-E05', email: 'tanmay.joshi@mindlyft.in' },
+  ],
+  departments: [
+    { code: 'SALES_BD', name: 'Sales & Business Development' },
+    { code: 'TECH_DEV', name: 'Technology & Development' },
+    { code: 'OPS', name: 'Operations' },
+    { code: 'HR_ADMIN', name: 'HR & Administration' },
+    { code: 'MKTG', name: 'Marketing' },
+    { code: 'FIN_ACC', name: 'Finance & Accounts' },
+    { code: 'TRAIN_EDU', name: 'Training & Education' },
+  ],
+  colleges: [
+    { code: 'VJTI-MUM', name: 'Veermata Jijabai Technological Institute (VJTI)' },
+    { code: 'COEP-PUN', name: 'COEP Technological University' },
+    { code: 'NMIMS-MPSTME', name: 'NMIMS Mukesh Patel School of Technology (MPSTME)' },
+    { code: 'SPIT-MUM', name: 'Sardar Patel Institute of Technology (SPIT)' },
+    { code: 'MIT-PUN', name: 'MIT World Peace University (MIT-WPU)' },
+  ],
+  taskIds: ['TSK-1001', 'TSK-1002', 'TSK-1003', 'TSK-1004', 'TSK-1005', 'TSK-1006'],
+  leaveNumbers: ['LV-2026-008', 'LV-2026-004'],
+};
+
+interface FreshPlan {
+  /** The existing Founder record. The seed references it but never creates, changes or links a Founder. */
+  founderId: string;
+  /** Existing departments that are reused untouched, by code. */
+  departmentIds: Map<string, string>;
+}
+
+/**
+ * Read-only preflight. Returns null when every demo employee is already present (nothing to do), a plan when none
+ * is present, and throws SeedConflict (before any write) when the existing data is partial or conflicting.
+ */
+async function planSeed(tx: Tx): Promise<FreshPlan | null> {
+  const problems: string[] = [];
+
+  const employees = await tx.employee.findMany({
+    where: {
+      OR: [
+        { employeeId: { in: FIXTURE.employees.map((e) => e.employeeId) } },
+        { email: { in: FIXTURE.employees.map((e) => e.email) } },
+      ],
+    },
+    select: { id: true, employeeId: true, email: true },
+  });
+  const present: string[] = [];
+  const missing: string[] = [];
+  for (const f of FIXTURE.employees) {
+    const byId = employees.find((e) => e.employeeId === f.employeeId);
+    const byEmail = employees.find((e) => e.email === f.email);
+    if (!byId && !byEmail) missing.push(f.employeeId);
+    else if (byId && byEmail && byId.id === byEmail.id) present.push(f.employeeId);
+    else problems.push(`${f.employeeId}: its employee number or e-mail already belongs to a different record.`);
+  }
+  if (problems.length === 0 && missing.length === 0) return null;
+  if (present.length > 0 && missing.length > 0) {
+    problems.push(`The demo employees are only partly present (present: ${present.join(', ')}; missing: ${missing.join(', ')}).`);
+  }
+
+  const founder = await tx.employee.findUnique({ where: { employeeId: FIXTURE.founderEmployeeId }, select: { id: true } });
+  if (!founder) {
+    problems.push(`The existing Founder record ${FIXTURE.founderEmployeeId} was not found. This seed never creates a Founder.`);
+  }
+
+  const departments = await tx.department.findMany({
+    where: { OR: [{ code: { in: FIXTURE.departments.map((d) => d.code) } }, { name: { in: FIXTURE.departments.map((d) => d.name) } }] },
+    select: { id: true, code: true, name: true, isActive: true },
+  });
+  const departmentIds = new Map<string, string>();
+  for (const f of FIXTURE.departments) {
+    const byCode = departments.find((d) => d.code === f.code);
+    const byName = departments.find((d) => d.name === f.name);
+    if (byCode && byName && byCode.id === byName.id) {
+      if (byCode.isActive) departmentIds.set(f.code, byCode.id);
+      else problems.push(`Department ${f.code} exists but is inactive. It is neither reused nor reactivated.`);
+    } else if (byCode || byName) problems.push(`Department ${f.code}: its code or name already belongs to a different record.`);
+  }
+
+  const colleges = await tx.college.findMany({
+    where: { OR: [{ code: { in: FIXTURE.colleges.map((c) => c.code) } }, { name: { in: FIXTURE.colleges.map((c) => c.name) } }] },
+    select: { code: true, name: true },
+  });
+  for (const f of FIXTURE.colleges) {
+    if (colleges.some((c) => c.code === f.code || c.name === f.name)) problems.push(`College ${f.code} already exists.`);
+  }
+  const tasks = await tx.task.findMany({ where: { taskId: { in: FIXTURE.taskIds } }, select: { taskId: true } });
+  for (const t of tasks) problems.push(`Task ${t.taskId} already exists.`);
+  const leaves = await tx.leaveRequest.findMany({ where: { leaveNumber: { in: FIXTURE.leaveNumbers } }, select: { leaveNumber: true } });
+  for (const l of leaves) problems.push(`Leave request ${l.leaveNumber} already exists.`);
+
+  if (problems.length > 0 || !founder) {
+    conflictReport = problems.map((p) => `- ${p}`).join('\n');
+    throw new SeedConflict(conflictReport);
+  }
+  return { founderId: founder.id, departmentIds };
+}
+
+/** Returns an existing department untouched, or creates the missing one. */
+async function ensureDepartment(
+  tx: Tx,
+  plan: FreshPlan,
+  data: { name: string; code: string; description: string },
+): Promise<{ id: string }> {
+  const id = plan.departmentIds.get(data.code);
+  return id ? { id } : tx.department.create({ data, select: { id: true } });
+}
 
 async function main() {
-  console.log('Seeding MindLyft AWFIS HUB database...');
-
-  // 1. Clean existing records in reverse dependency order
-  await prisma.auditLog.deleteMany();
-  await prisma.notification.deleteMany();
-  await prisma.leaveRequest.deleteMany();
-  await prisma.attendance.deleteMany();
-  await prisma.salesTarget.deleteMany();
-  await prisma.salesFollowup.deleteMany();
-  await prisma.salesLead.deleteMany();
-  await prisma.collegeAgreement.deleteMany();
-  await prisma.fDPSession.deleteMany();
-  await prisma.collegeVisit.deleteMany();
-  await prisma.collegeContact.deleteMany();
-  await prisma.college.deleteMany();
-  await prisma.meetingActionItem.deleteMany();
-  await prisma.meetingParticipant.deleteMany();
-  await prisma.meeting.deleteMany();
-  await prisma.dailyReport.deleteMany();
-  await prisma.taskComment.deleteMany();
-  await prisma.taskAttachment.deleteMany();
-  await prisma.task.deleteMany();
-  await prisma.reportingHistory.deleteMany();
-  await prisma.employee.deleteMany();
-  await prisma.department.deleteMany();
-
-  // 2. Create Departments
-  const deptSales = await prisma.department.create({
-    data: {
-      name: 'Sales & Business Development',
-      code: 'SALES_BD',
-      description: 'Institutional partnerships, college tie-ups, FDPs, and revenue generation.',
+  console.log('Seeding MindLyft AWFIS HUB demo data (additive only; nothing is deleted or overwritten)...');
+  // One Serializable transaction: the read-only preflight and every create commit together or not at all.
+  const outcome = await prisma.$transaction(
+    async (tx) => {
+      const plan = await planSeed(tx);
+      if (!plan) return 'unchanged' as const;
+      await seedDemoData(tx, plan);
+      return 'created' as const;
     },
+    { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, maxWait: 10_000, timeout: 120_000 },
+  );
+  console.log(
+    outcome === 'unchanged'
+      ? `All ${FIXTURE.employees.length} expected demo employees are already present. No records were changed. ` +
+        'Child demo records (tasks, leads, visits, notifications and so on) were NOT checked, and any that are missing will not be repaired by this run.'
+      : 'Seeding completed: the demo data was created in a single transaction.',
+  );
+}
+
+async function seedDemoData(tx: Tx, plan: FreshPlan) {
+  // The existing Founder is referenced only. No Founder, Admin, Finance or other role or grant is ever created here.
+  const founder = { id: plan.founderId };
+
+  // 1. Departments (existing ones are reused untouched; missing ones are created)
+  const deptSales = await ensureDepartment(tx, plan, {
+    name: 'Sales & Business Development',
+    code: 'SALES_BD',
+    description: 'Institutional partnerships, college tie-ups, FDPs, and revenue generation.',
   });
 
-  const deptTech = await prisma.department.create({
-    data: {
-      name: 'Technology & Development',
-      code: 'TECH_DEV',
-      description: 'Platform development, EdTech infrastructure, LMS, and internal tools.',
-    },
+  const deptTech = await ensureDepartment(tx, plan, {
+    name: 'Technology & Development',
+    code: 'TECH_DEV',
+    description: 'Platform development, EdTech infrastructure, LMS, and internal tools.',
   });
 
-  const deptOps = await prisma.department.create({
-    data: {
-      name: 'Operations',
-      code: 'OPS',
-      description: 'Campus program logistics, bootcamps execution, and venue coordination.',
-    },
+  const deptOps = await ensureDepartment(tx, plan, {
+    name: 'Operations',
+    code: 'OPS',
+    description: 'Campus program logistics, bootcamps execution, and venue coordination.',
   });
 
-  const deptHR = await prisma.department.create({
-    data: {
-      name: 'HR & Administration',
-      code: 'HR_ADMIN',
-      description: 'Talent acquisition, organizational culture, employee benefits, and policy compliance.',
-    },
+  const deptHR = await ensureDepartment(tx, plan, {
+    name: 'HR & Administration',
+    code: 'HR_ADMIN',
+    description: 'Talent acquisition, organizational culture, employee benefits, and policy compliance.',
   });
 
-  const deptMktg = await prisma.department.create({
-    data: {
-      name: 'Marketing',
-      code: 'MKTG',
-      description: 'Brand awareness, digital campaigns, social media, and college ambassador programs.',
-    },
+  const deptMktg = await ensureDepartment(tx, plan, {
+    name: 'Marketing',
+    code: 'MKTG',
+    description: 'Brand awareness, digital campaigns, social media, and college ambassador programs.',
   });
 
-  const deptFin = await prisma.department.create({
-    data: {
-      name: 'Finance & Accounts',
-      code: 'FIN_ACC',
-      description: 'Invoicing, institutional agreements billing, payroll, and fiscal audits.',
-    },
+  const deptFin = await ensureDepartment(tx, plan, {
+    name: 'Finance & Accounts',
+    code: 'FIN_ACC',
+    description: 'Invoicing, institutional agreements billing, payroll, and fiscal audits.',
   });
 
-  const deptTraining = await prisma.department.create({
-    data: {
-      name: 'Training & Education',
-      code: 'TRAIN_EDU',
-      description: 'Curriculum design, masterclass delivery, pedagogical research, and faculty upskilling.',
-    },
+  const deptTraining = await ensureDepartment(tx, plan, {
+    name: 'Training & Education',
+    code: 'TRAIN_EDU',
+    description: 'Curriculum design, masterclass delivery, pedagogical research, and faculty upskilling.',
   });
 
-  // 3. Create Employees (Founder -> Directors -> Managers -> Employees)
+  // 2. Create Employees (Founder -> Directors -> Managers -> Employees)
   
-  // FOUNDER
-  const founder = await prisma.employee.create({
-    data: {
-      employeeId: 'ML-F01',
-      name: 'Pooja Ahire',
-      email: 'pooja.ahire@mindlyft.in',
-      phone: '+91 98200 11001',
-      designation: 'Founder & Managing Director',
-      role: 'FOUNDER',
-      joiningDate: new Date('2022-01-10'),
-      status: 'ACTIVE',
-      responsibilities: 'Visionary leadership, strategic partnerships, overall company governance and investor relations.',
-    },
-  });
+  // The Founder (ML-F01) is looked up, never created.
 
   // DIRECTORS
-  const dirSales = await prisma.employee.create({
+  const dirSales = await tx.employee.create({
     data: {
       employeeId: 'ML-D01',
+      isDemo: true,
       name: 'Anchal Agawane',
       email: 'anchal.agawane@mindlyft.in',
       phone: '+91 98200 22002',
@@ -120,9 +244,10 @@ async function main() {
     },
   });
 
-  const dirTech = await prisma.employee.create({
+  const dirTech = await tx.employee.create({
     data: {
       employeeId: 'ML-D02',
+      isDemo: true,
       name: 'Rutuja Botre',
       email: 'rutuja.botre@mindlyft.in',
       phone: '+91 98200 33003',
@@ -136,9 +261,10 @@ async function main() {
     },
   });
 
-  const dirOps = await prisma.employee.create({
+  const dirOps = await tx.employee.create({
     data: {
       employeeId: 'ML-D03',
+      isDemo: true,
       name: 'Shubham Jadhav',
       email: 'shubham.jadhav@mindlyft.in',
       phone: '+91 98200 44004',
@@ -153,9 +279,10 @@ async function main() {
   });
 
   // MANAGERS
-  const mgrSales = await prisma.employee.create({
+  const mgrSales = await tx.employee.create({
     data: {
       employeeId: 'ML-M01',
+      isDemo: true,
       name: 'Ananya Iyer',
       email: 'ananya.iyer@mindlyft.in',
       phone: '+91 98200 55005',
@@ -170,9 +297,10 @@ async function main() {
     },
   });
 
-  const mgrTech = await prisma.employee.create({
+  const mgrTech = await tx.employee.create({
     data: {
       employeeId: 'ML-M02',
+      isDemo: true,
       name: 'Rohit Verma',
       email: 'rohit.verma@mindlyft.in',
       phone: '+91 98200 66006',
@@ -187,9 +315,10 @@ async function main() {
     },
   });
 
-  const mgrHR = await prisma.employee.create({
+  const mgrHR = await tx.employee.create({
     data: {
       employeeId: 'ML-M03',
+      isDemo: true,
       name: 'Sneha Kapoor',
       email: 'sneha.kapoor@mindlyft.in',
       phone: '+91 98200 77007',
@@ -205,9 +334,10 @@ async function main() {
   });
 
   // EMPLOYEES
-  const empSales1 = await prisma.employee.create({
+  const empSales1 = await tx.employee.create({
     data: {
       employeeId: 'ML-E01',
+      isDemo: true,
       name: 'Amit Patel',
       email: 'amit.patel@mindlyft.in',
       phone: '+91 98200 88008',
@@ -222,9 +352,10 @@ async function main() {
     },
   });
 
-  const empSales2 = await prisma.employee.create({
+  const empSales2 = await tx.employee.create({
     data: {
       employeeId: 'ML-E02',
+      isDemo: true,
       name: 'Rohan Sen',
       email: 'rohan.sen@mindlyft.in',
       phone: '+91 98200 88009',
@@ -239,9 +370,10 @@ async function main() {
     },
   });
 
-  const empTech1 = await prisma.employee.create({
+  const empTech1 = await tx.employee.create({
     data: {
       employeeId: 'ML-E03',
+      isDemo: true,
       name: 'Neha Gupta',
       email: 'neha.gupta@mindlyft.in',
       phone: '+91 98200 88010',
@@ -256,9 +388,10 @@ async function main() {
     },
   });
 
-  const empOps1 = await prisma.employee.create({
+  const empOps1 = await tx.employee.create({
     data: {
       employeeId: 'ML-E04',
+      isDemo: true,
       name: 'Devanshi Shah',
       email: 'devanshi.shah@mindlyft.in',
       phone: '+91 98200 88011',
@@ -273,9 +406,10 @@ async function main() {
     },
   });
 
-  const empTrain1 = await prisma.employee.create({
+  const empTrain1 = await tx.employee.create({
     data: {
       employeeId: 'ML-E05',
+      isDemo: true,
       name: 'Tanmay Joshi',
       email: 'tanmay.joshi@mindlyft.in',
       phone: '+91 98200 88012',
@@ -290,8 +424,8 @@ async function main() {
     },
   });
 
-  // 4. Create Colleges
-  const colVJTI = await prisma.college.create({
+  // 3. Create Colleges
+  const colVJTI = await tx.college.create({
     data: {
       name: 'Veermata Jijabai Technological Institute (VJTI)',
       code: 'VJTI-MUM',
@@ -326,7 +460,7 @@ async function main() {
     },
   });
 
-  const colCOEP = await prisma.college.create({
+  const colCOEP = await tx.college.create({
     data: {
       name: 'COEP Technological University',
       code: 'COEP-PUN',
@@ -353,7 +487,7 @@ async function main() {
     },
   });
 
-  const colNMIMS = await prisma.college.create({
+  const colNMIMS = await tx.college.create({
     data: {
       name: 'NMIMS Mukesh Patel School of Technology (MPSTME)',
       code: 'NMIMS-MPSTME',
@@ -380,7 +514,7 @@ async function main() {
     },
   });
 
-  const colSPIT = await prisma.college.create({
+  const colSPIT = await tx.college.create({
     data: {
       name: 'Sardar Patel Institute of Technology (SPIT)',
       code: 'SPIT-MUM',
@@ -407,7 +541,7 @@ async function main() {
     },
   });
 
-  const colMITWPU = await prisma.college.create({
+  const colMITWPU = await tx.college.create({
     data: {
       name: 'MIT World Peace University (MIT-WPU)',
       code: 'MIT-PUN',
@@ -434,8 +568,8 @@ async function main() {
     },
   });
 
-  // 5. College Visits
-  await prisma.collegeVisit.create({
+  // 4. College Visits
+  await tx.collegeVisit.create({
     data: {
       collegeId: colVJTI.id,
       visitedById: empSales1.id,
@@ -453,7 +587,7 @@ async function main() {
     },
   });
 
-  await prisma.collegeVisit.create({
+  await tx.collegeVisit.create({
     data: {
       collegeId: colNMIMS.id,
       visitedById: empSales2.id,
@@ -471,7 +605,7 @@ async function main() {
     },
   });
 
-  await prisma.collegeVisit.create({
+  await tx.collegeVisit.create({
     data: {
       collegeId: colSPIT.id,
       visitedById: empSales1.id,
@@ -489,8 +623,8 @@ async function main() {
     },
   });
 
-  // 6. FDP Sessions
-  await prisma.fDPSession.create({
+  // 5. FDP Sessions
+  await tx.fDPSession.create({
     data: {
       collegeId: colVJTI.id,
       topic: 'Hands-on Generative AI & LLM Architecture for Engineering Faculty',
@@ -506,7 +640,7 @@ async function main() {
     },
   });
 
-  await prisma.fDPSession.create({
+  await tx.fDPSession.create({
     data: {
       collegeId: colCOEP.id,
       topic: 'Cloud Microservices, Kubernetes & CI/CD Pipelines in Production',
@@ -522,7 +656,7 @@ async function main() {
     },
   });
 
-  await prisma.fDPSession.create({
+  await tx.fDPSession.create({
     data: {
       collegeId: colSPIT.id,
       topic: 'Modern Web Frameworks & Full-Stack Cloud Architecture',
@@ -535,8 +669,8 @@ async function main() {
     },
   });
 
-  // 7. College Agreements (with expiry tracking)
-  await prisma.collegeAgreement.create({
+  // 6. College Agreements (with expiry tracking)
+  await tx.collegeAgreement.create({
     data: {
       collegeId: colCOEP.id,
       agreementType: 'TRAINING_PARTNERSHIP',
@@ -551,7 +685,7 @@ async function main() {
     },
   });
 
-  await prisma.collegeAgreement.create({
+  await tx.collegeAgreement.create({
     data: {
       collegeId: colVJTI.id,
       agreementType: 'MOU',
@@ -567,7 +701,7 @@ async function main() {
     },
   });
 
-  await prisma.collegeAgreement.create({
+  await tx.collegeAgreement.create({
     data: {
       collegeId: colMITWPU.id,
       agreementType: 'FDP_AGREEMENT',
@@ -582,8 +716,8 @@ async function main() {
     },
   });
 
-  // 8. CRM Leads & Pipeline (8 Stages)
-  await prisma.salesLead.create({
+  // 7. CRM Leads & Pipeline (8 Stages)
+  await tx.salesLead.create({
     data: {
       collegeId: colNMIMS.id,
       clientName: 'NMIMS MPSTME Mumbai',
@@ -612,7 +746,7 @@ async function main() {
     },
   });
 
-  await prisma.salesLead.create({
+  await tx.salesLead.create({
     data: {
       collegeId: colVJTI.id,
       clientName: 'VJTI Computer Science Dept',
@@ -641,7 +775,7 @@ async function main() {
     },
   });
 
-  await prisma.salesLead.create({
+  await tx.salesLead.create({
     data: {
       clientName: 'Symbiosis Institute of Technology (SIT Pune)',
       contactPerson: 'Dr. Ketan Kotecha',
@@ -658,7 +792,7 @@ async function main() {
     },
   });
 
-  await prisma.salesLead.create({
+  await tx.salesLead.create({
     data: {
       collegeId: colCOEP.id,
       clientName: 'COEP Tech University 2026 Batch',
@@ -675,7 +809,7 @@ async function main() {
     },
   });
 
-  await prisma.salesLead.create({
+  await tx.salesLead.create({
     data: {
       clientName: 'D. Y. Patil International University',
       contactPerson: 'Prof. Sandeep Shinde',
@@ -692,8 +826,8 @@ async function main() {
     },
   });
 
-  // 9. Sales Targets
-  await prisma.salesTarget.create({
+  // 8. Sales Targets
+  await tx.salesTarget.create({
     data: {
       departmentId: deptSales.id,
       month: 11,
@@ -709,7 +843,7 @@ async function main() {
     },
   });
 
-  await prisma.salesTarget.create({
+  await tx.salesTarget.create({
     data: {
       employeeId: empSales1.id,
       month: 11,
@@ -725,8 +859,8 @@ async function main() {
     },
   });
 
-  // 10. Tasks Management
-  const task1 = await prisma.task.create({
+  // 9. Tasks Management
+  const task1 = await tx.task.create({
     data: {
       taskId: 'TSK-1001',
       title: 'Finalize and Sign MoU with VJTI Mumbai for 2026 AI Campus Training',
@@ -755,7 +889,7 @@ async function main() {
     },
   });
 
-  const task2 = await prisma.task.create({
+  const task2 = await tx.task.create({
     data: {
       taskId: 'TSK-1002',
       title: 'Implement Interactive Organizational Hierarchy Tree in AWFIS HUB',
@@ -780,7 +914,7 @@ async function main() {
     },
   });
 
-  const task3 = await prisma.task.create({
+  const task3 = await tx.task.create({
     data: {
       taskId: 'TSK-1003',
       title: 'Prepare FDP Training Kit & Jupyter Notebooks for Pune Engineering Colleges',
@@ -799,7 +933,7 @@ async function main() {
     },
   });
 
-  const task4 = await prisma.task.create({
+  const task4 = await tx.task.create({
     data: {
       taskId: 'TSK-1004',
       title: 'Company-Wide Performance Appraisal Review Form Rollout',
@@ -815,7 +949,7 @@ async function main() {
     },
   });
 
-  const task5 = await prisma.task.create({
+  const task5 = await tx.task.create({
     data: {
       taskId: 'TSK-1005',
       title: 'Coordinate Logistics & Hardware Lab for SPIT Hands-on Session',
@@ -831,7 +965,7 @@ async function main() {
     },
   });
 
-  const task6 = await prisma.task.create({
+  const task6 = await tx.task.create({
     data: {
       taskId: 'TSK-1006',
       title: 'Prepare Strategic University Expansion Pitch Deck for Board Meeting',
@@ -847,11 +981,11 @@ async function main() {
     },
   });
 
-  // 11. Daily Work Reports
+  // 10. Daily Work Reports
   const todayStr = '2026-11-25';
   const yesterdayStr = '2026-11-24';
 
-  await prisma.dailyReport.create({
+  await tx.dailyReport.create({
     data: {
       employeeId: empSales1.id,
       reportDate: todayStr,
@@ -866,7 +1000,7 @@ async function main() {
     },
   });
 
-  await prisma.dailyReport.create({
+  await tx.dailyReport.create({
     data: {
       employeeId: empTech1.id,
       reportDate: todayStr,
@@ -884,7 +1018,7 @@ async function main() {
     },
   });
 
-  await prisma.dailyReport.create({
+  await tx.dailyReport.create({
     data: {
       employeeId: empOps1.id,
       reportDate: todayStr,
@@ -900,7 +1034,7 @@ async function main() {
   });
 
   // Yesterday's reports for historical trends
-  await prisma.dailyReport.create({
+  await tx.dailyReport.create({
     data: {
       employeeId: empSales1.id,
       reportDate: yesterdayStr,
@@ -917,8 +1051,8 @@ async function main() {
     },
   });
 
-  // 12. Meetings & Sessions
-  const meetFounder = await prisma.meeting.create({
+  // 11. Meetings & Sessions
+  const meetFounder = await tx.meeting.create({
     data: {
       title: 'MindLyft Monthly Leadership & Executive Review',
       meetingType: 'FOUNDER_REVIEW',
@@ -955,7 +1089,7 @@ async function main() {
     },
   });
 
-  const meetSalesSync = await prisma.meeting.create({
+  const meetSalesSync = await tx.meeting.create({
     data: {
       title: 'Sales & College Partnerships Weekly Review',
       meetingType: 'DIRECTOR_REVIEW',
@@ -978,11 +1112,11 @@ async function main() {
     },
   });
 
-  // 13. Attendance & Leave
-  const employeesList = [founder, dirSales, dirTech, dirOps, mgrSales, mgrTech, mgrHR, empSales1, empSales2, empTech1, empOps1, empTrain1];
+  // 12. Attendance & Leave
+  const employeesList = [dirSales, dirTech, dirOps, mgrSales, mgrTech, mgrHR, empSales1, empSales2, empTech1, empOps1, empTrain1];
   
   for (const emp of employeesList) {
-    await prisma.attendance.create({
+    await tx.attendance.create({
       data: {
         employeeId: emp.id,
         date: todayStr,
@@ -995,7 +1129,7 @@ async function main() {
   }
 
   // Leave Request
-  await prisma.leaveRequest.create({
+  await tx.leaveRequest.create({
     data: {
       leaveNumber: 'LV-2026-008',
       employeeId: empTech1.id,
@@ -1008,7 +1142,7 @@ async function main() {
     },
   });
 
-  await prisma.leaveRequest.create({
+  await tx.leaveRequest.create({
     data: {
       leaveNumber: 'LV-2026-004',
       employeeId: empSales2.id,
@@ -1017,24 +1151,13 @@ async function main() {
       endDate: new Date('2026-11-12'),
       totalDays: 1,
       reason: 'Fever and viral infection.',
-      status: 'APPROVED',
-      approvedById: mgrSales.id,
-      approvedAt: new Date('2026-11-12T10:00:00'),
+      // PENDING: a demo employee is not an eligible approver, so no approval is recorded and no LeaveApproval row is created.
+      status: 'PENDING',
     },
   });
 
-  // 14. Notifications
-  await prisma.notification.create({
-    data: {
-      recipientId: founder.id,
-      title: 'Executive Leadership Review at 3:00 PM',
-      message: 'Monthly leadership review meeting with Directors is scheduled today at 3:00 PM.',
-      type: 'MEETING',
-      linkUrl: '/meetings',
-    },
-  });
-
-  await prisma.notification.create({
+  // 13. Notifications
+  await tx.notification.create({
     data: {
       recipientId: dirSales.id,
       title: 'Urgent: MIT-WPU Agreement Expiring in 15 Days',
@@ -1044,7 +1167,7 @@ async function main() {
     },
   });
 
-  await prisma.notification.create({
+  await tx.notification.create({
     data: {
       recipientId: empSales1.id,
       title: 'New Task Assignment: TSK-1001',
@@ -1054,7 +1177,7 @@ async function main() {
     },
   });
 
-  await prisma.notification.create({
+  await tx.notification.create({
     data: {
       recipientId: mgrSales.id,
       title: 'Daily Report Submitted by Amit Patel',
@@ -1064,7 +1187,7 @@ async function main() {
     },
   });
 
-  await prisma.notification.create({
+  await tx.notification.create({
     data: {
       recipientId: mgrHR.id,
       title: 'New Leave Request from Neha Gupta',
@@ -1074,12 +1197,16 @@ async function main() {
     },
   });
 
-  console.log('Seeding completed successfully with rich MindLyft operational data!');
 }
 
 main()
   .catch((e) => {
-    console.error('Error seeding database:', e);
+    if (conflictReport !== null) {
+      console.error(`Seed refused; nothing was changed:\n${conflictReport}`);
+      if (!(e instanceof SeedConflict)) console.error('The transaction layer also reported:', e instanceof Error ? e.name : typeof e);
+    } else {
+      console.error('Error seeding database (the transaction was rolled back):', e instanceof Error ? e.message : e);
+    }
     process.exit(1);
   })
   .finally(async () => {

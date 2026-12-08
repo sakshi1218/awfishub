@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import { bootstrapSecretValid, createTdsSession, ensureOrigin, hashPassword, validPassword } from '@/lib/tds-auth';
+import { bootstrapSecretValid, createTdsSession, ensureOrigin, hashPassword, isRbacFounder, validPassword } from '@/lib/tds-auth';
 
 export async function POST(request: Request) {
   const originError = ensureOrigin(request);
@@ -9,8 +9,9 @@ export async function POST(request: Request) {
   try {
     const { email, password } = await request.json();
     if (typeof email !== 'string' || !validPassword(password)) return NextResponse.json({ error: 'Valid email and a password of at least 12 characters are required.' }, { status: 400 });
-    const founder = await prisma.employee.findFirst({ where: { email: email.trim(), role: 'FOUNDER', status: 'ACTIVE' }, include: { tdsCredential: true } });
-    if (!founder) return NextResponse.json({ error: 'Bootstrap unavailable.' }, { status: 404 });
+    // Phase 8.3: the Founder is identified by an active FOUNDER role in RBAC, never by Employee.role.
+    const founder = await prisma.employee.findFirst({ where: { email: email.trim(), status: 'ACTIVE' }, include: { tdsCredential: true } });
+    if (!founder || !(await isRbacFounder(founder.id))) return NextResponse.json({ error: 'Bootstrap unavailable.' }, { status: 404 });
     if (founder.tdsCredential?.passwordHash) return NextResponse.json({ error: 'Bootstrap has already been completed.' }, { status: 409 });
     const passwordHashValue = await hashPassword(password);
     if (founder.tdsCredential) {

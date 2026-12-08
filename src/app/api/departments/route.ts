@@ -1,88 +1,30 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
+import { requirePermission } from '@/lib/authz';
+import { DEPARTMENT_VIEW_PERMISSION, departmentSelect, handleListDepartments } from '@/lib/department-directory';
+import { createDepartment, DEPARTMENT_MANAGE_PERMISSION, handleCreateDepartment } from '@/lib/department-mutations';
 
+// Per-request identity and scope: never prerendered or cached.
+export const dynamic = 'force-dynamic';
+
+// Milestone 8.1d: department list authorized by RBAC (departments.view) and scoped inside the database query.
 export async function GET() {
-  try {
-    const departments = await prisma.department.findMany({
-      include: {
-        employees: {
-          select: {
-            id: true,
-            name: true,
-            designation: true,
-            role: true,
-            status: true,
-          },
-        },
-      },
-      orderBy: { name: 'asc' },
-    });
-    return NextResponse.json(departments);
-  } catch (error) {
-    console.error('Error fetching departments:', error);
-    return NextResponse.json({ error: 'Failed to fetch departments' }, { status: 500 });
-  }
+  return handleListDepartments({
+    authorize: () => requirePermission(DEPARTMENT_VIEW_PERMISSION),
+    list: (where, memberWhere) =>
+      prisma.department.findMany({ where, select: departmentSelect(memberWhere), orderBy: [{ name: 'asc' }, { id: 'asc' }] }),
+  });
 }
 
+// Milestone 8.1f-1: creation (departments.manage at ORG). Editing, head assignment and activation are the separate
+// PATCH routes under /api/departments/[id] (8.1f-2..4); PUT here stays locked below.
 export async function POST(request: Request) {
-  try {
-    const body = await request.json();
-    const { name, code, description, headOfDepartmentId } = body;
-
-    if (!name || !code) {
-      return NextResponse.json({ error: 'Name and Code are required' }, { status: 400 });
-    }
-
-    const existing = await prisma.department.findFirst({
-      where: {
-        OR: [{ name }, { code }],
-      },
-    });
-
-    if (existing) {
-      return NextResponse.json({ error: 'Department name or code already exists' }, { status: 400 });
-    }
-
-    const department = await prisma.department.create({
-      data: {
-        name,
-        code: code.toUpperCase(),
-        description,
-        headOfDepartmentId: headOfDepartmentId || null,
-      },
-      include: {
-        employees: true,
-      },
-    });
-
-    return NextResponse.json(department, { status: 201 });
-  } catch (error) {
-    console.error('Error creating department:', error);
-    return NextResponse.json({ error: 'Failed to create department' }, { status: 500 });
-  }
+  return handleCreateDepartment(request, {
+    authorize: () => requirePermission(DEPARTMENT_MANAGE_PERMISSION),
+    create: (command) => createDepartment(prisma, command),
+  });
 }
 
-export async function PUT(request: Request) {
-  try {
-    const body = await request.json();
-    const { id, name, description, headOfDepartmentId, isActive } = body;
-
-    const updated = await prisma.department.update({
-      where: { id },
-      data: {
-        name,
-        description,
-        headOfDepartmentId,
-        isActive,
-      },
-      include: {
-        employees: true,
-      },
-    });
-
-    return NextResponse.json(updated);
-  } catch (error) {
-    console.error('Error updating department:', error);
-    return NextResponse.json({ error: 'Failed to update department' }, { status: 500 });
-  }
+export async function PUT() {
+  return NextResponse.json({ error: 'This action requires an authenticated session.' }, { status: 401 });
 }

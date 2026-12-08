@@ -35,14 +35,14 @@ export default function ProgrammeCatalogue({ pathname }: ProgrammeCatalogueProps
             </div>
             <Link
               href="/learning/courses"
-              className="inline-flex w-fit items-center gap-2 rounded-lg bg-indigo-600 px-3 py-2 text-xs font-semibold text-white hover:bg-indigo-700"
+              className="inline-flex w-fit items-center gap-2 rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary/90"
             >
               Browse courses <ArrowUpRight className="h-3.5 w-3.5" />
             </Link>
           </div>
 
           <div className="grid gap-4 xl:grid-cols-2">
-            {courseCatalogue.map((provider, index) => {
+            {courseCatalogue.map((provider) => {
               const providerCourseCount = provider.programmes.reduce(
                 (count, programme) => count + programme.courses.length,
                 0
@@ -51,11 +51,11 @@ export default function ProgrammeCatalogue({ pathname }: ProgrammeCatalogueProps
               return (
                 <article
                   key={provider.name}
-                  className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900"
+                  className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm"
                 >
-                  <div className={`flex items-center justify-between gap-4 border-b border-slate-100 p-5 dark:border-slate-800 ${index === 0 ? 'bg-indigo-50/80 dark:bg-indigo-950/30' : 'bg-slate-50 dark:bg-slate-800/40'}`}>
+                  <div className="flex items-center justify-between gap-4 border-b border-border bg-muted/50 p-5">
                     <div className="flex min-w-0 items-center gap-3">
-                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-indigo-600 shadow-sm dark:bg-slate-900 dark:text-indigo-300">
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-background text-primary shadow-sm">
                         <GraduationCap className="h-5 w-5" />
                       </span>
                       <div className="min-w-0">
@@ -63,7 +63,7 @@ export default function ProgrammeCatalogue({ pathname }: ProgrammeCatalogueProps
                         <h3 className="mt-0.5 truncate text-sm font-bold text-slate-900 dark:text-white">{provider.name}</h3>
                       </div>
                     </div>
-                    <span className="shrink-0 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[10px] font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
+                    <span className="shrink-0 rounded-full border border-border bg-background px-2.5 py-1 text-[10px] font-semibold text-muted-foreground">
                       {provider.programmes.length ? `${providerCourseCount} courses` : 'Catalogue pending'}
                     </span>
                   </div>
@@ -73,12 +73,12 @@ export default function ProgrammeCatalogue({ pathname }: ProgrammeCatalogueProps
                       {provider.programmes.map((programme) => (
                         <div key={programme.name}>
                           <div className="mb-2 flex items-center gap-2">
-                            <BookOpen className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
+                            <BookOpen className="h-3.5 w-3.5 text-primary" />
                             <h4 className="text-xs font-semibold text-slate-800 dark:text-slate-100">{programme.name}</h4>
                           </div>
                           <ul className="space-y-2 pl-5">
                             {programme.courses.map((course) => (
-                              <li key={course} className="list-disc text-xs leading-5 text-slate-600 marker:text-indigo-400 dark:text-slate-300">
+                              <li key={course} className="list-disc text-xs leading-5 text-muted-foreground marker:text-primary">
                                 {course}
                               </li>
                             ))}
@@ -87,14 +87,14 @@ export default function ProgrammeCatalogue({ pathname }: ProgrammeCatalogueProps
                       ))}
                       <Link
                         href="/learning/specializations"
-                        className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-700 hover:text-indigo-900 dark:text-indigo-300"
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:text-primary/80"
                       >
                         View specializations <ArrowUpRight className="h-3.5 w-3.5" />
                       </Link>
                     </div>
                   ) : (
                     <div className="p-5">
-                      <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-6 text-center dark:border-slate-700 dark:bg-slate-800/40">
+                      <div className="rounded-xl border border-dashed border-border bg-muted/40 px-4 py-6 text-center">
                         <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">Course catalogue is not available yet</p>
                         <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                           CDAC course information will be added when it is provided.
@@ -120,22 +120,22 @@ export default function ProgrammeCatalogue({ pathname }: ProgrammeCatalogueProps
       <div>
         <div className="mb-4"><p className="text-xs text-slate-500 dark:text-slate-400">{filteredCourses.length} listed courses · Demo catalogue</p></div>
         <div className="mb-5 flex flex-wrap gap-2" aria-label="Filter courses by provider">
-          {providers.map((provider) => <button key={provider} type="button" onClick={() => setSelectedProvider(provider)} className={`rounded-full border px-4 py-2 text-xs font-semibold transition ${selectedProvider === provider ? 'border-violet-600 bg-violet-600 text-white shadow-sm' : 'border-slate-200 bg-white text-slate-600 hover:border-violet-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'}`}>{provider}</button>)}
+          {providers.map((provider) => <button key={provider} type="button" onClick={() => setSelectedProvider(provider)} className={`rounded-full border px-4 py-2 text-xs font-semibold transition ${selectedProvider === provider ? 'border-primary bg-primary text-primary-foreground shadow-sm' : 'border-border bg-card text-muted-foreground hover:border-primary/50'}`}>{provider}</button>)}
         </div>
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {filteredCourses.map((item) => (
             <Link
               key={item.slug}
               href={`/learning/courses/${item.slug}`}
-              className="group rounded-xl border border-slate-200 bg-white p-4 transition hover:-translate-y-0.5 hover:border-indigo-300 hover:shadow-md dark:border-slate-800 dark:bg-slate-900 dark:hover:border-indigo-800"
+              className="group rounded-xl border border-border bg-card p-4 transition hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md"
             >
               <span className="flex items-start justify-between gap-3">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 dark:bg-indigo-950/50 dark:text-indigo-300">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent text-primary">
                   <BookOpen className="h-4 w-4" />
                 </span>
-                <ArrowUpRight className="h-4 w-4 shrink-0 text-slate-400 group-hover:text-indigo-600" />
+                <ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground group-hover:text-primary" />
               </span>
-              <span className="mt-3 block text-[10px] font-bold uppercase tracking-wide text-indigo-700 dark:text-indigo-300">
+              <span className="mt-3 block text-[10px] font-bold uppercase tracking-wide text-primary">
                 {item.provider}
               </span>
               <span className="mt-1 block text-sm font-semibold leading-5 text-slate-900 dark:text-white">

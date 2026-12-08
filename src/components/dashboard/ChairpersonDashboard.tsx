@@ -34,7 +34,7 @@ import { TaskItem, TaskPriority, DirectorPriority } from '@/types';
 import { DashboardMetricCard } from '@/components/shared/DashboardMetricCard';
 import { StatusBadge } from '@/components/shared/StatusBadge';
 
-const PIE_COLORS = ['#7c3aed', '#ec4899', '#2563eb', '#a855f7', '#06b6d4'];
+const PIE_COLORS = ['var(--chart-1)', 'var(--chart-2)', 'var(--chart-3)', 'var(--chart-4)', 'var(--chart-5)'];
 
 export default function ChairpersonDashboard() {
   const {
@@ -103,30 +103,30 @@ export default function ChairpersonDashboard() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-12">
       {/* Banner */}
-      <div className="rounded-2xl p-6 bg-gradient-to-r from-violet-700 via-fuchsia-600 to-blue-600 text-white border border-purple-400/30 shadow-lg shadow-purple-600/20 flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
         <div>
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-white/20 text-white border border-white/30">
-            <ShieldCheck className="w-3.5 h-3.5" /> Founder & Chairperson Command
+          <span className="inline-flex items-center gap-2 text-xs text-muted-foreground">
+            <ShieldCheck className="w-4 h-4" /> Founder & Chairperson Command
           </span>
-          <h1 className="text-2xl font-black mt-1.5">MindLyft Enterprise Control Center</h1>
-          <p className="text-xs text-purple-100 mt-1 max-w-2xl">
+          <h1 className="text-3xl font-semibold tracking-tight text-foreground mt-2">MindLyft Enterprise Control Center</h1>
+          <p className="text-sm text-muted-foreground mt-2 max-w-2xl">
             Pooja Ahire — Company-wide visibility across all 3 Directors, 8 departments, employee workloads, priority conflict overrides, assets, and finance.
           </p>
         </div>
         <div className="flex items-center gap-2 shrink-0">
-          <Link href="/accounts" className="px-3.5 py-2 rounded-xl bg-white text-violet-700 hover:bg-purple-50 text-xs font-bold flex items-center gap-1.5 shadow-sm">
+          <Link href="/accounts" className="px-4 py-2 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 text-sm font-medium flex items-center gap-2">
             <BadgeDollarSign className="w-4 h-4" /> Finance UI
           </Link>
-          <Link href="/assets" className="px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold border border-white/30 flex items-center gap-1.5">
+          <Link href="/assets" className="px-4 py-2 rounded-xl border border-border text-foreground hover:bg-muted text-sm font-medium flex items-center gap-2">
             <HardDrive className="w-4 h-4" /> Asset Inventory
           </Link>
         </div>
       </div>
 
       {/* Primary KPIs */}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
         <DashboardMetricCard label="Workforce" value={employees.length} subtext={`${activeEmployees} Active`} icon={Users} tone="blue" />
         <DashboardMetricCard label="Tasks Done" value={`${approvedTasks}/${tasks.length}`} subtext={`${pendingTasks} Active • ${overdueTasks} Overdue`} icon={CheckSquare} tone="emerald" />
         <DashboardMetricCard label="Priority Conflicts" value={conflicts.length} subtext="Multi-Director Competing" icon={AlertTriangle} tone="rose" />
@@ -136,7 +136,7 @@ export default function ChairpersonDashboard() {
       </div>
 
       {/* FOUNDER PRIORITY CONFLICT RESOLUTION & OVERRIDE */}
-      <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-rose-200 dark:border-rose-900/50 shadow-sm space-y-4">
+      <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-rose-200 dark:border-rose-900/50 space-y-4">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
           <div>
             <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
@@ -217,7 +217,7 @@ export default function ChairpersonDashboard() {
 
       {/* Charts Row */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+        <div className="lg:col-span-2 p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-sm font-bold text-slate-900 dark:text-white">
               Team-Wise KPI Achievement (%) & Task Distribution
@@ -232,13 +232,13 @@ export default function ChairpersonDashboard() {
                 <XAxis dataKey="name" tick={{ fontSize: 11 }} />
                 <YAxis tick={{ fontSize: 11 }} />
                 <Tooltip />
-                <Bar dataKey="kpi" name="KPI %" fill="#7c3aed" radius={[6, 6, 0, 0]} />
+                <Bar dataKey="kpi" name="KPI %" fill="var(--chart-1)" radius={[6, 6, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
         </div>
 
-        <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+        <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
           <h2 className="text-sm font-bold text-slate-900 dark:text-white mb-2">Task Completion Analytics</h2>
           <div className="h-52">
             <ResponsiveContainer width="100%" height="100%">
@@ -264,7 +264,7 @@ export default function ChairpersonDashboard() {
       </div>
 
       {/* Director-wise Task Distribution & Performance */}
-      <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+      <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
         <h2 className="text-sm font-bold text-slate-900 dark:text-white mb-3">
           Director Performance & Director-Wise Task Distribution
         </h2>
@@ -293,7 +293,7 @@ export default function ChairpersonDashboard() {
 
       {/* Pending Approvals + Campaigns/Events */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
+        <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
           <h3 className="text-sm font-bold text-slate-900 dark:text-white">
             Pending Executive Approvals ({pendingApprovals.length + pendingClaims.length})
           </h3>
@@ -325,7 +325,7 @@ export default function ChairpersonDashboard() {
           ))}
         </div>
 
-        <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
+        <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
           <h3 className="text-sm font-bold text-slate-900 dark:text-white">Campaigns, Events & Utility Alerts</h3>
           <div className="grid grid-cols-2 gap-3 text-xs">
             <div className="p-3 rounded-xl bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900">
@@ -349,7 +349,7 @@ export default function ChairpersonDashboard() {
       {/* FOUNDER PRIORITY OVERRIDE MODAL */}
       {overrideTask && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-6">
             <h3 className="text-base font-bold text-slate-900 dark:text-white">Founder Priority Override</h3>
             <p className="text-xs text-slate-500 mt-0.5">
               {overrideTask.id}: {overrideTask.title} ({overrideTask.assignedToName})

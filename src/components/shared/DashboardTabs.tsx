@@ -15,6 +15,7 @@ export default function DashboardTabs({
   tabs,
   value,
   onChange,
+  size = 'compact',
   children,
 }: {
   id: string;
@@ -22,6 +23,7 @@ export default function DashboardTabs({
   tabs: readonly DashboardTab[];
   value: string;
   onChange: (value: string) => void;
+  size?: 'compact' | 'default';
   children: ReactNode;
 }) {
   const buttonRefs = useRef<Array<HTMLButtonElement | null>>([]);
@@ -47,7 +49,7 @@ export default function DashboardTabs({
   return (
     <div>
       <div
-        className="flex min-w-0 flex-wrap items-center gap-1.5 rounded-2xl border border-[#e7e2ef] bg-white p-2.5 shadow-sm dark:border-slate-800 dark:bg-slate-900"
+        className="flex min-w-0 flex-wrap items-center gap-1.5 rounded-2xl border border-border bg-card p-2.5 shadow-sm"
         role="tablist"
         aria-label={ariaLabel}
       >
@@ -65,10 +67,10 @@ export default function DashboardTabs({
             tabIndex={value === tab.id ? 0 : -1}
             onClick={() => onChange(tab.id)}
             onKeyDown={handleKeyDown}
-            className={`inline-flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-3 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 sm:px-4 ${
+            className={`inline-flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-3 ${size === 'default' ? 'text-sm' : 'text-xs'} font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-4 ${
               value === tab.id
-                ? 'bg-violet-600 text-white shadow-sm hover:bg-violet-700'
-                : 'text-slate-600 hover:bg-violet-50 hover:text-violet-700 dark:text-slate-300 dark:hover:bg-violet-950/50 dark:hover:text-violet-200'
+                ? 'bg-primary text-primary-foreground shadow-sm hover:bg-primary/90'
+                : 'text-muted-foreground hover:bg-muted hover:text-foreground'
             }`}
           >
             {Icon && <Icon className="h-4 w-4 shrink-0" />}

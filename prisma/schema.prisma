@@ -5,48 +5,62 @@ generator client {
   provider = "prisma-client-js"
 }
 
+// DATABASE_URL: runtime queries (Supabase: transaction pooler).
+// DIRECT_URL:   migrations only (Supabase: session pooler or direct connection).
+// Locally both point at the awfishub_dev PostgreSQL database.
 datasource db {
-  provider = "sqlite"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
 }
 
 model Department {
-  id               String      @id @default(uuid())
-  name             String      @unique
-  code             String      @unique
-  description      String?
-  headOfDepartmentId String?
-  isActive         Boolean     @default(true)
-  createdAt        DateTime    @default(now())
-  updatedAt        DateTime    @updatedAt
+  id                 String      @id @default(uuid()) @db.Uuid
+  name               String      @unique
+  code               String      @unique
+  description        String?
+  headOfDepartmentId String?     @db.Uuid
+  headOfDepartment   Employee?   @relation("DepartmentHead", fields: [headOfDepartmentId], references: [id], onDelete: SetNull)
+  isActive           Boolean     @default(true)
+  createdAt          DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime    @updatedAt @db.Timestamptz(3)
 
-  employees        Employee[]
-  tasks            Task[]
-  salesTargets     SalesTarget[]
+  employees          Employee[]  @relation("DepartmentEmployees")
+  accessGrants       DepartmentAccessGrant[]
+  tasks              Task[]
+  salesTargets       SalesTarget[]
+  projects           Project[]
+  assetsHeld         Asset[]            @relation("AssetDepartmentHolder")
+  assetAssignmentsFromDepartment AssetAssignment[] @relation("AssetAssignmentFromDepartment")
+  assetAssignmentsToDepartment   AssetAssignment[] @relation("AssetAssignmentToDepartment")
+
+  @@index([headOfDepartmentId])
 }
 
 model Employee {
-  id                   String      @id @default(uuid())
+  id                   String      @id @default(uuid()) @db.Uuid
   employeeId           String      @unique
   name                 String
   email                String      @unique
-  password             String      @default("password123")
+  // Supabase Auth user id (auth.users.id). The only identity link used by requireUser();
+  // null until an employee's account is explicitly linked. Email is never used for identity.
+  authUserId           String?     @unique @db.Uuid
   phone                String?
   avatarUrl            String?
   designation          String
   role                 String      @default("EMPLOYEE") // FOUNDER, DIRECTOR, MANAGER, EMPLOYEE, SALES_DIRECTOR, SALES_EMPLOYEE
-  departmentId         String?
-  department           Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
-  
-  reportingManagerId   String?
+  departmentId         String?     @db.Uuid
+  department           Department? @relation("DepartmentEmployees", fields: [departmentId], references: [id], onDelete: SetNull)
+
+  reportingManagerId   String?     @db.Uuid
   reportingManager     Employee?   @relation("ManagerSubordinates", fields: [reportingManagerId], references: [id], onDelete: SetNull)
   subordinates         Employee[]  @relation("ManagerSubordinates")
 
-  reportingDirectorId  String?
+  reportingDirectorId  String?     @db.Uuid
   reportingDirector    Employee?   @relation("DirectorSubordinates", fields: [reportingDirectorId], references: [id], onDelete: SetNull)
   directorSubordinates Employee[]  @relation("DirectorSubordinates")
 
-  joiningDate          DateTime    @default(now())
+  joiningDate          DateTime    @default(now()) @db.Timestamptz(3)
   status               String      @default("ACTIVE") // ACTIVE, INACTIVE, ON_LEAVE
   responsibilities     String?
 
@@ -54,19 +68,36 @@ model Employee {
   leaveBalanceSick     Int         @default(10)
   leaveBalancePrivilege Int        @default(15)
 
-  createdAt            DateTime    @default(now())
-  updatedAt            DateTime    @updatedAt
+  // RBAC (Milestone 7B). Demo/seed records can never receive roles or grants (database-enforced).
+  // identityVerifiedAt is set only after the Founder verifies the record as a real employee; roles
+  // and grants require it. Verification and demo status are never inferred.
+  isDemo               Boolean     @default(false)
+  identityVerifiedAt   DateTime?   @db.Timestamptz(3)
+  identityVerifiedById String?     @db.Uuid
+  identityVerifiedBy   Employee?   @relation("IdentityVerifier", fields: [identityVerifiedById], references: [id], onDelete: Restrict)
+  identitiesVerified   Employee[]  @relation("IdentityVerifier")
+
+  createdAt            DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt            DateTime    @updatedAt @db.Timestamptz(3)
 
   // Relations
+  departmentsHeaded    Department[] @relation("DepartmentHead")
+  reportingHistory     ReportingHistory[] @relation("ReportingHistoryEmployee")
+  reportingHistoryPreviousManager  ReportingHistory[] @relation("ReportingHistoryPreviousManager")
+  reportingHistoryNewManager       ReportingHistory[] @relation("ReportingHistoryNewManager")
+  reportingHistoryPreviousDirector ReportingHistory[] @relation("ReportingHistoryPreviousDirector")
+  reportingHistoryNewDirector      ReportingHistory[] @relation("ReportingHistoryNewDirector")
+  reportingHistoryChanges          ReportingHistory[] @relation("ReportingHistoryChangedBy")
   tasksAssigned        Task[]      @relation("TaskCreator")
   tasksReceived        Task[]      @relation("TaskAssignee")
   taskComments         TaskComment[]
+  taskAttachmentsUploaded TaskAttachment[] @relation("TaskAttachmentUploader")
   dailyReports         DailyReport[]
   dailyReportsReviewed DailyReport[] @relation("ReportReviewer")
   meetingsHosted       Meeting[]   @relation("MeetingHost")
   meetingParticipations MeetingParticipant[]
   meetingActionItems   MeetingActionItem[]
-  
+
   collegeVisits        CollegeVisit[]
   fdpSessionsConducted FDPSession[]
   leadsAssigned        SalesLead[]
@@ -78,6 +109,8 @@ model Employee {
   leaveApprovals       LeaveRequest[] @relation("LeaveApprover")
   notifications        Notification[]
   auditLogs            AuditLog[]
+  accountLinkTokens    AccountLinkToken[] @relation("LinkTokenEmployee")
+  accountLinkTokensIssued AccountLinkToken[] @relation("LinkTokenIssuer")
   tdsCredential        TdsCredential?
   tdsSession           TdsSession[]
   tdsAccess            TdsAccess?
@@ -90,52 +123,95 @@ model Employee {
   tdsAssignmentChanges TdsAssignmentHistory[] @relation("TdsAssignmentActor")
   tdsAssignmentsMade   TdsAssignmentHistory[] @relation("TdsAssignmentAssignee")
   tdsAssignmentsFrom   TdsAssignmentHistory[] @relation("TdsAssignmentFormer")
+
+  // RBAC relations (Milestone 7B)
+  roleAssignments          EmployeeRole[]            @relation("EmployeeRoleHolder")
+  roleAssignmentsMade      EmployeeRole[]            @relation("EmployeeRoleAssigner")
+  roleAssignmentsRevoked   EmployeeRole[]            @relation("EmployeeRoleRevoker")
+  permissionGrants         EmployeePermissionGrant[] @relation("PermissionGrantHolder")
+  permissionGrantsMade     EmployeePermissionGrant[] @relation("PermissionGrantGrantor")
+  permissionGrantsRevoked  EmployeePermissionGrant[] @relation("PermissionGrantRevoker")
+  bundleGrants             EmployeeBundleGrant[]     @relation("BundleGrantHolder")
+  bundleGrantsMade         EmployeeBundleGrant[]     @relation("BundleGrantGrantor")
+  bundleGrantsRevoked      EmployeeBundleGrant[]     @relation("BundleGrantRevoker")
+  departmentGrants         DepartmentAccessGrant[]   @relation("DepartmentGrantHolder")
+  departmentGrantsMade     DepartmentAccessGrant[]   @relation("DepartmentGrantGrantor")
+  departmentGrantsRevoked  DepartmentAccessGrant[]   @relation("DepartmentGrantRevoker")
+  leaveApprovalActions     LeaveApproval[]           @relation("LeaveApprovalActor")
+  leaveCancellations       LeaveRequest[]            @relation("LeaveCanceller")
+  attendanceCorrections          AttendanceCorrectionRequest[] @relation("CorrectionEmployee")
+  attendanceCorrectionsCreated   AttendanceCorrectionRequest[] @relation("CorrectionCreator")
+  attendanceCorrectionsReviewed  AttendanceCorrectionRequest[] @relation("CorrectionReviewer")
+  attendanceCorrectionsEscalated AttendanceCorrectionRequest[] @relation("CorrectionEscalatedTo")
+
+  // Wave A relations (assets, projects, media)
+  assetsHeld                Asset[]            @relation("AssetHolder")
+  assetAssignmentsFrom      AssetAssignment[]  @relation("AssetAssignmentFrom")
+  assetAssignmentsTo        AssetAssignment[]  @relation("AssetAssignmentTo")
+  assetAssignmentsActed     AssetAssignment[]  @relation("AssetAssignmentActor")
+  assetMaintenanceActed     AssetMaintenance[] @relation("AssetMaintenanceActor")
+  projectsOwned             Project[]          @relation("ProjectOwner")
+  projectMemberships        ProjectMember[]    @relation("ProjectMembership")
+  projectMembersAdded       ProjectMember[]    @relation("ProjectMemberAdder")
+  projectActivitiesActed    ProjectActivity[]  @relation("ProjectActivityActor")
+  projectActivitiesSubject  ProjectActivity[]  @relation("ProjectActivitySubject")
+  projectReviews            ProjectReview[]    @relation("ProjectReviewer")
+  mediaAuthored             MediaItem[]        @relation("MediaAuthor")
+  mediaPublished            MediaItem[]        @relation("MediaPublisher")
+  podcastsHosted            Podcast[]          @relation("PodcastHost")
+  podcastsPublished         Podcast[]          @relation("PodcastPublisher")
+
+  @@index([departmentId])
+  @@index([reportingManagerId])
+  @@index([reportingDirectorId])
 }
 
 model TdsCredential {
-  id                String   @id @default(uuid())
-  employeeId        String   @unique
+  id                String   @id @default(uuid()) @db.Uuid
+  employeeId        String   @unique @db.Uuid
   employee          Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
   passwordHash      String?
   setupTokenHash    String?  @unique
-  setupTokenExpiresAt DateTime?
+  setupTokenExpiresAt DateTime? @db.Timestamptz(3)
   failedLoginAttempts Int    @default(0)
-  lockedUntil       DateTime?
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
+  lockedUntil       DateTime? @db.Timestamptz(3)
+  createdAt         DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime @updatedAt @db.Timestamptz(3)
 }
 
 model TdsSession {
-  id         String   @id @default(uuid())
-  employeeId String
+  id         String   @id @default(uuid()) @db.Uuid
+  employeeId String   @db.Uuid
   employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
   tokenHash  String   @unique
-  expiresAt  DateTime
-  createdAt  DateTime @default(now())
+  expiresAt  DateTime @db.Timestamptz(3)
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
 
   @@index([employeeId, expiresAt])
 }
 
 model TdsAccess {
-  id          String   @id @default(uuid())
-  employeeId  String   @unique
+  id          String   @id @default(uuid()) @db.Uuid
+  employeeId  String   @unique @db.Uuid
   employee    Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
   permission  String   // VIEW or MANAGE
-  grantedById String
+  grantedById String   @db.Uuid
   grantedBy   Employee @relation("TdsAccessGrantor", fields: [grantedById], references: [id], onDelete: Restrict)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+
+  @@index([grantedById])
 }
 
 model TdsFiling {
-  id                 String   @id @default(uuid())
+  id                 String   @id @default(uuid()) @db.Uuid
   deducteeName       String
   deducteeNameKey    String
   deducteeCategory   String
   deducteeReference  String?
-  deducteeEmployeeId String?
+  deducteeEmployeeId String?  @db.Uuid
   deducteeEmployee   Employee? @relation("TdsEmployeeDeductee", fields: [deducteeEmployeeId], references: [id], onDelete: SetNull)
-  deducteeCollegeId  String?
+  deducteeCollegeId  String?  @db.Uuid
   deducteeCollege    College? @relation("TdsClientDeductee", fields: [deducteeCollegeId], references: [id], onDelete: SetNull)
   panNumber          String?
   tanNumber          String?
@@ -144,27 +220,27 @@ model TdsFiling {
   returnType         String   @default("OTHER")
   revision           Int      @default(0)
   correctionReason   String?
-  correctionOfId     String?
+  correctionOfId     String?  @db.Uuid
   correctionOf       TdsFiling? @relation("TdsCorrections", fields: [correctionOfId], references: [id], onDelete: SetNull)
   corrections        TdsFiling[] @relation("TdsCorrections")
-  tdsAmount          Float
+  tdsAmount          Decimal  @db.Decimal(18, 2)
   status             String   @default("PENDING")
-  dueDate            DateTime?
-  filingDate         DateTime?
+  dueDate            DateTime? @db.Timestamptz(3)
+  filingDate         DateTime? @db.Timestamptz(3)
   acknowledgementRef String?
-  assignedToId       String?
+  assignedToId       String?  @db.Uuid
   assignedTo         Employee? @relation("TdsFilingAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
-  assignedAt         DateTime?
+  assignedAt         DateTime? @db.Timestamptz(3)
   responsibilityStatus String @default("UNASSIGNED")
   responsibilityRemarks String?
-  completedAt        DateTime?
+  completedAt        DateTime? @db.Timestamptz(3)
   remarks            String?
-  createdById        String
+  createdById        String   @db.Uuid
   createdBy          Employee @relation("TdsFilingCreator", fields: [createdById], references: [id], onDelete: Restrict)
-  updatedById        String
+  updatedById        String   @db.Uuid
   updatedBy          Employee @relation("TdsFilingUpdater", fields: [updatedById], references: [id], onDelete: Restrict)
-  createdAt          DateTime @default(now())
-  updatedAt          DateTime @updatedAt
+  createdAt          DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime @updatedAt @db.Timestamptz(3)
   history            TdsStatusHistory[]
   assignmentHistory  TdsAssignmentHistory[]
 
@@ -175,110 +251,135 @@ model TdsFiling {
   @@index([deducteeEmployeeId])
   @@index([deducteeCollegeId])
   @@index([responsibilityStatus, assignedToId])
+  @@index([createdById])
+  @@index([updatedById])
 }
 
 model TdsStatusHistory {
-  id          String   @id @default(uuid())
-  filingId    String
+  id          String   @id @default(uuid()) @db.Uuid
+  filingId    String   @db.Uuid
   filing      TdsFiling @relation(fields: [filingId], references: [id], onDelete: Cascade)
-  actorId     String
+  actorId     String   @db.Uuid
   actor       Employee @relation(fields: [actorId], references: [id], onDelete: Restrict)
   action      String   // CREATED, UPDATED, STATUS_CHANGED
   fromStatus  String?
   toStatus    String?
   details     String?
-  createdAt   DateTime @default(now())
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
 
   @@index([filingId, createdAt])
+  @@index([actorId])
 }
 
 model TdsAssignmentHistory {
-  id             String   @id @default(uuid())
-  filingId       String
+  id             String   @id @default(uuid()) @db.Uuid
+  filingId       String   @db.Uuid
   filing         TdsFiling @relation(fields: [filingId], references: [id], onDelete: Cascade)
-  assignedToId   String?
+  assignedToId   String?  @db.Uuid
   assignedTo     Employee? @relation("TdsAssignmentAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
-  fromAssignedToId String?
+  fromAssignedToId String? @db.Uuid
   fromAssignedTo Employee? @relation("TdsAssignmentFormer", fields: [fromAssignedToId], references: [id], onDelete: SetNull)
-  actorId        String
+  actorId        String   @db.Uuid
   actor          Employee @relation("TdsAssignmentActor", fields: [actorId], references: [id], onDelete: Restrict)
   fromStatus     String?
   toStatus       String
   remarks        String?
-  createdAt      DateTime @default(now())
+  createdAt      DateTime @default(now()) @db.Timestamptz(3)
 
   @@index([filingId, createdAt])
   @@index([assignedToId, createdAt])
+  @@index([fromAssignedToId])
+  @@index([actorId])
 }
 
 model ReportingHistory {
-  id                   String      @id @default(uuid())
-  employeeId           String
-  previousManagerId    String?
-  newManagerId         String?
-  previousDirectorId   String?
-  newDirectorId        String?
-  changeDate           DateTime    @default(now())
+  id                   String      @id @default(uuid()) @db.Uuid
+  employeeId           String      @db.Uuid
+  employee             Employee    @relation("ReportingHistoryEmployee", fields: [employeeId], references: [id], onDelete: Restrict)
+  previousManagerId    String?     @db.Uuid
+  previousManager      Employee?   @relation("ReportingHistoryPreviousManager", fields: [previousManagerId], references: [id], onDelete: SetNull)
+  newManagerId         String?     @db.Uuid
+  newManager           Employee?   @relation("ReportingHistoryNewManager", fields: [newManagerId], references: [id], onDelete: SetNull)
+  previousDirectorId   String?     @db.Uuid
+  previousDirector     Employee?   @relation("ReportingHistoryPreviousDirector", fields: [previousDirectorId], references: [id], onDelete: SetNull)
+  newDirectorId        String?     @db.Uuid
+  newDirector          Employee?   @relation("ReportingHistoryNewDirector", fields: [newDirectorId], references: [id], onDelete: SetNull)
+  changeDate           DateTime    @default(now()) @db.Timestamptz(3)
   reason               String?
-  changedById          String?
+  changedById          String?     @db.Uuid
+  changedBy            Employee?   @relation("ReportingHistoryChangedBy", fields: [changedById], references: [id], onDelete: SetNull)
+
+  @@index([employeeId, changeDate])
 }
 
 model Task {
-  id                 String           @id @default(uuid())
+  id                 String           @id @default(uuid()) @db.Uuid
   taskId             String           @unique
   title              String
   description        String
-  departmentId       String?
+  departmentId       String?          @db.Uuid
   department         Department?      @relation(fields: [departmentId], references: [id], onDelete: SetNull)
-  
-  assignedById       String
-  assignedBy         Employee         @relation("TaskCreator", fields: [assignedById], references: [id], onDelete: Cascade)
 
-  assignedToId       String
-  assignedTo         Employee         @relation("TaskAssignee", fields: [assignedToId], references: [id], onDelete: Cascade)
+  assignedById       String           @db.Uuid
+  assignedBy         Employee         @relation("TaskCreator", fields: [assignedById], references: [id], onDelete: Restrict)
+
+  assignedToId       String           @db.Uuid
+  assignedTo         Employee         @relation("TaskAssignee", fields: [assignedToId], references: [id], onDelete: Restrict)
 
   priority           String           @default("MEDIUM") // CRITICAL, HIGH, MEDIUM, LOW
-  startDate          DateTime         @default(now())
-  deadline           DateTime
+  startDate          DateTime         @default(now()) @db.Timestamptz(3)
+  deadline           DateTime         @db.Timestamptz(3)
   status             String           @default("NOT_STARTED") // NOT_STARTED, IN_PROGRESS, ON_HOLD, SUBMITTED_FOR_REVIEW, CHANGES_REQUESTED, COMPLETED, CANCELLED
   progressPercentage Int              @default(0)
 
   approvalStatus     String           @default("PENDING") // PENDING, APPROVED, CHANGES_REQUESTED, REJECTED
   approvalComments   String?
-  completedAt        DateTime?
+  completedAt        DateTime?        @db.Timestamptz(3)
 
   attachments        TaskAttachment[]
   comments           TaskComment[]
   convertedFromActionItem MeetingActionItem?
 
-  createdAt          DateTime         @default(now())
-  updatedAt          DateTime         @updatedAt
+  createdAt          DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime         @updatedAt @db.Timestamptz(3)
+
+  @@index([assignedToId])
+  @@index([assignedById])
+  @@index([departmentId])
+  @@index([status, deadline])
 }
 
 model TaskAttachment {
-  id           String      @id @default(uuid())
-  taskId       String
+  id           String      @id @default(uuid()) @db.Uuid
+  taskId       String      @db.Uuid
   task         Task        @relation(fields: [taskId], references: [id], onDelete: Cascade)
   fileName     String
   fileUrl      String
   fileSize     String?
-  uploadedById String
-  createdAt    DateTime    @default(now())
+  uploadedById String      @db.Uuid
+  uploadedBy   Employee    @relation("TaskAttachmentUploader", fields: [uploadedById], references: [id], onDelete: Restrict)
+  createdAt    DateTime    @default(now()) @db.Timestamptz(3)
+
+  @@index([taskId])
+  @@index([uploadedById])
 }
 
 model TaskComment {
-  id           String      @id @default(uuid())
-  taskId       String
+  id           String      @id @default(uuid()) @db.Uuid
+  taskId       String      @db.Uuid
   task         Task        @relation(fields: [taskId], references: [id], onDelete: Cascade)
-  authorId     String
-  author       Employee    @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  authorId     String      @db.Uuid
+  author       Employee    @relation(fields: [authorId], references: [id], onDelete: Restrict)
   content      String
-  createdAt    DateTime    @default(now())
+  createdAt    DateTime    @default(now()) @db.Timestamptz(3)
+
+  @@index([taskId, createdAt])
+  @@index([authorId])
 }
 
 model DailyReport {
-  id                    String      @id @default(uuid())
-  employeeId            String
+  id                    String      @id @default(uuid()) @db.Uuid
+  employeeId            String      @db.Uuid
   employee              Employee    @relation(fields: [employeeId], references: [id], onDelete: Cascade)
   reportDate            String      // YYYY-MM-DD
   tasksWorkedOn         String      // JSON string of task IDs/titles
@@ -289,29 +390,30 @@ model DailyReport {
   challengesFaced       String?
   planForTomorrow       String?
   supportingAttachments String?     // JSON string of urls
-  
+
   status                String      @default("SUBMITTED") // SUBMITTED, REVIEWED, CHANGES_REQUESTED
   reviewComments        String?
-  reviewedById          String?
+  reviewedById          String?     @db.Uuid
   reviewedBy            Employee?   @relation("ReportReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
-  reviewedAt            DateTime?
+  reviewedAt            DateTime?   @db.Timestamptz(3)
 
-  createdAt             DateTime    @default(now())
-  updatedAt             DateTime    @updatedAt
+  createdAt             DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt             DateTime    @updatedAt @db.Timestamptz(3)
 
   @@unique([employeeId, reportDate])
+  @@index([reviewedById])
 }
 
 model Meeting {
-  id                 String               @id @default(uuid())
+  id                 String               @id @default(uuid()) @db.Uuid
   title              String
   meetingType        String               // FOUNDER_REVIEW, DIRECTOR_REVIEW, MANAGER_REVIEW, ONE_TO_ONE, DEPARTMENT_MEETING, TASK_REVIEW
   agenda             String
-  scheduledAt        DateTime
+  scheduledAt        DateTime             @db.Timestamptz(3)
   durationMinutes    Int                  @default(45)
   locationOrLink     String               @default("MindLyft Conference Room / Google Meet")
-  
-  hostId             String
+
+  hostId             String               @db.Uuid
   host               Employee             @relation("MeetingHost", fields: [hostId], references: [id], onDelete: Cascade)
 
   status             String               @default("SCHEDULED") // SCHEDULED, IN_PROGRESS, COMPLETED, CANCELLED
@@ -321,37 +423,43 @@ model Meeting {
   participants       MeetingParticipant[]
   actionItems        MeetingActionItem[]
 
-  createdAt          DateTime             @default(now())
-  updatedAt          DateTime             @updatedAt
+  createdAt          DateTime             @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime             @updatedAt @db.Timestamptz(3)
+
+  @@index([hostId])
 }
 
 model MeetingParticipant {
-  id               String      @id @default(uuid())
-  meetingId        String
+  id               String      @id @default(uuid()) @db.Uuid
+  meetingId        String      @db.Uuid
   meeting          Meeting     @relation(fields: [meetingId], references: [id], onDelete: Cascade)
-  employeeId       String
+  employeeId       String      @db.Uuid
   employee         Employee    @relation(fields: [employeeId], references: [id], onDelete: Cascade)
   attendanceStatus String      @default("INVITED") // INVITED, ATTENDED, ABSENT, EXCUSED
   notes            String?
 
   @@unique([meetingId, employeeId])
+  @@index([employeeId])
 }
 
 model MeetingActionItem {
-  id              String      @id @default(uuid())
-  meetingId       String
+  id              String      @id @default(uuid()) @db.Uuid
+  meetingId       String      @db.Uuid
   meeting         Meeting     @relation(fields: [meetingId], references: [id], onDelete: Cascade)
   title           String
-  assignedToId    String
+  assignedToId    String      @db.Uuid
   assignedTo      Employee    @relation(fields: [assignedToId], references: [id], onDelete: Cascade)
-  deadline        DateTime
+  deadline        DateTime    @db.Timestamptz(3)
   status          String      @default("PENDING") // PENDING, IN_PROGRESS, COMPLETED
-  
-  convertedTaskId String?     @unique
+
+  convertedTaskId String?     @unique @db.Uuid
   convertedTask   Task?       @relation(fields: [convertedTaskId], references: [id], onDelete: SetNull)
 
-  createdAt       DateTime    @default(now())
-  updatedAt       DateTime    @updatedAt
+  createdAt       DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime    @updatedAt @db.Timestamptz(3)
+
+  @@index([meetingId])
+  @@index([assignedToId])
 }
 
 // -------------------------------------------------------------
@@ -359,7 +467,7 @@ model MeetingActionItem {
 // -------------------------------------------------------------
 
 model College {
-  id           String             @id @default(uuid())
+  id           String             @id @default(uuid()) @db.Uuid
   name         String             @unique
   code         String?            @unique
   state        String
@@ -371,8 +479,8 @@ model College {
   status       String             @default("ACTIVE")
   notes        String?
 
-  createdAt    DateTime           @default(now())
-  updatedAt    DateTime           @updatedAt
+  createdAt    DateTime           @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime           @updatedAt @db.Timestamptz(3)
 
   contacts     CollegeContact[]
   visits       CollegeVisit[]
@@ -383,8 +491,8 @@ model College {
 }
 
 model CollegeContact {
-  id          String      @id @default(uuid())
-  collegeId   String
+  id          String      @id @default(uuid()) @db.Uuid
+  collegeId   String      @db.Uuid
   college     College     @relation(fields: [collegeId], references: [id], onDelete: Cascade)
   name        String
   designation String
@@ -393,45 +501,50 @@ model CollegeContact {
   email       String
   isPrimary   Boolean     @default(false)
 
-  createdAt   DateTime    @default(now())
-  updatedAt   DateTime    @updatedAt
+  createdAt   DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime    @updatedAt @db.Timestamptz(3)
+
+  @@index([collegeId])
 }
 
 model CollegeVisit {
-  id                 String      @id @default(uuid())
-  collegeId          String
+  id                 String      @id @default(uuid()) @db.Uuid
+  collegeId          String      @db.Uuid
   college            College     @relation(fields: [collegeId], references: [id], onDelete: Cascade)
-  
-  visitedById        String
+
+  visitedById        String      @db.Uuid
   visitedBy          Employee    @relation(fields: [visitedById], references: [id], onDelete: Cascade)
 
-  visitDate          DateTime
+  visitDate          DateTime    @db.Timestamptz(3)
   contactPersonName  String
   contactDesignation String
   contactPhone       String?
   contactEmail       String?
-  
+
   purpose            String      // Initial Introduction, FDP Pitch, Agreement Discussion, Placement Tie-up, Follow-up
   discussionDetails  String
   outcome            String      @default("FOLLOWUP_REQUIRED") // POSITIVE, NEUTRAL, FOLLOWUP_REQUIRED, CLOSED_DEAL, NOT_INTERESTED
   interestLevel      String      @default("MEDIUM") // HIGH, MEDIUM, LOW
-  nextFollowupDate   DateTime?
+  nextFollowupDate   DateTime?   @db.Timestamptz(3)
   photosAndDocs      String?     // JSON array of file objects
   status             String      @default("COMPLETED") // COMPLETED, SCHEDULED
 
-  createdAt          DateTime    @default(now())
-  updatedAt          DateTime    @updatedAt
+  createdAt          DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime    @updatedAt @db.Timestamptz(3)
+
+  @@index([collegeId])
+  @@index([visitedById])
 }
 
 model FDPSession {
-  id                      String      @id @default(uuid())
-  collegeId               String
+  id                      String      @id @default(uuid()) @db.Uuid
+  collegeId               String      @db.Uuid
   college                 College     @relation(fields: [collegeId], references: [id], onDelete: Cascade)
 
   topic                   String
-  sessionDate             DateTime
+  sessionDate             DateTime    @db.Timestamptz(3)
   trainerName             String
-  trainerEmployeeId       String?
+  trainerEmployeeId       String?     @db.Uuid
   trainer                 Employee?   @relation(fields: [trainerEmployeeId], references: [id], onDelete: SetNull)
 
   participantsCount       Int         @default(0)
@@ -442,33 +555,38 @@ model FDPSession {
   photosAndDocs           String?     // JSON array
   status                  String      @default("COMPLETED") // PLANNED, ONGOING, COMPLETED
 
-  createdAt               DateTime    @default(now())
-  updatedAt               DateTime    @updatedAt
+  createdAt               DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt               DateTime    @updatedAt @db.Timestamptz(3)
+
+  @@index([collegeId])
+  @@index([trainerEmployeeId])
 }
 
 model CollegeAgreement {
-  id                          String      @id @default(uuid())
-  collegeId                   String
+  id                          String      @id @default(uuid()) @db.Uuid
+  collegeId                   String      @db.Uuid
   college                     College     @relation(fields: [collegeId], references: [id], onDelete: Cascade)
 
   agreementType               String      // MOU, TRAINING_PARTNERSHIP, PLACEMENT_ASSISTANCE, FDP_AGREEMENT, INSTITUTIONAL_SUBSCRIPTION
-  signingDate                 DateTime
+  signingDate                 DateTime    @db.Timestamptz(3)
   validityMonths              Int         @default(12)
-  expiryDate                  DateTime
+  expiryDate                  DateTime    @db.Timestamptz(3)
   authorizedSignatoryMindLyft String      @default("Founder / Director")
   authorizedSignatoryCollege  String
   agreementStatus             String      @default("ACTIVE") // ACTIVE, EXPIRING_SOON, EXPIRED, RENEWED
   documentUrl                 String?
-  renewalDate                 DateTime?
+  renewalDate                 DateTime?   @db.Timestamptz(3)
   notes                       String?
 
-  createdAt                   DateTime    @default(now())
-  updatedAt                   DateTime    @updatedAt
+  createdAt                   DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt                   DateTime    @updatedAt @db.Timestamptz(3)
+
+  @@index([collegeId])
 }
 
 model SalesLead {
-  id                 String           @id @default(uuid())
-  collegeId          String?
+  id                 String           @id @default(uuid()) @db.Uuid
+  collegeId          String?          @db.Uuid
   college            College?         @relation(fields: [collegeId], references: [id], onDelete: SetNull)
   clientName         String           // College or Organization name
   contactPerson      String
@@ -476,67 +594,76 @@ model SalesLead {
   email              String
   interestedService  String           // CAMPUS_TRAINING, FDP, INTERNSHIPS, WORKSHOPS, CERTIFICATION, SOFTWARE_LICENSING
   leadSource         String           @default("COLLEGE_VISIT") // COLLEGE_VISIT, REFERRAL, COLD_CALL, WEBSITE, EVENT
-  
-  assignedToId       String?
+
+  assignedToId       String?          @db.Uuid
   assignedTo         Employee?        @relation(fields: [assignedToId], references: [id], onDelete: SetNull)
 
   interestLevel      String           @default("HIGH") // HIGH, MEDIUM, LOW
   estimatedDealValue Float            @default(0.0)
-  
+
   // Pipeline: NEW_LEAD, CONTACTED, INTERESTED, MEETING_SCHEDULED, PROPOSAL_SENT, NEGOTIATION, CONVERTED, LOST
   currentStage       String           @default("NEW_LEAD")
   lostReason         String?
-  lastInteractionDate DateTime        @default(now())
-  nextFollowupDate   DateTime?
+  lastInteractionDate DateTime        @default(now()) @db.Timestamptz(3)
+  nextFollowupDate   DateTime?        @db.Timestamptz(3)
   notes              String?
 
   followups          SalesFollowup[]
 
-  createdAt          DateTime         @default(now())
-  updatedAt          DateTime         @updatedAt
+  createdAt          DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime         @updatedAt @db.Timestamptz(3)
+
+  @@index([collegeId])
+  @@index([assignedToId])
 }
 
 model SalesFollowup {
-  id               String      @id @default(uuid())
-  leadId           String
+  id               String      @id @default(uuid()) @db.Uuid
+  leadId           String      @db.Uuid
   lead             SalesLead   @relation(fields: [leadId], references: [id], onDelete: Cascade)
-  
-  conductedById    String
+
+  conductedById    String      @db.Uuid
   conductedBy      Employee    @relation(fields: [conductedById], references: [id], onDelete: Cascade)
 
-  followupDate     DateTime    @default(now())
+  followupDate     DateTime    @default(now()) @db.Timestamptz(3)
   interactionType  String      @default("CALL") // CALL, EMAIL, IN_PERSON, ONLINE_MEETING
   summary          String
   outcome          String      // POSITIVE, NEUTRAL, RESCHEDULED, CONVERTED, DROPPED
-  nextFollowupDate DateTime?
+  nextFollowupDate DateTime?   @db.Timestamptz(3)
 
-  createdAt        DateTime    @default(now())
+  createdAt        DateTime    @default(now()) @db.Timestamptz(3)
+
+  @@index([leadId])
+  @@index([conductedById])
 }
 
 model SalesTarget {
-  id                 String      @id @default(uuid())
-  employeeId         String?
+  id                 String      @id @default(uuid()) @db.Uuid
+  employeeId         String?     @db.Uuid
   employee           Employee?   @relation(fields: [employeeId], references: [id], onDelete: SetNull)
-  departmentId       String?
+  departmentId       String?     @db.Uuid
   department         Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
-  
+
   month              Int         // 1 - 12
   year               Int         // 2026
-  
+
   targetVisits       Int         @default(15)
   achievedVisits     Int         @default(0)
-  
+
   targetFDPs         Int         @default(4)
   achievedFDPs       Int         @default(0)
-  
+
   targetAgreements   Int         @default(2)
   achievedAgreements Int         @default(0)
-  
+
   targetRevenue      Float       @default(500000)
   achievedRevenue    Float       @default(0)
 
-  createdAt          DateTime    @default(now())
-  updatedAt          DateTime    @updatedAt
+  createdAt          DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime    @updatedAt @db.Timestamptz(3)
+
+  @@index([employeeId])
+  @@index([departmentId])
 }
 
 // -------------------------------------------------------------
@@ -544,49 +671,64 @@ model SalesTarget {
 // -------------------------------------------------------------
 
 model Attendance {
-  id           String      @id @default(uuid())
-  employeeId   String
+  id           String      @id @default(uuid()) @db.Uuid
+  employeeId   String      @db.Uuid
   employee     Employee    @relation(fields: [employeeId], references: [id], onDelete: Cascade)
-  
+
   date         String      // YYYY-MM-DD
-  checkInTime  DateTime?
-  checkOutTime DateTime?
+  checkInTime  DateTime?   @db.Timestamptz(3)
+  checkOutTime DateTime?   @db.Timestamptz(3)
   status       String      @default("PRESENT") // PRESENT, LATE, HALF_DAY, ABSENT, ON_LEAVE
   workHours    Float?      @default(8.5)
   notes        String?
   location     String      @default("Headquarters / MindLyft Campus")
+  corrections  AttendanceCorrectionRequest[]
 
-  createdAt    DateTime    @default(now())
-  updatedAt    DateTime    @updatedAt
+  createdAt    DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime    @updatedAt @db.Timestamptz(3)
 
   @@unique([employeeId, date])
 }
 
 model LeaveRequest {
-  id              String      @id @default(uuid())
+  id              String      @id @default(uuid()) @db.Uuid
   leaveNumber     String      @unique // e.g. LV-2026-001
-  employeeId      String
+  employeeId      String      @db.Uuid
   employee        Employee    @relation(fields: [employeeId], references: [id], onDelete: Cascade)
 
-  leaveType       String      // CASUAL, SICK, PRIVILEGE, UNPAID
-  startDate       DateTime
-  endDate         DateTime
+  leaveType       String      // CASUAL, SICK, PRIVILEGE, UNPAID (database CHECK, Phase 9.1)
+  // Phase 9.1 (D3): NULL = full day(s); FIRST_HALF / SECOND_HALF = one half day (totalDays 0.5, startDate = endDate; CHECK)
+  halfDayPortion  String?
+  startDate       DateTime    @db.Timestamptz(3)
+  endDate         DateTime    @db.Timestamptz(3)
   totalDays       Float
   reason          String
   status          String      @default("PENDING") // PENDING, APPROVED, REJECTED
-  
-  approvedById    String?
+
+  approvedById    String?     @db.Uuid
   approvedBy      Employee?   @relation("LeaveApprover", fields: [approvedById], references: [id], onDelete: SetNull)
-  approvedAt      DateTime?
+  approvedAt      DateTime?   @db.Timestamptz(3)
   rejectionReason String?
 
-  createdAt       DateTime    @default(now())
-  updatedAt       DateTime    @updatedAt
+  // Multi-stage approval (Milestone 7B schema only; the workflow is NOT enabled).
+  // Stages: MANAGER -> HR -> OPERATIONS_HEAD, DIRECTOR_ESCALATION on escalation. Never auto-skipped.
+  currentStage    String?     // MANAGER, HR, OPERATIONS_HEAD, DIRECTOR_ESCALATION
+  cancelledAt     DateTime?   @db.Timestamptz(3)
+  cancelledById   String?     @db.Uuid // must be the requesting employee (database CHECK)
+  cancelledBy     Employee?   @relation("LeaveCanceller", fields: [cancelledById], references: [id], onDelete: Restrict)
+  approvals       LeaveApproval[]
+
+  createdAt       DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime    @updatedAt @db.Timestamptz(3)
+
+  @@index([employeeId])
+  @@index([approvedById])
+  @@index([cancelledById])
 }
 
 model Notification {
-  id          String      @id @default(uuid())
-  recipientId String
+  id          String      @id @default(uuid()) @db.Uuid
+  recipientId String      @db.Uuid
   recipient   Employee    @relation(fields: [recipientId], references: [id], onDelete: Cascade)
 
   title       String
@@ -595,18 +737,534 @@ model Notification {
   linkUrl     String?
   isRead      Boolean     @default(false)
 
-  createdAt   DateTime    @default(now())
+  createdAt   DateTime    @default(now()) @db.Timestamptz(3)
+
+  @@index([recipientId, isRead, createdAt])
+}
+
+// One-time token that links a Supabase Auth user to an Employee (sets Employee.authUserId).
+// Only the SHA-256 hash of the token is stored. INVITE tokens are issued by a linked Founder;
+// BOOTSTRAP tokens (first Founder only) are issued by a local CLI and have no issuer.
+model AccountLinkToken {
+  id                 String    @id @default(uuid()) @db.Uuid
+  employeeId         String    @db.Uuid
+  employee           Employee  @relation("LinkTokenEmployee", fields: [employeeId], references: [id], onDelete: Restrict) // H3: an Employee with link tokens cannot be deleted (employees are never hard-deleted)
+  tokenHash          String    @unique @db.Char(64) // sha256 hex of the plaintext token
+  purpose            String    // INVITE or BOOTSTRAP
+  expectedAuthUserId String?   @db.Uuid             // when set, only this Auth user may redeem
+  issuedById         String?   @db.Uuid             // null for BOOTSTRAP
+  issuedBy           Employee? @relation("LinkTokenIssuer", fields: [issuedById], references: [id], onDelete: SetNull)
+  expiresAt          DateTime  @db.Timestamptz(3)
+  usedAt             DateTime? @db.Timestamptz(3)
+  usedByAuthUserId   String?   @db.Uuid
+  revokedAt          DateTime? @db.Timestamptz(3)
+  createdAt          DateTime  @default(now()) @db.Timestamptz(3)
+
+  @@index([employeeId, usedAt])
+  @@index([issuedById])
+  @@index([expiresAt])
 }
 
 model AuditLog {
-  id          String      @id @default(uuid())
-  userId      String?
+  id          String      @id @default(uuid()) @db.Uuid
+  userId      String?     @db.Uuid
   user        Employee?   @relation(fields: [userId], references: [id], onDelete: SetNull)
   action      String      // CREATE, UPDATE, DELETE, APPROVE, REJECT, LOGIN
   entity      String      // Task, DailyReport, College, Agreement, Leave, Employee
-  entityId    String?
+  entityId    String?     // generic reference; may not be a UUID, kept as text
   details     String?
   ipAddress   String?     @default("127.0.0.1")
-  createdAt   DateTime    @default(now())
+  createdAt   DateTime    @default(now()) @db.Timestamptz(3)
+
+  @@index([userId, createdAt])
+  @@index([entity, entityId])
 }
 
+// =====================================================================================================
+// RBAC (Milestone 7B). See docs/database/RBAC.md and docs/database/RBAC_DECISION_REGISTER.md.
+//
+// The authoritative security rules live in the database (CHECK constraints and triggers in migration
+// *_rbac_schema), not only in these models: Prisma cannot express them. In short:
+//   - Assignment and grant rows are append-only history: the only allowed UPDATE is a one-way
+//     revocation; DELETE and TRUNCATE are refused.
+//   - "One active row" is enforced by UNIQUE(..., activeSlot): activeSlot is TRUE while active and
+//     NULL once revoked (NULLs never collide), so history rows never block a reassignment.
+//   - No self-assignment, self-grant or self-revocation; demo or unverified employees cannot hold
+//     roles or grants; grantors must hold what they delegate; protected roles/bundles are restricted.
+//   - The catalogue (Role, Permission, RolePermission, PermissionBundle, BundlePermission) changes
+//     only through reviewed migrations.
+// Scopes: OWN, DIRECT_REPORTS, REPORTING_TREE, DEPARTMENT, ORG.
+// =====================================================================================================
+
+model Role {
+  id          String   @id @default(uuid()) @db.Uuid
+  code        String   @unique // FOUNDER, DIRECTOR, OPERATIONS_HEAD, ADMIN, HR, MANAGER, EMPLOYEE, ...
+  name        String   @unique
+  description String?
+  isProtected Boolean  @default(false) // e.g. FOUNDER: assigned/revoked only by a reviewed system procedure
+  // Wave A (A0-1): ADMIN and MEDIA. Assigned or revoked ONLY through the owner-run awfishub_system_role_change procedure
+  // (with a Founder approval reference, logged in RoleAdministrationLog). The application refuses these roles for every
+  // actor, the Founder included; the database refuses them for any session that is not the owner.
+  systemAssignOnly Boolean @default(false)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+
+  permissions RolePermission[]
+  assignments EmployeeRole[]
+}
+
+model Permission {
+  id          String   @id @default(uuid()) @db.Uuid
+  code        String   @unique // module.action, e.g. leave.approve.manager
+  module      String
+  action      String
+  description String?
+  isSensitive Boolean  @default(false) // finance, RBAC administration, account linking, audit
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+
+  roles            RolePermission[]
+  bundles          BundlePermission[]
+  grants           EmployeePermissionGrant[]
+  departmentGrants DepartmentAccessGrant[]
+
+  @@unique([module, action])
+}
+
+model RolePermission {
+  roleId       String     @db.Uuid
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  permissionId String     @db.Uuid
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Restrict)
+  scope        String // OWN, DIRECT_REPORTS, REPORTING_TREE, DEPARTMENT, ORG
+
+  @@id([roleId, permissionId])
+  @@index([permissionId])
+}
+
+model PermissionBundle {
+  id          String   @id @default(uuid()) @db.Uuid
+  code        String   @unique // e.g. ELEVATED_DIRECTOR
+  name        String   @unique
+  description String?
+  isProtected Boolean  @default(false) // protected: only an active Founder may grant or revoke
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+
+  permissions BundlePermission[]
+  grants      EmployeeBundleGrant[]
+}
+
+model BundlePermission {
+  bundleId     String           @db.Uuid
+  bundle       PermissionBundle @relation(fields: [bundleId], references: [id], onDelete: Restrict)
+  permissionId String           @db.Uuid
+  permission   Permission       @relation(fields: [permissionId], references: [id], onDelete: Restrict)
+  scope        String
+
+  @@id([bundleId, permissionId])
+  @@index([permissionId])
+}
+
+model EmployeeRole {
+  id           String    @id @default(uuid()) @db.Uuid
+  employeeId   String    @db.Uuid
+  employee     Employee  @relation("EmployeeRoleHolder", fields: [employeeId], references: [id], onDelete: Restrict)
+  roleId       String    @db.Uuid
+  role         Role      @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  activeSlot   Boolean?  @default(true) // TRUE while active, NULL once revoked
+  validFrom    DateTime  @default(now()) @db.Timestamptz(3)
+  validTo      DateTime? @db.Timestamptz(3)
+  assignedById String?   @db.Uuid // NULL only for protected roles (system procedure)
+  assignedBy   Employee? @relation("EmployeeRoleAssigner", fields: [assignedById], references: [id], onDelete: Restrict)
+  reason       String
+  createdAt    DateTime  @default(now()) @db.Timestamptz(3)
+  revokedAt    DateTime? @db.Timestamptz(3)
+  revokedById  String?   @db.Uuid
+  revokedBy    Employee? @relation("EmployeeRoleRevoker", fields: [revokedById], references: [id], onDelete: Restrict)
+  revokeReason String?
+
+  @@unique([employeeId, roleId, activeSlot])
+  @@index([roleId])
+  @@index([assignedById])
+  @@index([revokedById])
+}
+
+model EmployeePermissionGrant {
+  id           String     @id @default(uuid()) @db.Uuid
+  employeeId   String     @db.Uuid
+  employee     Employee   @relation("PermissionGrantHolder", fields: [employeeId], references: [id], onDelete: Restrict)
+  permissionId String     @db.Uuid
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Restrict)
+  scope        String
+  activeSlot   Boolean?   @default(true)
+  validFrom    DateTime   @default(now()) @db.Timestamptz(3)
+  validTo      DateTime?  @db.Timestamptz(3)
+  grantedById  String     @db.Uuid
+  grantedBy    Employee   @relation("PermissionGrantGrantor", fields: [grantedById], references: [id], onDelete: Restrict)
+  reason       String
+  createdAt    DateTime   @default(now()) @db.Timestamptz(3)
+  revokedAt    DateTime?  @db.Timestamptz(3)
+  revokedById  String?    @db.Uuid
+  revokedBy    Employee?  @relation("PermissionGrantRevoker", fields: [revokedById], references: [id], onDelete: Restrict)
+  revokeReason String?
+
+  @@unique([employeeId, permissionId, activeSlot])
+  @@index([permissionId])
+  @@index([grantedById])
+  @@index([revokedById])
+}
+
+model EmployeeBundleGrant {
+  id           String           @id @default(uuid()) @db.Uuid
+  employeeId   String           @db.Uuid
+  employee     Employee         @relation("BundleGrantHolder", fields: [employeeId], references: [id], onDelete: Restrict)
+  bundleId     String           @db.Uuid
+  bundle       PermissionBundle @relation(fields: [bundleId], references: [id], onDelete: Restrict)
+  activeSlot   Boolean?         @default(true)
+  validFrom    DateTime         @default(now()) @db.Timestamptz(3)
+  validTo      DateTime?        @db.Timestamptz(3)
+  grantedById  String           @db.Uuid
+  grantedBy    Employee         @relation("BundleGrantGrantor", fields: [grantedById], references: [id], onDelete: Restrict)
+  reason       String
+  createdAt    DateTime         @default(now()) @db.Timestamptz(3)
+  revokedAt    DateTime?        @db.Timestamptz(3)
+  revokedById  String?          @db.Uuid
+  revokedBy    Employee?        @relation("BundleGrantRevoker", fields: [revokedById], references: [id], onDelete: Restrict)
+  revokeReason String?
+
+  @@unique([employeeId, bundleId, activeSlot])
+  @@index([bundleId])
+  @@index([grantedById])
+  @@index([revokedById])
+}
+
+model DepartmentAccessGrant {
+  id           String     @id @default(uuid()) @db.Uuid
+  employeeId   String     @db.Uuid
+  employee     Employee   @relation("DepartmentGrantHolder", fields: [employeeId], references: [id], onDelete: Restrict)
+  departmentId String     @db.Uuid
+  department   Department @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  permissionId String     @db.Uuid
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Restrict)
+  activeSlot   Boolean?   @default(true)
+  validFrom    DateTime   @default(now()) @db.Timestamptz(3)
+  validTo      DateTime?  @db.Timestamptz(3)
+  grantedById  String     @db.Uuid
+  grantedBy    Employee   @relation("DepartmentGrantGrantor", fields: [grantedById], references: [id], onDelete: Restrict)
+  reason       String
+  createdAt    DateTime   @default(now()) @db.Timestamptz(3)
+  revokedAt    DateTime?  @db.Timestamptz(3)
+  revokedById  String?    @db.Uuid
+  revokedBy    Employee?  @relation("DepartmentGrantRevoker", fields: [revokedById], references: [id], onDelete: Restrict)
+  revokeReason String?
+
+  @@unique([employeeId, departmentId, permissionId, activeSlot])
+  @@index([departmentId])
+  @@index([permissionId])
+  @@index([grantedById])
+  @@index([revokedById])
+}
+
+// Append-only record of every leave decision (schema only; the workflow is NOT enabled in 7B).
+model LeaveApproval {
+  id             String       @id @default(uuid()) @db.Uuid
+  leaveRequestId String       @db.Uuid
+  leaveRequest   LeaveRequest @relation(fields: [leaveRequestId], references: [id], onDelete: Restrict)
+  stage          String // MANAGER, HR, OPERATIONS_HEAD, DIRECTOR_ESCALATION
+  actorId        String       @db.Uuid
+  actor          Employee     @relation("LeaveApprovalActor", fields: [actorId], references: [id], onDelete: Restrict)
+  decision       String // APPROVED, REJECTED, ESCALATED (never SKIPPED)
+  comment        String? // required for REJECTED and ESCALATED
+  decidedAt      DateTime     @default(now()) @db.Timestamptz(3)
+
+  @@unique([leaveRequestId, stage])
+  @@unique([leaveRequestId, actorId]) // Phase 9.1: one person decides at most one stage of a request
+  @@index([actorId])
+}
+
+// Attendance correction requests and HR administrative corrections (schema only; no workflow yet).
+model AttendanceCorrectionRequest {
+  id                    String      @id @default(uuid()) @db.Uuid
+  employeeId            String      @db.Uuid
+  employee              Employee    @relation("CorrectionEmployee", fields: [employeeId], references: [id], onDelete: Restrict)
+  attendanceId          String?     @db.Uuid
+  attendance            Attendance? @relation(fields: [attendanceId], references: [id], onDelete: Restrict)
+  workDate              String // YYYY-MM-DD, same format as Attendance.date
+  kind                  String // EMPLOYEE_REQUEST or HR_ADMIN_CORRECTION
+  createdById           String      @db.Uuid
+  createdBy             Employee    @relation("CorrectionCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  reason                String
+  requestedCheckInTime  DateTime?   @db.Timestamptz(3)
+  requestedCheckOutTime DateTime?   @db.Timestamptz(3)
+  requestedStatus       String?
+  previousCheckInTime   DateTime?   @db.Timestamptz(3)
+  previousCheckOutTime  DateTime?   @db.Timestamptz(3)
+  previousStatus        String?
+  status                String      @default("PENDING") // PENDING, APPROVED, REJECTED, ESCALATED, APPLIED
+  reviewerId            String?     @db.Uuid
+  reviewer              Employee?   @relation("CorrectionReviewer", fields: [reviewerId], references: [id], onDelete: Restrict)
+  reviewedAt            DateTime?   @db.Timestamptz(3)
+  reviewComment         String?
+  escalatedAt           DateTime?   @db.Timestamptz(3)
+  escalatedToId         String?     @db.Uuid
+  escalatedTo           Employee?   @relation("CorrectionEscalatedTo", fields: [escalatedToId], references: [id], onDelete: Restrict)
+  appliedAt             DateTime?   @db.Timestamptz(3)
+  createdAt             DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt             DateTime    @updatedAt @db.Timestamptz(3)
+
+  @@index([employeeId, status])
+  @@index([status])
+  @@index([attendanceId])
+  @@index([createdById])
+  @@index([reviewerId])
+  @@index([escalatedToId])
+}
+
+// Phase 8.3 G5: database environment marker. At most one row (id = 1, CHECK). Written only by the
+// migration owner in a separately approved operator step; the runtime (awfishub_app) can only read it.
+// Absent, production or malformed means "not development": demo identities (DEMO-* + @awfishub.test)
+// are then refused by the database triggers and the application guards. Never inferred from NODE_ENV.
+model DeploymentEnvironment {
+  id          Int      @id @default(1)
+  environment String // 'development' | 'production' (CHECK)
+  projectRef  String // Supabase project ref, or local-<name> (CHECK)
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+}
+
+// =====================================================================================================
+// Wave A (Phase 9.4/9.5/9.7 subset). Database rules (CHECKs, guard triggers, grants, RLS) live in migrations
+// 20261212100000..20261212160000 (including the A-FIX-1 migrations 20261212150000 and 20261212160000); Prisma cannot express them. See docs/database/RBAC.md section "Wave A".
+// =====================================================================================================
+
+// A0-1: append-only, hash-chained record of every change to a system-assigned role (ADMIN, MEDIA), written only by the
+// owner-run procedure awfishub_system_role_change (plus the migration BASELINE rows). The runtime has NO privilege on it.
+// id is allocated monotonically under a chain lock (gaps are not an error); prevHash links each row to its predecessor.
+// No foreign keys on purpose: a deleted EmployeeRole row must remain visible here as an unlogged deletion.
+model RoleAdministrationLog {
+  id                BigInt   @id
+  prevHash          String?  @db.Char(64)
+  rowHash           String   @db.Char(64)
+  action            String   // BASELINE, ASSIGN, REVOKE
+  stateAtLog        String   // ACTIVE, REVOKED
+  txid              BigInt
+  employeeId        String   @db.Uuid
+  roleId            String   @db.Uuid
+  roleCode          String
+  assignmentId      String   @db.Uuid
+  approvalRef       String
+  founderApproverId String?  @db.Uuid
+  operatorNote      String
+  sessionUser       String
+  clientAddr        String?  @db.Inet
+  applicationName   String?
+  backendPid        Int
+  viaProcedure      Boolean
+  occurredAt        DateTime @db.Timestamptz(3)
+
+  @@index([assignmentId])
+  @@index([txid])
+}
+
+// ---------- A1: assets ----------
+model AssetCategory {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String   @unique
+  description String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+
+  assets Asset[]
+}
+
+model Asset {
+  id           String        @id @default(uuid()) @db.Uuid
+  assetTag     String        @unique
+  name         String
+  categoryId   String        @db.Uuid
+  category     AssetCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  serialNumber String?
+  status       String        @default("AVAILABLE") // AVAILABLE, ASSIGNED, IN_REPAIR, RETIRED, LOST (CHECK)
+  assignedToId String?       @db.Uuid               // set exactly when status = ASSIGNED (CHECK)
+  assignedTo   Employee?     @relation("AssetHolder", fields: [assignedToId], references: [id], onDelete: Restrict)
+  assignedDepartmentId String? @db.Uuid              // mutually exclusive with assignedToId (CHECK)
+  assignedDepartment Department? @relation("AssetDepartmentHolder", fields: [assignedDepartmentId], references: [id], onDelete: Restrict)
+  purchaseDate DateTime?     @db.Date
+  notes        String?
+  createdAt    DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime      @updatedAt @db.Timestamptz(3)
+
+  assignments AssetAssignment[]
+  maintenance AssetMaintenance[]
+
+  @@index([categoryId])
+  @@index([assignedToId])
+  @@index([assignedDepartmentId])
+  @@index([status])
+}
+
+// Append-only custody history (no UPDATE, DELETE or TRUNCATE).
+model AssetAssignment {
+  id             String    @id @default(uuid()) @db.Uuid
+  assetId        String    @db.Uuid
+  asset          Asset     @relation(fields: [assetId], references: [id], onDelete: Restrict)
+  action         String    // ASSIGN, RETURN, TRANSFER (CHECK)
+  fromEmployeeId String?   @db.Uuid
+  fromEmployee   Employee? @relation("AssetAssignmentFrom", fields: [fromEmployeeId], references: [id], onDelete: Restrict)
+  toEmployeeId   String?   @db.Uuid
+  toEmployee     Employee? @relation("AssetAssignmentTo", fields: [toEmployeeId], references: [id], onDelete: Restrict)
+  fromDepartmentId String? @db.Uuid
+  fromDepartment Department? @relation("AssetAssignmentFromDepartment", fields: [fromDepartmentId], references: [id], onDelete: Restrict)
+  toDepartmentId String? @db.Uuid
+  toDepartment Department? @relation("AssetAssignmentToDepartment", fields: [toDepartmentId], references: [id], onDelete: Restrict)
+  actorId        String    @db.Uuid
+  actor          Employee  @relation("AssetAssignmentActor", fields: [actorId], references: [id], onDelete: Restrict)
+  note           String?
+  createdAt      DateTime  @default(now()) @db.Timestamptz(3)
+
+  @@index([assetId, createdAt])
+  @@index([fromEmployeeId])
+  @@index([toEmployeeId])
+  @@index([actorId])
+}
+
+// Append-only status history for repair, retirement and loss (no UPDATE, DELETE or TRUNCATE).
+model AssetMaintenance {
+  id         String   @id @default(uuid()) @db.Uuid
+  assetId    String   @db.Uuid
+  asset      Asset    @relation(fields: [assetId], references: [id], onDelete: Restrict)
+  fromStatus String
+  toStatus   String
+  actorId    String   @db.Uuid
+  actor      Employee @relation("AssetMaintenanceActor", fields: [actorId], references: [id], onDelete: Restrict)
+  note       String
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([assetId, createdAt])
+  @@index([actorId])
+}
+
+// ---------- A2: projects ----------
+model Project {
+  id           String      @id @default(uuid()) @db.Uuid
+  title        String
+  description  String
+  ownerId      String      @db.Uuid // immutable (trigger)
+  owner        Employee    @relation("ProjectOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  departmentId String?     @db.Uuid
+  department   Department? @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  status       String      @default("PROPOSED") // PROPOSED, UNDER_REVIEW, APPROVED, REJECTED, IN_PROGRESS, ON_HOLD, COMPLETED
+  startDate    DateTime?   @db.Date
+  endDate      DateTime?   @db.Date
+  createdAt    DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime    @updatedAt @db.Timestamptz(3)
+
+  members    ProjectMember[]
+  activities ProjectActivity[]
+  reviews    ProjectReview[]
+
+  @@index([ownerId])
+  @@index([departmentId])
+  @@index([status])
+}
+
+// Current membership only; additions and removals are recorded in ProjectActivity (MEMBER_ADD / MEMBER_REMOVE).
+model ProjectMember {
+  id         String   @id @default(uuid()) @db.Uuid
+  projectId  String   @db.Uuid
+  project    Project  @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  employeeId String   @db.Uuid
+  employee   Employee @relation("ProjectMembership", fields: [employeeId], references: [id], onDelete: Restrict)
+  addedById  String   @db.Uuid
+  addedBy    Employee @relation("ProjectMemberAdder", fields: [addedById], references: [id], onDelete: Restrict)
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([projectId, employeeId])
+  @@index([employeeId])
+  @@index([addedById])
+}
+
+// Append-only project history (no UPDATE, DELETE or TRUNCATE).
+model ProjectActivity {
+  id                String    @id @default(uuid()) @db.Uuid
+  projectId         String    @db.Uuid
+  project           Project   @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  actorId           String    @db.Uuid
+  actor             Employee  @relation("ProjectActivityActor", fields: [actorId], references: [id], onDelete: Restrict)
+  action            String    // CREATE, UPDATE, STATUS, MEMBER_ADD, MEMBER_REMOVE, REVIEW (CHECK)
+  subjectEmployeeId String?   @db.Uuid
+  subjectEmployee   Employee? @relation("ProjectActivitySubject", fields: [subjectEmployeeId], references: [id], onDelete: Restrict)
+  fromStatus        String?
+  toStatus          String?
+  note              String?
+  createdAt         DateTime  @default(now()) @db.Timestamptz(3)
+
+  @@index([projectId, createdAt])
+  @@index([actorId])
+  @@index([subjectEmployeeId])
+}
+
+// Append-only review decisions (no UPDATE, DELETE or TRUNCATE). The reviewer is never the project owner (trigger).
+model ProjectReview {
+  id         String   @id @default(uuid()) @db.Uuid
+  projectId  String   @db.Uuid
+  project    Project  @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  reviewerId String   @db.Uuid
+  reviewer   Employee @relation("ProjectReviewer", fields: [reviewerId], references: [id], onDelete: Restrict)
+  decision   String   // APPROVED, CHANGES_REQUESTED, REJECTED (CHECK)
+  comment    String?  // required unless APPROVED (CHECK)
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([projectId, createdAt])
+  @@index([reviewerId])
+}
+
+// ---------- A3: media ----------
+// authorId/hostId are immutable; PUBLISHED is reachable only from SUBMITTED; publishedById/publishedAt are written once in
+// that same update, by a holder of media.publish who is not the author/host, and never change afterwards (triggers).
+model MediaItem {
+  id            String    @id @default(uuid()) @db.Uuid
+  title         String
+  type          String    // ARTICLE, VIDEO, IMAGE, ANNOUNCEMENT, OTHER (CHECK)
+  summary       String?
+  body          String
+  url           String?
+  authorId      String    @db.Uuid
+  author        Employee  @relation("MediaAuthor", fields: [authorId], references: [id], onDelete: Restrict)
+  status        String    @default("DRAFT") // DRAFT, SUBMITTED, PUBLISHED, ARCHIVED (CHECK)
+  submittedAt   DateTime? @db.Timestamptz(3)
+  publishedAt   DateTime? @db.Timestamptz(3)
+  publishedById String?   @db.Uuid
+  publishedBy   Employee? @relation("MediaPublisher", fields: [publishedById], references: [id], onDelete: Restrict)
+  archivedAt    DateTime? @db.Timestamptz(3)
+  createdAt     DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime  @updatedAt @db.Timestamptz(3)
+
+  @@index([authorId])
+  @@index([status, publishedAt])
+  @@index([publishedById])
+}
+
+model Podcast {
+  id            String    @id @default(uuid()) @db.Uuid
+  title         String
+  description   String?
+  hostId        String    @db.Uuid
+  host          Employee  @relation("PodcastHost", fields: [hostId], references: [id], onDelete: Restrict)
+  status        String    @default("SCHEDULED") // SCHEDULED, RECORDED, SUBMITTED, PUBLISHED, CANCELLED (CHECK)
+  scheduledAt   DateTime? @db.Timestamptz(3)
+  recordingUrl  String?
+  recordedAt    DateTime? @db.Timestamptz(3)
+  submittedAt   DateTime? @db.Timestamptz(3)
+  publishedAt   DateTime? @db.Timestamptz(3)
+  publishedById String?   @db.Uuid
+  publishedBy   Employee? @relation("PodcastPublisher", fields: [publishedById], references: [id], onDelete: Restrict)
+  cancelledAt   DateTime? @db.Timestamptz(3)
+  createdAt     DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime  @updatedAt @db.Timestamptz(3)
+
+  @@index([hostId])
+  @@index([status, publishedAt])
+  @@index([publishedById])
+}

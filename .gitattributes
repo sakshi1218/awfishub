@@ -1,0 +1,3 @@
+# Prisma migration checksums are SHA-256 of the exact file bytes: keep migration SQL LF-only
+# on every platform so applied-migration checksums never change on checkout.
+prisma/migrations/**/*.sql text eol=lf

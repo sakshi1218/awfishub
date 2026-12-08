@@ -1,45 +1,22 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect } from 'react';
+// Phase 8.3: the REAL signed-in identity, from GET /api/me (verified Supabase session + server-side RBAC).
+// There is no user switching, no localStorage and no default Founder: if the session is missing or unavailable,
+// currentUser is null and every flag is false. These values only shape the UI; the APIs authorize every request.
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { fetchSessionIdentity, type SessionIdentity, type SessionIdentityState } from '@/lib/session-identity-client';
 
-export interface CurrentEmployee {
-  id: string;
-  employeeId: string;
-  name: string;
-  email: string;
-  phone?: string | null;
-  designation: string;
-  role: 'FOUNDER' | 'DIRECTOR' | 'MANAGER' | 'EMPLOYEE' | 'SALES_DIRECTOR' | 'SALES_EMPLOYEE';
-  departmentId?: string | null;
-  department?: {
-    id: string;
-    name: string;
-    code: string;
-  } | null;
-  reportingManager?: {
-    id: string;
-    name: string;
-    designation: string;
-  } | null;
-  reportingDirector?: {
-    id: string;
-    name: string;
-    designation: string;
-  } | null;
-  joiningDate: string;
-  status: string;
-  responsibilities?: string | null;
-  leaveBalanceCasual?: number | null;
-  leaveBalanceSick?: number | null;
-  leaveBalancePrivilege?: number | null;
-}
+export type CurrentEmployee = SessionIdentity['employee'];
 
 interface AuthContextType {
+  /** The verified employee, or null (signed out, not linked, loading or unavailable). */
   currentUser: CurrentEmployee | null;
-  allUsers: CurrentEmployee[];
+  identity: SessionIdentity | null;
+  status: SessionIdentityState['kind'] | 'loading';
   loading: boolean;
-  switchUser: (userId: string) => void;
-  refreshUsers: () => Promise<void>;
+  refresh: () => Promise<void>;
+  clearIdentity: () => void;
+  /** RBAC: an active FOUNDER role (never the legacy Employee.role field). */
   isFounder: boolean;
   isDirector: boolean;
   isManager: boolean;
@@ -50,72 +27,44 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [currentUser, setCurrentUser] = useState<CurrentEmployee | null>(null);
-  const [allUsers, setAllUsers] = useState<CurrentEmployee[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [state, setState] = useState<SessionIdentityState | null>(null);
+  const refreshVersion = useRef(0);
 
-  const fetchUsers = async () => {
-    try {
-      const res = await fetch('/api/employees');
-      if (res.ok) {
-        const data = await res.json();
-        setAllUsers(data);
-
-        // Check local storage for selected user or default to Founder
-        const savedUserId = localStorage.getItem('awfis_hub_active_user');
-        if (savedUserId) {
-          const found = data.find((u: CurrentEmployee) => u.id === savedUserId);
-          if (found) {
-            setCurrentUser(found);
-            setLoading(false);
-            return;
-          }
-        }
-        // Default to Founder
-        const founderUser = data.find((u: CurrentEmployee) => u.role === 'FOUNDER') || data[0];
-        if (founderUser) {
-          setCurrentUser(founderUser);
-          localStorage.setItem('awfis_hub_active_user', founderUser.id);
-        }
-      }
-    } catch (err) {
-      console.error('Failed to load employees for auth context:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchUsers();
+  const refresh = useCallback(async () => {
+    const version = ++refreshVersion.current;
+    const next = await fetchSessionIdentity();
+    if (version === refreshVersion.current) setState(next);
   }, []);
 
-  const switchUser = (userId: string) => {
-    const target = allUsers.find((u) => u.id === userId);
-    if (target) {
-      setCurrentUser(target);
-      localStorage.setItem('awfis_hub_active_user', target.id);
-    }
-  };
+  const clearIdentity = useCallback(() => {
+    refreshVersion.current += 1;
+    setState({ kind: 'signed-out' });
+  }, []);
 
-  const isFounder = currentUser?.role === 'FOUNDER';
-  const isDirector = currentUser?.role === 'DIRECTOR' || currentUser?.role === 'SALES_DIRECTOR' || isFounder;
-  const isManager = currentUser?.role === 'MANAGER' || isDirector;
-  const isEmployee = !!currentUser;
-  const isSalesRole = currentUser?.role === 'SALES_DIRECTOR' || currentUser?.role === 'SALES_EMPLOYEE' || isFounder;
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+
+  const identity = state?.kind === 'signed-in' ? state.identity : null;
+  const roles = new Set(identity?.eligible ? identity.roles : []);
+  const isFounder = identity?.isFounder === true;
+  const isDirector = isFounder || roles.has('DIRECTOR') || roles.has('SALES_DIRECTOR');
+  const isManager = isDirector || roles.has('MANAGER');
 
   return (
     <AuthContext.Provider
       value={{
-        currentUser,
-        allUsers,
-        loading,
-        switchUser,
-        refreshUsers: fetchUsers,
+        currentUser: identity?.employee ?? null,
+        identity,
+        status: state?.kind ?? 'loading',
+        loading: state === null,
+        refresh,
+        clearIdentity,
         isFounder,
         isDirector,
         isManager,
-        isEmployee,
-        isSalesRole,
+        isEmployee: !!identity,
+        isSalesRole: isFounder || roles.has('SALES_DIRECTOR') || roles.has('SALES_EMPLOYEE'),
       }}
     >
       {children}

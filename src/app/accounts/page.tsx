@@ -1,17 +1,14 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import '../media/accounts-workspaces.css';
 import {
   BadgeDollarSign,
   ArrowLeft,
   FileCheck2,
-  Receipt,
   Download,
   Search,
-  Wallet,
-  Landmark,
   Clock3,
-  CircleAlert,
 } from 'lucide-react';
 import Link from 'next/link';
 import * as XLSX from 'xlsx';
@@ -31,6 +28,7 @@ import { useApp } from '@/context/AppContext';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { DashboardMetricCard } from '@/components/shared/DashboardMetricCard';
 import { StatusBadge } from '@/components/shared/StatusBadge';
+import AccountsOverviewKpis from '@/components/accounts/AccountsOverviewKpis';
 import FinanceWorkflowSections from '@/components/accounts/FinanceWorkflowSections';
 import TdsFilingWorkspace from '@/components/accounts/TdsFilingWorkspace';
 
@@ -55,6 +53,19 @@ export default function AccountsAndFinancePage() {
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
 
+  const [approvalType, setApprovalType] = useState<'campaign' | null>(null);
+  const [billsOverdueOnly, setBillsOverdueOnly] = useState(false);
+
+  // Deep link, e.g. /accounts?section=APPROVALS&type=campaign (from the Media overview KPI).
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const section = params.get('section');
+    if (section === 'APPROVALS') {
+      setTab('APPROVALS');
+      setApprovalType(params.get('type') === 'campaign' ? 'campaign' : null);
+    }
+  }, []);
+
   useEffect(() => {
     const handleSectionChange = (event: Event) => {
       const section = (event as CustomEvent<string>).detail;
@@ -68,20 +79,10 @@ export default function AccountsAndFinancePage() {
 
   const recordedClaims = expenseClaims.filter((claim) => claim.status === 'Paid');
   const paidBills = recurringBills.filter((bill) => bill.paymentStatus === 'Paid');
-  const recordedExpenditure = recordedClaims.reduce((total, claim) => total + claim.amount, 0)
-    + paidBills.reduce((total, bill) => total + bill.amount, 0);
   const outstandingExpenditure = expenseClaims
     .filter((claim) => claim.status === 'Approved')
     .reduce((total, claim) => total + claim.amount, 0)
     + recurringBills.filter((bill) => bill.paymentStatus !== 'Paid').reduce((total, bill) => total + bill.amount, 0);
-  const pendingApprovalCount = expenseClaims.filter((claim) => claim.status === 'Submitted' || claim.status === 'Under Review').length;
-  const overdueBillCount = recurringBills.filter((bill) => bill.paymentStatus === 'Overdue').length;
-  const pendingClaimAmount = expenseClaims
-    .filter((claim) => claim.status === 'Submitted' || claim.status === 'Under Review')
-    .reduce((total, claim) => total + claim.amount, 0);
-  const unpaidBillAmount = recurringBills
-    .filter((bill) => bill.paymentStatus !== 'Paid')
-    .reduce((total, bill) => total + bill.amount, 0);
   const filteredClaims = expenseClaims.filter((claim) => {
     const matchesSearch = `${claim.id} ${claim.claimantName} ${claim.claimantId} ${claim.description}`.toLowerCase().includes(claimSearch.toLowerCase());
     const matchesStatus = claimStatus === 'All statuses' || claim.status === claimStatus;
@@ -106,15 +107,15 @@ export default function AccountsAndFinancePage() {
 
   if (!isChairperson) {
     return (
-      <div className="accounts-workspace space-y-5 text-slate-700 dark:text-slate-200">
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+      <div className="accounts-workspace space-y-12 text-slate-700 dark:text-slate-200">
+        <div className="rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <span className="rounded-xl bg-rose-50 p-2.5 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300"><FileCheck2 className="h-5 w-5" /></span>
               <div><h1 className="text-lg font-semibold text-slate-900 dark:text-white">TDS Filing</h1><p className="text-xs text-slate-500">Secure filing records workspace</p></div>
             </div>
-            <Link href="/overview" className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 hover:border-violet-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
-              <ArrowLeft className="h-4 w-4" /> Back to Departments
+            <Link href="/" className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 hover:border-violet-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
+              <ArrowLeft className="h-4 w-4" /> Back to Home
             </Link>
           </div>
         </div>
@@ -123,7 +124,14 @@ export default function AccountsAndFinancePage() {
     );
   }
 
-  const chartColors = ['#4f46e5', '#0f9f9a', '#f59e0b', '#e76f51', '#3182ce', '#7c3aed'];
+  const chartColors = [
+    'var(--chart-1)',
+    'var(--chart-2)',
+    'var(--chart-3)',
+    'var(--chart-4)',
+    'var(--chart-5)',
+    'var(--chart-1)',
+  ];
 
   const exportFinanceExcel = () => {
     const wb = XLSX.utils.book_new();
@@ -154,7 +162,7 @@ export default function AccountsAndFinancePage() {
   const formatCurrency = (amount: number) => `₹${amount.toLocaleString('en-IN')}`;
 
   return (
-    <div className="accounts-workspace space-y-6 text-slate-700 dark:text-slate-200">
+    <div className="accounts-workspace dashboard-spotlight-stage -mx-4 -my-6 space-y-12 text-slate-700 dark:text-slate-200 sm:-mx-6 lg:-mx-8 lg:-my-8">
       <PageHeader
         title="Accounts & Finance Interface (Chairperson Only)"
         subtitle="Track finance workflows and monitor key figures from the available prototype records."
@@ -162,8 +170,8 @@ export default function AccountsAndFinancePage() {
         badge="Mock Finance Prototype"
         actions={
           <>
-            <Link href="/overview" className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 hover:border-violet-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
-              <ArrowLeft className="h-4 w-4" /> Back to Departments
+            <Link href="/" className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 hover:border-violet-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
+              <ArrowLeft className="h-4 w-4" /> Back to Home
             </Link>
             <button onClick={exportFinanceExcel} className="px-3.5 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold flex items-center gap-1.5">
               <Download className="w-4 h-4" /> Export Excel
@@ -172,34 +180,33 @@ export default function AccountsAndFinancePage() {
         }
       />
 
-      <div className="min-w-0 space-y-5">
+      <div className="min-w-0 space-y-12">
 
       {tab === 'OVERVIEW' && (
-        <div className="space-y-4">
+        <div className="space-y-12">
           <div className="p-3 rounded-xl border border-amber-200 bg-amber-50 dark:bg-amber-950/20 dark:border-amber-900 text-[11px] text-amber-800 dark:text-amber-200">
             Prototype data only. KPIs are calculated from available claims and bills; income, approved budgets and bank balances are not available.
           </div>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            <DashboardMetricCard label="Paid Expenditure" value={formatCurrency(recordedExpenditure)} subtext="Paid claims and bills" icon={Receipt} tone="rose" />
-            <DashboardMetricCard label="Outstanding Payables" value={formatCurrency(outstandingExpenditure)} subtext="Approved claims and unpaid bills" icon={Landmark} tone="blue" />
-            <DashboardMetricCard label="Pending Claim Value" value={formatCurrency(pendingClaimAmount)} subtext={`${pendingApprovalCount} claims awaiting review`} icon={Clock3} tone="amber" />
-            <DashboardMetricCard label="Unpaid Bills" value={formatCurrency(unpaidBillAmount)} subtext={`${recurringBills.filter((bill) => bill.paymentStatus !== 'Paid').length} bills awaiting payment`} icon={Wallet} tone="purple" />
-            <DashboardMetricCard label="Overdue Bills" value={overdueBillCount.toLocaleString('en-IN')} subtext="Unpaid bills past due" icon={CircleAlert} tone="rose" />
-            <DashboardMetricCard label="Claims Recorded" value={expenseClaims.length.toLocaleString('en-IN')} subtext="All claim statuses" icon={FileCheck2} tone="indigo" />
-          </div>
-          <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
-            <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-              <h3 className="text-xs font-bold mb-1">Recorded Expenditure by Department</h3>
-              <p className="text-[10px] text-slate-500 mb-3">Calculated from paid claims and bills in the available mock records.</p>
-              {departmentSpending.length ? <div className="h-64"><ResponsiveContainer width="100%" height="100%"><BarChart data={departmentSpending} margin={{ left: 8, right: 8, bottom: 20 }}><CartesianGrid strokeDasharray="3 3" vertical={false} /><XAxis dataKey="department" tick={{ fontSize: 10 }} angle={-15} textAnchor="end" interval={0} /><YAxis tick={{ fontSize: 10 }} /><Tooltip formatter={(value) => formatCurrency(Number(value))} /><Bar dataKey="expenditure" radius={[5, 5, 0, 0]}>{departmentSpending.map((item, index) => <Cell key={item.department} fill={chartColors[index % chartColors.length]} />)}</Bar></BarChart></ResponsiveContainer></div> : <p className="py-16 text-center text-xs text-slate-500">No paid expenditure records.</p>}
+          <AccountsOverviewKpis
+            claims={expenseClaims}
+            bills={recurringBills}
+            onOpenApprovals={() => { setApprovalType(null); setTab('APPROVALS'); window.scrollTo({ top: 0 }); }}
+            onOpenOverdueBills={() => { setBillsOverdueOnly(true); setTab('BILLS'); window.scrollTo({ top: 0 }); }}
+            onOpenClaims={(status) => { setClaimStatus(status ?? 'All statuses'); setTab('CLAIMS'); window.scrollTo({ top: 0 }); }}
+          />
+          <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+            <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+              <h3 className="mb-1 text-sm font-bold">Recorded Expenditure by Department</h3>
+              <p className="mb-3 text-xs text-slate-500">Calculated from paid claims and bills in the available mock records.</p>
+              {departmentSpending.length ? <div className="h-56 sm:h-60"><ResponsiveContainer width="100%" height="100%"><BarChart data={departmentSpending} margin={{ left: 8, right: 8, bottom: 20 }}><CartesianGrid strokeDasharray="3 3" vertical={false} /><XAxis dataKey="department" tick={{ fontSize: 11 }} angle={-15} textAnchor="end" interval={0} /><YAxis tick={{ fontSize: 11 }} /><Tooltip formatter={(value) => formatCurrency(Number(value))} /><Bar dataKey="expenditure" radius={[5, 5, 0, 0]}>{departmentSpending.map((item, index) => <Cell key={item.department} fill={chartColors[index % chartColors.length]} />)}</Bar></BarChart></ResponsiveContainer></div> : <p className="py-16 text-center text-xs text-slate-500">No paid expenditure records.</p>}
             </div>
-            <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-              <h3 className="text-xs font-bold mb-1">Recorded Spend by Category</h3>
-              <p className="text-[10px] text-slate-500 mb-3">Unpaid claims and bills are excluded from actual spend.</p>
-              {categorySpending.length ? <div className="h-64"><ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={categorySpending} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={85} label={({ name }) => name}>{categorySpending.map((item, index) => <Cell key={item.name} fill={chartColors[index % chartColors.length]} />)}</Pie><Tooltip formatter={(value) => formatCurrency(Number(value))} /></PieChart></ResponsiveContainer></div> : <p className="py-16 text-center text-xs text-slate-500">No paid expenditure records.</p>}
+            <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+              <h3 className="mb-1 text-sm font-bold">Recorded Spend by Category</h3>
+              <p className="mb-3 text-xs text-slate-500">Unpaid claims and bills are excluded from actual spend.</p>
+              {categorySpending.length ? <div className="h-56 sm:h-60"><ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={categorySpending} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={78} label={({ name }) => name}>{categorySpending.map((item, index) => <Cell key={item.name} fill={chartColors[index % chartColors.length]} />)}</Pie><Tooltip formatter={(value) => formatCurrency(Number(value))} /></PieChart></ResponsiveContainer></div> : <p className="py-16 text-center text-xs text-slate-500">No paid expenditure records.</p>}
             </div>
           </div>
-          <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+          <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
             <div className="flex justify-between items-center gap-3 mb-3"><h3 className="text-xs font-bold">Outstanding Items</h3><span className="text-[10px] text-slate-500">Approval or payment action required</span></div>
             <div className="space-y-2">
               {expenseClaims.filter((claim) => claim.status === 'Approved').map((claim) => <div key={claim.id} className="flex justify-between gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-800 text-xs"><span>{claim.claimantName} · {claim.category}</span><b>{formatCurrency(claim.amount)}</b></div>)}
@@ -212,7 +219,7 @@ export default function AccountsAndFinancePage() {
 
       {tab === 'CLAIMS' && (
         <div className="space-y-3">
-          <div className="p-3 rounded-xl border border-amber-200 bg-amber-50 dark:bg-amber-950/20 dark:border-amber-900 text-[11px] text-amber-800 dark:text-amber-200">Expense records are prototype data. The receipt field stores a reference name only; it does not upload a file.</div>
+          <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm leading-5 text-amber-800 dark:border-amber-900 dark:bg-amber-950/20 dark:text-amber-200">Expense records are prototype data. The receipt field stores a reference name only; it does not upload a file.</div>
           <div className="flex flex-wrap items-center gap-2 p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
             <div className="relative flex-1 min-w-48"><Search className="absolute left-2.5 top-2.5 w-3.5 h-3.5 text-slate-400" /><input value={claimSearch} onChange={(event) => setClaimSearch(event.target.value)} placeholder="Search claimant, claim ID or description" className="w-full pl-8 pr-3 py-2 rounded-lg border text-xs bg-transparent" /></div>
             <select value={claimStatus} onChange={(event) => setClaimStatus(event.target.value)} className="p-2 rounded-lg border text-xs bg-transparent"><option>All statuses</option>{['Submitted', 'Under Review', 'Approved', 'Rejected', 'Paid'].map((status) => <option key={status}>{status}</option>)}</select>
@@ -223,26 +230,26 @@ export default function AccountsAndFinancePage() {
           </div>
           {showClaimForm && <form onSubmit={addClaim} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800"><input name="category" required placeholder="Expense category" className="p-2 rounded-lg border text-xs bg-transparent" /><input name="amount" type="number" min="1" required placeholder="Amount (₹)" className="p-2 rounded-lg border text-xs bg-transparent" /><input name="date" type="date" required className="p-2 rounded-lg border text-xs bg-transparent" /><input name="description" required placeholder="Description" className="p-2 rounded-lg border text-xs bg-transparent" /><input name="receiptFile" placeholder="Receipt reference (optional)" className="p-2 rounded-lg border text-xs bg-transparent" />          <button className="rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold">Submit claim</button></form>}
           {filteredClaims.map((claim) => (
-            <div key={claim.id} className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-wrap justify-between items-center gap-3 text-xs">
-              <div>
-                <p className="font-bold text-slate-900 dark:text-white">
+            <div key={claim.id} className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-6 text-sm dark:border-slate-800 dark:bg-slate-900 sm:p-6">
+              <div className="min-w-0 flex-1">
+                <p className="text-base font-bold leading-6 text-slate-900 dark:text-white">
                   {claim.id} • {claim.claimantName} ({claim.claimantId}) — ₹{claim.amount.toLocaleString('en-IN')}
                 </p>
-                <p className="text-[11px] text-slate-500">{claim.category}: {claim.description} • Receipt: {claim.receiptFile}</p>
+                <p className="mt-1 text-sm leading-5 text-slate-600 dark:text-slate-300">{claim.category}: {claim.description} • Receipt: {claim.receiptFile}</p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <StatusBadge
                   label={claim.status}
                   variant={claim.status === 'Paid' || claim.status === 'Approved' ? 'success' : claim.status === 'Rejected' ? 'danger' : 'warning'}
                 />
                 {(claim.status === 'Submitted' || claim.status === 'Under Review') && (
                   <>
-                    <button onClick={() => updateExpenseClaimStatus(claim.id, 'Approved')} className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-bold">Approve</button>
-                    <button onClick={() => updateExpenseClaimStatus(claim.id, 'Rejected')} className="px-2.5 py-1 rounded-lg bg-rose-100 text-rose-700 font-bold">Reject</button>
+                    <button onClick={() => updateExpenseClaimStatus(claim.id, 'Approved')} className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-bold text-white">Approve</button>
+                    <button onClick={() => updateExpenseClaimStatus(claim.id, 'Rejected')} className="rounded-lg bg-rose-100 px-4 py-2 text-sm font-bold text-rose-700">Reject</button>
                   </>
                 )}
                 {claim.status === 'Approved' && (
-                  <button onClick={() => updateExpenseClaimStatus(claim.id, 'Paid')} className="px-2.5 py-1 rounded-lg bg-blue-600 text-white font-bold">Mark Paid</button>
+                  <button onClick={() => updateExpenseClaimStatus(claim.id, 'Paid')} className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-bold text-white">Mark Paid</button>
                 )}
               </div>
             </div>
@@ -252,20 +259,22 @@ export default function AccountsAndFinancePage() {
       )}
 
       {tab === 'BILLS' && (
-        <div className="space-y-3">
-          {recurringBills.map((bill) => (
-            <div key={bill.id} className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-wrap justify-between items-center gap-3 text-xs">
-              <div>
-                <p className="font-bold text-slate-900 dark:text-white">{bill.category} — {bill.vendor}</p>
-                <p className="text-[11px] text-slate-500">₹{bill.amount.toLocaleString('en-IN')} • Due: {bill.dueDate} ({bill.frequency}) • Ref: {bill.documentRef}</p>
+        <div className="max-w-6xl space-y-4">
+          {billsOverdueOnly && <div className="flex flex-wrap items-center gap-2 text-xs"><span className="rounded-full border border-primary/30 bg-primary/10 px-3 py-1 font-medium">Showing overdue bills only</span><button type="button" onClick={() => setBillsOverdueOnly(false)} className="rounded px-1 font-semibold text-primary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">Show all</button></div>}
+          {billsOverdueOnly && !recurringBills.some((bill) => bill.paymentStatus === 'Overdue') && <div className="rounded-2xl border border-dashed p-8 text-center text-sm text-slate-500">All clear ✓ No bills are past due.</div>}
+          {recurringBills.filter((bill) => !billsOverdueOnly || bill.paymentStatus === 'Overdue').map((bill) => (
+            <div key={bill.id} className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-6 text-sm dark:border-slate-800 dark:bg-slate-900 sm:p-6">
+              <div className="min-w-0">
+                <p className="text-base font-bold text-slate-900 dark:text-white">{bill.category} — {bill.vendor}</p>
+                <p className="mt-1 text-sm leading-5 text-slate-500">₹{bill.amount.toLocaleString('en-IN')} • Due: {bill.dueDate} ({bill.frequency}) • Ref: {bill.documentRef}</p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 {bill.reminderBadge && (
                   <StatusBadge label={bill.reminderBadge} variant={bill.reminderBadge === 'Overdue' ? 'danger' : 'warning'} />
                 )}
                 <StatusBadge label={bill.paymentStatus} variant={bill.paymentStatus === 'Paid' ? 'success' : 'info'} />
                 {bill.paymentStatus !== 'Paid' && (
-                  <button onClick={() => markBillPaid(bill.id)} className="px-3 py-1 rounded-lg bg-emerald-600 text-white font-bold">Mark Paid</button>
+                  <button onClick={() => markBillPaid(bill.id)} className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-bold text-white">Mark Paid</button>
                 )}
               </div>
             </div>
@@ -281,7 +290,7 @@ export default function AccountsAndFinancePage() {
             <DashboardMetricCard label="Pending Review" value={gstRecords.filter((record) => record.complianceStatus === 'Pending').length} subtext="Records requiring follow-up" icon={Clock3} tone="amber" />
           </div>
           <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-[11px] text-amber-800 dark:border-amber-900 dark:bg-amber-950/20 dark:text-amber-200">GST tax amounts and input tax credit values are not available in the current records. This repository tracks document references and filing status.</p>
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-x-auto shadow-sm">
+          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-x-auto">
           <h2 className="px-4 pt-4 text-sm font-bold text-slate-900 dark:text-white">GST Filing Repository</h2>
           <table className="w-full text-left text-xs">
             <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-[10px] font-bold uppercase text-slate-500">
@@ -312,7 +321,7 @@ export default function AccountsAndFinancePage() {
 
       {tab === 'TDS' && <TdsFilingWorkspace />}
       {(['BUDGETS', 'PURCHASES', 'ALLOWANCES', 'RENT', 'REPORTS', 'APPROVALS'] as const).map((section) => (
-        <FinanceWorkflowSections key={section} activeSection={section} active={tab === section} departmentSpending={departmentSpending} />
+        <FinanceWorkflowSections key={section} activeSection={section} active={tab === section} departmentSpending={departmentSpending} approvalType={approvalType} onClearApprovalType={() => setApprovalType(null)} />
       ))}
       </div>
     </div>

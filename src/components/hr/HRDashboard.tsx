@@ -120,10 +120,10 @@ const SEED_ANNOUNCEMENTS: Announcement[] = [
   { id: 'n2', title: 'Office hours update', audience: 'Operations', date: '2026-12-03', body: 'Shared office hours begin at 10:00 this Thursday.' },
 ];
 
-const cardClass = 'rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900';
-const inputClass = 'mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none transition focus:border-violet-400 focus:ring-2 focus:ring-violet-100 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:ring-violet-950';
-const primaryButtonClass = 'inline-flex items-center justify-center gap-2 rounded-xl bg-violet-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-violet-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50';
-const secondaryButtonClass = 'inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-700 transition hover:border-violet-300 hover:text-violet-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:text-violet-300';
+const cardClass = 'rounded-2xl border border-slate-200 bg-white dark:border-[#383b35] dark:bg-[#20221f]';
+const inputClass = 'mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none transition focus:border-lime-500 focus:ring-2 focus:ring-lime-100 dark:border-[#454940] dark:bg-[#20221f] dark:text-slate-100 dark:focus:ring-lime-900/40';
+const primaryButtonClass = 'inline-flex items-center justify-center gap-2 rounded-xl bg-lime-400 px-4 py-2.5 text-sm font-semibold text-[#20221f] transition hover:bg-lime-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50';
+const secondaryButtonClass = 'inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-700 transition hover:border-lime-500 hover:text-lime-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-500 dark:border-[#454940] dark:bg-[#20221f] dark:text-slate-200 dark:hover:text-lime-300';
 
 function Badge({ children, tone = 'slate' }: { children: React.ReactNode; tone?: 'slate' | 'green' | 'amber' | 'red' | 'violet' }) {
   const tones = {
@@ -131,9 +131,9 @@ function Badge({ children, tone = 'slate' }: { children: React.ReactNode; tone?:
     green: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300',
     amber: 'bg-amber-50 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300',
     red: 'bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300',
-    violet: 'bg-violet-50 text-violet-700 dark:bg-violet-950/50 dark:text-violet-300',
+    violet: 'bg-lime-50 text-lime-800 dark:bg-lime-950/40 dark:text-lime-300',
   };
-  return <span className={`inline-flex rounded-full px-2.5 py-1 text-[11px] font-semibold ${tones[tone]}`}>{children}</span>;
+  return <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${tones[tone]}`}>{children}</span>;
 }
 
 function Stat({ label, value, note }: { label: string; value: string | number; note: string }) {
@@ -271,8 +271,8 @@ export default function HRDashboard() {
           <p className="mt-3 text-xs leading-5 text-slate-500 dark:text-slate-400">
             This is client-side interface gating for a prototype, not secure authorization. It does not protect data or replace server-side access controls.
           </p>
-          <Link href="/overview" className={`${secondaryButtonClass} mt-5`}>
-            <ArrowLeft className="h-4 w-4" /> Back to Departments
+          <Link href="/" className={`${secondaryButtonClass} mt-5`}>
+            <ArrowLeft className="h-4 w-4" /> Back to Home
           </Link>
         </section>
       </main>
@@ -405,7 +405,7 @@ export default function HRDashboard() {
           {activeFeature === 'documents' && (
             <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 sm:col-span-2">
               Local demo filename
-              <input type="file" onChange={(event) => updateFormValue('filename', event.target.files?.[0]?.name || '')} className={`${inputClass} file:mr-3 file:rounded-lg file:border-0 file:bg-violet-50 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-violet-700 dark:file:bg-violet-950 dark:file:text-violet-300`} />
+              <input type="file" onChange={(event) => updateFormValue('filename', event.target.files?.[0]?.name || '')} className={`${inputClass} file:mr-3 file:rounded-lg file:border-0 file:bg-lime-50 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-lime-700 dark:file:bg-lime-950 dark:file:text-lime-300`} />
               <span className="mt-1 block font-normal text-slate-500">Only the selected filename is shown; the file is not uploaded or stored.</span>
             </label>
           )}
@@ -420,27 +420,27 @@ export default function HRDashboard() {
 
   if (!activeFeature) {
     return (
-      <div className="space-y-5">
+      <div className="dashboard-spotlight-stage -mx-4 -my-6 space-y-5 sm:-mx-6 lg:-mx-8 lg:-my-8">
         <PageHeader
           title="HR – Human Resources"
           subtitle="A local demo workspace for people operations and team administration."
           icon={Users}
           badge="Founder only"
-          actions={<Link href="/overview" className={secondaryButtonClass}><ArrowLeft className="h-4 w-4" /> Back to Departments</Link>}
+          actions={<Link href="/" className={secondaryButtonClass}><ArrowLeft className="h-4 w-4" /> Back to Home</Link>}
         />
-        <p className="rounded-xl border border-violet-200 bg-violet-50/80 px-4 py-3 text-xs leading-5 text-violet-900 dark:border-violet-900/60 dark:bg-violet-950/30 dark:text-violet-200">
+        <p className="rounded-xl border border-lime-700/25 bg-lime-50/80 px-4 py-3 text-sm leading-6 text-lime-950 dark:border-lime-700/40 dark:bg-[#20221f]/90 dark:text-lime-100">
           Founder-only demo interface with fictional sample records. Other HR demo changes remain in page state for this session only; self-marked attendance is stored locally in this browser. This client-side UI gate is not real authorization, and browser-local storage is not secure.
         </p>
-        <section aria-label="HR workspaces" className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <section aria-label="HR workspaces" className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
           {FEATURES.map(({ key, title, description, icon: Icon }) => (
-            <button key={key} type="button" onClick={() => { setActiveFeature(key); setFormOpen(false); }} className={`${cardClass} group flex min-h-32 flex-col justify-between p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-violet-300 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 dark:hover:border-violet-700`}>
+            <button key={key} type="button" onClick={() => { setActiveFeature(key); setFormOpen(false); }} className={`${cardClass} group flex min-h-28 flex-col justify-between p-3.5 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-lime-500 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-500 sm:p-4`}>
               <div className="flex items-start justify-between gap-3">
-                <span className="grid h-10 w-10 place-items-center rounded-xl bg-violet-50 text-violet-700 dark:bg-violet-950/50 dark:text-violet-300"><Icon className="h-5 w-5" aria-hidden="true" /></span>
-                <ArrowRight className="mt-1 h-4 w-4 text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-violet-600" aria-hidden="true" />
+                <span className="grid h-9 w-9 place-items-center rounded-xl bg-lime-100 text-lime-800 dark:bg-lime-950/40 dark:text-lime-300"><Icon className="h-5 w-5" aria-hidden="true" /></span>
+                <ArrowRight className="mt-1 h-4 w-4 text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-lime-500" aria-hidden="true" />
               </div>
-              <span className="mt-4">
-                <span className="block text-sm font-bold text-slate-900 dark:text-white">{title}</span>
-                <span className="mt-1 block text-xs leading-5 text-slate-500 dark:text-slate-400">{description}</span>
+              <span className="mt-2.5">
+                <span className="block text-base font-bold text-slate-900 dark:text-white">{title}</span>
+                <span className="mt-1 block text-sm font-medium leading-5 text-slate-700 dark:text-slate-300">{description}</span>
               </span>
             </button>
           ))}
@@ -654,7 +654,7 @@ export default function HRDashboard() {
   const updateExitStatus = (id: string, status: string) => setOffboarding((current) => current.map((item) => item.id === id ? { ...item, status } : item));
 
   return (
-    <div className="space-y-5">
+    <div className="hr-feature-workspace space-y-5">
       <PageHeader
         title={currentFeature.title}
         subtitle="Fictional demo workspace · self-marked attendance persists in this browser"
@@ -662,7 +662,7 @@ export default function HRDashboard() {
         actions={
           <>
             <button type="button" onClick={() => { setActiveFeature(null); closeForm(); }} className={secondaryButtonClass}><ArrowLeft className="h-4 w-4" /> Back to HR overview</button>
-            <Link href="/overview" className={secondaryButtonClass}><ArrowLeft className="h-4 w-4" /> Back to Departments</Link>
+            <Link href="/" className={secondaryButtonClass}><ArrowLeft className="h-4 w-4" /> Back to Home</Link>
           </>
         }
       />
@@ -707,7 +707,7 @@ export default function HRDashboard() {
       {activeFeature === 'onboarding' && (
         <section className={`${cardClass} p-4 sm:p-5`}>
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-sm font-bold text-slate-900 dark:text-white">Joiners and checklist</h2><p className="mt-1 text-xs text-slate-500">Mark demo onboarding steps as they are completed.</p></div><button type="button" onClick={() => openForm('onboarding')} className={primaryButtonClass}>Add joiner</button></div>
-          {onboarding.length ? <div className="space-y-3">{onboarding.map((record) => <article key={record.id} className="rounded-xl border border-slate-100 p-4 dark:border-slate-800"><div className="flex flex-wrap justify-between gap-2"><div><h3 className="text-sm font-semibold text-slate-900 dark:text-white">{record.name}</h3><p className="mt-1 text-xs text-slate-500">{record.role} · Joining {record.joiningDate}</p></div><Badge tone={Object.values(record.checks).every(Boolean) ? 'green' : 'amber'}>{Object.values(record.checks).filter(Boolean).length}/3 complete</Badge></div><div className="mt-4 grid gap-2 sm:grid-cols-3">{([{ key: 'identity', label: 'Identity check' }, { key: 'equipment', label: 'Equipment ready' }, { key: 'orientation', label: 'Orientation' }] as const).map(({ key, label }) => <label key={key} className="flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-700 dark:bg-slate-800/60 dark:text-slate-300"><input type="checkbox" checked={record.checks[key]} onChange={() => toggleOnboardingCheck(record.id, key)} className="accent-violet-700" />{label}</label>)}</div></article>)}</div> : <EmptyState>No upcoming joiners.</EmptyState>}
+          {onboarding.length ? <div className="space-y-3">{onboarding.map((record) => <article key={record.id} className="rounded-xl border border-slate-100 p-4 dark:border-slate-800"><div className="flex flex-wrap justify-between gap-2"><div><h3 className="text-sm font-semibold text-slate-900 dark:text-white">{record.name}</h3><p className="mt-1 text-xs text-slate-500">{record.role} · Joining {record.joiningDate}</p></div><Badge tone={Object.values(record.checks).every(Boolean) ? 'green' : 'amber'}>{Object.values(record.checks).filter(Boolean).length}/3 complete</Badge></div><div className="mt-4 grid gap-2 sm:grid-cols-3">{([{ key: 'identity', label: 'Identity check' }, { key: 'equipment', label: 'Equipment ready' }, { key: 'orientation', label: 'Orientation' }] as const).map(({ key, label }) => <label key={key} className="flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-700 dark:bg-slate-800/60 dark:text-slate-300"><input type="checkbox" checked={record.checks[key]} onChange={() => toggleOnboardingCheck(record.id, key)} className="accent-lime-700" />{label}</label>)}</div></article>)}</div> : <EmptyState>No upcoming joiners.</EmptyState>}
         </section>
       )}
 
@@ -839,7 +839,7 @@ export default function HRDashboard() {
       {activeFeature === 'offboarding' && (
         <section className={`${cardClass} p-4 sm:p-5`}>
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-sm font-bold text-slate-900 dark:text-white">Resignation and exit checklist</h2><p className="mt-1 text-xs text-slate-500">Fictional notice details with editable checklist progress.</p></div><button type="button" onClick={() => openForm('offboarding')} className={primaryButtonClass}>Add exit record</button></div>
-          {offboarding.length ? <div className="space-y-3">{offboarding.map((record) => <article key={record.id} className="rounded-xl border border-slate-100 p-4 dark:border-slate-800"><div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="text-sm font-semibold text-slate-900 dark:text-white">{record.name} · {record.role}</h3><p className="mt-1 text-xs text-slate-500">Notice period ends {record.lastDay}</p></div><select aria-label={`Offboarding status for ${record.name}`} value={record.status} onChange={(event) => updateExitStatus(record.id, event.target.value)} className={`${inputClass} mt-0 w-40`}><option>Notice period</option><option>In progress</option><option>Complete</option></select></div><div className="mt-4 grid gap-2 sm:grid-cols-3">{([{ key: 'handover', label: 'Knowledge handover' }, { key: 'equipment', label: 'Equipment returned' }, { key: 'access', label: 'Access closed' }] as const).map(({ key, label }) => <label key={key} className="flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-700 dark:bg-slate-800/60 dark:text-slate-300"><input type="checkbox" checked={record.checks[key]} onChange={() => toggleExitCheck(record.id, key)} className="accent-violet-700" />{label}</label>)}</div></article>)}</div> : <EmptyState>No exit records have been added.</EmptyState>}
+          {offboarding.length ? <div className="space-y-3">{offboarding.map((record) => <article key={record.id} className="rounded-xl border border-slate-100 p-4 dark:border-slate-800"><div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="text-sm font-semibold text-slate-900 dark:text-white">{record.name} · {record.role}</h3><p className="mt-1 text-xs text-slate-500">Notice period ends {record.lastDay}</p></div><select aria-label={`Offboarding status for ${record.name}`} value={record.status} onChange={(event) => updateExitStatus(record.id, event.target.value)} className={`${inputClass} mt-0 w-40`}><option>Notice period</option><option>In progress</option><option>Complete</option></select></div><div className="mt-4 grid gap-2 sm:grid-cols-3">{([{ key: 'handover', label: 'Knowledge handover' }, { key: 'equipment', label: 'Equipment returned' }, { key: 'access', label: 'Access closed' }] as const).map(({ key, label }) => <label key={key} className="flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-700 dark:bg-slate-800/60 dark:text-slate-300"><input type="checkbox" checked={record.checks[key]} onChange={() => toggleExitCheck(record.id, key)} className="accent-lime-700" />{label}</label>)}</div></article>)}</div> : <EmptyState>No exit records have been added.</EmptyState>}
         </section>
       )}
 
@@ -893,7 +893,7 @@ export default function HRDashboard() {
                     value={selectedAttendanceDate}
                     onChange={(event) => handleSelectedDateChange(event.target.value)}
                     aria-describedby="attendance-report-date-help"
-                    className="mt-1 block min-w-44 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 outline-none transition focus:border-violet-400 focus:ring-2 focus:ring-violet-100 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:ring-violet-950"
+                    className="mt-1 block min-w-44 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 outline-none transition focus:border-lime-500 focus:ring-2 focus:ring-lime-100 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:ring-lime-950"
                   />
                 </label>
                 <button
@@ -921,7 +921,7 @@ export default function HRDashboard() {
                       type="button"
                       onClick={() => changeCalendarMonth(-1)}
                       aria-label="Previous month"
-                      className="grid h-9 w-9 place-items-center rounded-lg border border-slate-200 text-slate-600 transition hover:border-violet-300 hover:text-violet-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 dark:border-slate-700 dark:text-slate-300 dark:hover:text-violet-300"
+                      className="grid h-9 w-9 place-items-center rounded-lg border border-slate-200 text-slate-600 transition hover:border-lime-300 hover:text-lime-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-500 dark:border-slate-700 dark:text-slate-300 dark:hover:text-lime-300"
                     >
                       <ChevronLeft className="h-4 w-4" aria-hidden="true" />
                     </button>
@@ -933,7 +933,7 @@ export default function HRDashboard() {
                       onClick={() => changeCalendarMonth(1)}
                       aria-label="Next month"
                       disabled={isFutureMonth || (calendarYear === new Date().getFullYear() && calendarMonthIndex === new Date().getMonth())}
-                      className="grid h-9 w-9 place-items-center rounded-lg border border-slate-200 text-slate-600 transition hover:border-violet-300 hover:text-violet-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:text-slate-300 dark:hover:text-violet-300"
+                      className="grid h-9 w-9 place-items-center rounded-lg border border-slate-200 text-slate-600 transition hover:border-lime-300 hover:text-lime-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-500 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:text-slate-300 dark:hover:text-lime-300"
                     >
                       <ChevronRight className="h-4 w-4" aria-hidden="true" />
                     </button>
@@ -972,12 +972,12 @@ export default function HRDashboard() {
                         aria-label={`${formatAttendanceDate(dateKey)}${dayCountsLabel}${isFutureDate ? ', future date not selectable' : ''}`}
                         aria-pressed={isSelected}
                         aria-current={dateKey === today ? 'date' : undefined}
-                        className={`min-h-[76px] min-w-0 rounded-lg border p-1 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 ${
+                        className={`min-h-[76px] min-w-0 rounded-lg border p-1 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-500 ${
                           isSelected
-                            ? 'border-violet-500 bg-violet-50 ring-1 ring-violet-300 dark:border-violet-500 dark:bg-violet-950/40 dark:ring-violet-800'
+                            ? 'border-lime-500 bg-lime-50 ring-1 ring-lime-300 dark:border-lime-500 dark:bg-lime-950/40 dark:ring-lime-800'
                             : isFutureDate
                             ? 'cursor-not-allowed border-slate-100 bg-slate-50/70 text-slate-300 dark:border-slate-800 dark:bg-slate-950/40 dark:text-slate-700'
-                            : 'border-slate-200 bg-white text-slate-700 hover:border-violet-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-violet-700'
+                            : 'border-slate-200 bg-white text-slate-700 hover:border-lime-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-lime-700'
                         }`}
                       >
                         <span className="block text-xs font-semibold">{index + 1}</span>
@@ -985,7 +985,7 @@ export default function HRDashboard() {
                           <span aria-hidden="true" className="mt-1 grid grid-cols-2 gap-x-0.5 gap-y-0.5 text-[9px] leading-3">
                             <span className="truncate font-semibold text-emerald-700 dark:text-emerald-300">P{dayRoster.present.length}</span>
                             <span className="truncate font-semibold text-sky-700 dark:text-sky-300">W{dayRoster.weeklyOff.length}</span>
-                            <span className="truncate font-semibold text-violet-700 dark:text-violet-300">L{dayRoster.onLeave.length}</span>
+                            <span className="truncate font-semibold text-lime-700 dark:text-lime-300">L{dayRoster.onLeave.length}</span>
                             <span className="truncate font-semibold text-rose-700 dark:text-rose-300">A{dayRoster.absent.length}</span>
                           </span>
                         )}
@@ -996,7 +996,7 @@ export default function HRDashboard() {
                 <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-slate-600 dark:text-slate-400" aria-label="Calendar status legend">
                   <span><span className="font-bold text-emerald-700 dark:text-emerald-300">P</span> Present</span>
                   <span><span className="font-bold text-sky-700 dark:text-sky-300">W</span> Weekly Off</span>
-                  <span><span className="font-bold text-violet-700 dark:text-violet-300">L</span> On Leave</span>
+                  <span><span className="font-bold text-lime-700 dark:text-lime-300">L</span> On Leave</span>
                   <span><span className="font-bold text-rose-700 dark:text-rose-300">A</span> Absent</span>
                 </div>
               </div>
@@ -1028,9 +1028,9 @@ export default function HRDashboard() {
                         <p className="text-[11px] font-medium text-sky-800 dark:text-sky-300">Weekly Off</p>
                         <p className="mt-1 text-lg font-bold text-sky-800 dark:text-sky-200">{selectedDayRoster.weeklyOff.length}</p>
                       </div>
-                      <div className="rounded-lg border border-violet-200 bg-violet-50 px-3 py-2 dark:border-violet-900/70 dark:bg-violet-950/30">
-                        <p className="text-[11px] font-medium text-violet-800 dark:text-violet-300">On Leave</p>
-                        <p className="mt-1 text-lg font-bold text-violet-800 dark:text-violet-200">{selectedDayRoster.onLeave.length}</p>
+                      <div className="rounded-lg border border-lime-200 bg-lime-50 px-3 py-2 dark:border-lime-700/50 dark:bg-lime-950/30">
+                        <p className="text-[11px] font-medium text-lime-800 dark:text-lime-300">On Leave</p>
+                        <p className="mt-1 text-lg font-bold text-lime-800 dark:text-lime-200">{selectedDayRoster.onLeave.length}</p>
                       </div>
                     </div>
                     <div className="mt-4 grid gap-3 sm:grid-cols-2">
@@ -1048,7 +1048,7 @@ export default function HRDashboard() {
                                 aria-expanded={expandedAttendanceGroups[label]}
                                 aria-controls={`attendance-group-${label.toLowerCase().replace(/\s+/g, '-')}`}
                                 aria-label={`${expandedAttendanceGroups[label] ? 'Collapse' : 'Expand'} ${label} employees, ${entries.length} ${entries.length === 1 ? 'employee' : 'employees'}`}
-                                className="flex w-full items-center justify-between gap-2 rounded-md text-left text-xs font-semibold text-slate-800 outline-none transition hover:text-violet-700 focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:ring-offset-2 dark:text-slate-100 dark:hover:text-violet-300 dark:focus-visible:ring-offset-slate-900"
+                                className="flex w-full items-center justify-between gap-2 rounded-md text-left text-xs font-semibold text-slate-800 outline-none transition hover:text-lime-700 focus-visible:ring-2 focus-visible:ring-lime-500 focus-visible:ring-offset-2 dark:text-slate-100 dark:hover:text-lime-300 dark:focus-visible:ring-offset-slate-900"
                               >
                                 <span>{label}</span>
                                 <span className="flex items-center gap-1.5">

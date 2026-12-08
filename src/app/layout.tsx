@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import './globals.css';
-import { AppProvider } from '@/context/AppContext';
-import AppLayout from '@/components/layout/AppLayout';
+import RouteShell from '@/components/auth-shell/RouteShell';
+import AppPreloader from '@/components/layout/AppPreloader';
 import localFont from "next/font/local";
 import { cn } from "@/lib/utils";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -27,10 +27,9 @@ export default function RootLayout({
     <html lang="en" className={cn("font-sans", geist.variable)}>
       <body className="min-h-screen bg-background text-foreground antialiased">
         <TooltipProvider>
-          <AppProvider>
-            <AppLayout>{children}</AppLayout>
-          </AppProvider>
+          <RouteShell>{children}</RouteShell>
         </TooltipProvider>
+        <AppPreloader />
       </body>
     </html>
   );

@@ -27,6 +27,9 @@ import {
   Wallet,
 } from 'lucide-react';
 import { StatusBadge } from '@/components/shared/StatusBadge';
+import { useRouter } from 'next/navigation';
+import { useApp } from '@/context/AppContext';
+import MediaOverviewKpis from '@/components/media/MediaOverviewKpis';
 import {
   CampaignWorkspace,
   CompanyEvent,
@@ -47,6 +50,7 @@ type Props = {
   events: CompanyEvent[];
   employees: Employee[];
   currentEmployee: Employee;
+  onNavigate?: (tab: MediaTab) => void;
 };
 
 type ExpenseStatus = 'DRAFT' | 'PENDING_APPROVAL' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
@@ -134,7 +138,24 @@ const ACTIVITY_TYPES = [
   'Content review',
 ];
 const SCHEDULE_STATUSES: ScheduleStatus[] = ['PLANNED', 'IN_PROGRESS', 'PENDING_REVIEW', 'COMPLETED', 'PUBLISHED', 'CANCELLED', 'OVERDUE'];
-const PALETTE = ['#7c3aed', '#2563eb', '#0d9488', '#f59e0b', '#e11d48', '#6366f1'];
+const PALETTE = [
+  'var(--chart-1)',
+  'var(--chart-2)',
+  'var(--chart-3)',
+  'var(--chart-4)',
+  'var(--chart-5)',
+  'color-mix(in srgb, var(--chart-1) 60%, var(--chart-2))',
+];
+const CHART_TICK_STYLE = { fontSize: 10, fill: 'var(--muted-foreground)' };
+const CHART_TOOLTIP_CONTENT_STYLE: React.CSSProperties = {
+  backgroundColor: 'var(--card)',
+  border: '1px solid var(--border)',
+  borderRadius: '0.75rem',
+  color: 'var(--foreground)',
+  boxShadow: '0 12px 28px rgb(0 0 0 / 22%)',
+};
+const CHART_TOOLTIP_LABEL_STYLE: React.CSSProperties = { color: 'var(--foreground)' };
+const CHART_TOOLTIP_ITEM_STYLE: React.CSSProperties = { color: 'var(--muted-foreground)' };
 const INPUT_CLASS = 'w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs';
 
 const formatCurrency = (amount: number) => `₹${amount.toLocaleString('en-IN')}`;
@@ -164,7 +185,7 @@ function Modal({ title, onClose, children }: { title: string; onClose: () => voi
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4" role="presentation" onMouseDown={(event) => {
       if (event.target === event.currentTarget) onClose();
     }}>
-      <section role="dialog" aria-modal="true" aria-label={title} className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-xl p-5 space-y-4">
+      <section role="dialog" aria-modal="true" aria-label={title} className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-6 space-y-4">
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-sm font-bold text-slate-900 dark:text-white">{title}</h2>
           <button type="button" onClick={onClose} className="px-2 py-1 rounded-lg border text-xs text-slate-500">Close</button>
@@ -183,14 +204,14 @@ function Metric({ label, value, helper, icon: Icon, tone = 'violet' }: {
   tone?: 'violet' | 'blue' | 'emerald' | 'amber' | 'rose';
 }) {
   const tones = {
-    violet: 'bg-violet-100 text-violet-700 dark:bg-violet-950/50 dark:text-violet-300',
+    violet: 'bg-accent text-accent-foreground',
     blue: 'bg-blue-100 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300',
     emerald: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300',
     amber: 'bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300',
     rose: 'bg-rose-100 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300',
   };
   return (
-    <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+    <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
       <div className="flex justify-between items-start gap-2">
         <span className="text-[10px] font-bold uppercase tracking-wide text-slate-500">{label}</span>
         <span className={`p-1.5 rounded-lg ${tones[tone]}`}><Icon className="w-4 h-4" /></span>
@@ -201,37 +222,11 @@ function Metric({ label, value, helper, icon: Icon, tone = 'violet' }: {
   );
 }
 
-function OverviewMetric({ label, value, helper, icon: Icon, tone = 'neutral' }: {
-  label: string;
-  value: string;
-  helper: string;
-  icon: React.ElementType;
-  tone?: 'neutral' | 'emerald' | 'amber' | 'rose' | 'violet';
-}) {
-  const accents = {
-    neutral: 'text-slate-500 dark:text-slate-400',
-    emerald: 'text-emerald-700 dark:text-emerald-300',
-    amber: 'text-amber-700 dark:text-amber-300',
-    rose: 'text-rose-700 dark:text-rose-300',
-    violet: 'text-violet-700 dark:text-violet-300',
-  };
-  return (
-    <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-      <div className="flex items-start justify-between gap-3">
-        <p className="text-xs leading-5 text-slate-500 dark:text-slate-400">{label}</p>
-        <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${accents[tone]}`} aria-hidden="true" />
-      </div>
-      <p className="mt-3 truncate text-xl font-semibold tabular-nums tracking-tight text-slate-900 dark:text-white">{value}</p>
-      <p className="mt-1 truncate text-xs text-slate-500 dark:text-slate-400">{helper}</p>
-    </div>
-  );
-}
-
 function statusVariant(status: string): 'default' | 'success' | 'warning' | 'danger' | 'info' | 'purple' {
   if (['APPROVED', 'COMPLETED', 'PUBLISHED'].includes(status)) return 'success';
   if (['REJECTED', 'OVERDUE'].includes(status)) return 'danger';
   if (['PENDING_APPROVAL', 'PENDING_REVIEW', 'IN_PROGRESS'].includes(status)) return 'warning';
-  if (['DRAFT', 'PLANNED'].includes(status)) return 'purple';
+  if (['DRAFT', 'PLANNED'].includes(status)) return 'default';
   return 'default';
 }
 
@@ -363,6 +358,10 @@ export default function MediaManagementSections(props: Props) {
   const [scheduleStatusFilter, setScheduleStatusFilter] = useState('All statuses');
   const [scheduleFrom, setScheduleFrom] = useState('');
   const [scheduleTo, setScheduleTo] = useState('');
+  const [strategyActiveOnly, setStrategyActiveOnly] = useState(false);
+  const [scheduleUpcomingOnly, setScheduleUpcomingOnly] = useState(false);
+  const router = useRouter();
+  const { expenseClaims } = useApp();
 
   const campaignById = (id: string) => mediaCampaigns.find((campaign) => campaign.id === id);
   const employeeById = (id: string) => employees.find((employee) => employee.permanentId === id);
@@ -412,7 +411,8 @@ export default function MediaManagementSections(props: Props) {
       && (scheduleTypeFilter === 'All activity types' || activity.type === scheduleTypeFilter)
       && (scheduleStatusFilter === 'All statuses' || activity.status === scheduleStatusFilter)
       && (!scheduleFrom || activityDate >= scheduleFrom)
-      && (!scheduleTo || activityDate <= scheduleTo);
+      && (!scheduleTo || activityDate <= scheduleTo)
+      && (!scheduleUpcomingOnly || (activityDate >= actualToday && isUpcomingStatus(activity.status)));
   });
   const audienceByPlatform = Array.from(
     socialMetrics.reduce((totals, metric) => {
@@ -446,8 +446,11 @@ export default function MediaManagementSections(props: Props) {
         .reduce((sum, item) => sum + item.amount, 0))];
     }),
   ), ([month, amount]) => ({ month, amount }));
-  const activeCampaignCount = mediaCampaigns.filter((campaign) => campaign.status === 'Active').length;
   const activeStrategyCount = strategies.filter((strategy) => ['APPROVED', 'IN_PROGRESS'].includes(strategy.status)).length;
+  // Pending approvals: local Media expenses plus finance claims linked to a Media campaign.
+  const pendingCampaignClaims = expenseClaims.filter((claim) => (claim.status === 'Submitted' || claim.status === 'Under Review')
+    && mediaCampaigns.some((campaign) => campaign.id === claim.relatedEventOrCampaign || campaign.title === claim.relatedEventOrCampaign));
+  const pendingApprovalCount = expenses.filter((expense) => expense.status === 'PENDING_APPROVAL').length + pendingCampaignClaims.length;
   const pendingStrategyCount = strategies.filter((strategy) => strategy.status === 'PENDING_APPROVAL').length;
   const engagementTotal = socialMetrics.reduce((sum, metric) => sum + metric.likes + metric.comments + metric.shares, 0);
   const reachTotal = socialMetrics.reduce((sum, metric) => sum + metric.reach, 0);
@@ -594,36 +597,50 @@ export default function MediaManagementSections(props: Props) {
   if (!['OVERVIEW', 'FUNDS', 'STRATEGIES', 'SCHEDULE'].includes(activeTab)) return null;
 
   return (
-    <div className="media-workspace space-y-4">
-      <div className="p-3 rounded-xl border border-violet-200 bg-violet-50 dark:bg-violet-950/20 dark:border-violet-900 text-[11px] text-violet-800 dark:text-violet-200">
+    <div className="media-workspace space-y-12">
+      <div className="p-3 rounded-xl border border-primary/25 bg-accent/50 text-[11px] text-accent-foreground">
         UI preview: new entries are temporary and reset on refresh. Receipt fields keep a filename only; social publishing and approval actions are not connected.
       </div>
 
       {activeTab === 'OVERVIEW' && (
-        <div className="space-y-6">
+        <div className="space-y-12">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div><h2 className="text-lg font-semibold tracking-tight text-slate-900 dark:text-white">Media performance</h2><p className="mt-1 text-sm text-slate-500">Campaign investment, audience activity, and upcoming work</p></div>
             <span className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs text-slate-500 dark:border-slate-700">Current tracked data</span>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
-            <OverviewMetric label="Allocated campaign budget" value={formatCurrency(allocatedBudget)} helper="Existing campaign references" icon={Wallet} />
-            <OverviewMetric label="Actual expenditure" value={formatCurrency(actualSpend)} helper="Campaign spend and approved entries" icon={BarChart3} />
-            <OverviewMetric label="Remaining budget" value={formatCurrency(remainingBudget)} helper={`${utilization.toFixed(1)}% utilized`} icon={Target} tone={utilization > 100 ? 'rose' : 'emerald'} />
-            <OverviewMetric label="Budget utilization" value={`${utilization.toFixed(1)}%`} helper="Against tracked allocation" icon={BarChart3} tone={utilization >= 80 ? 'amber' : 'violet'} />
-            <OverviewMetric label="Active strategies" value={activeStrategyCount.toLocaleString('en-IN')} helper="Approved or in progress" icon={Target} />
-            <OverviewMetric label="Active campaigns" value={activeCampaignCount.toLocaleString('en-IN')} helper="Campaigns including Media" icon={CheckCircle2} />
-            <OverviewMetric label="Upcoming activities" value={upcomingActivities.length.toLocaleString('en-IN')} helper="Existing dates and scheduled items" icon={CalendarDays} />
-            <OverviewMetric label="Pending expense approvals" value={expenses.filter((expense) => expense.status === 'PENDING_APPROVAL').length.toLocaleString('en-IN')} helper={formatCurrency(pendingExpenseTotal)} icon={Clock3} tone="amber" />
-          </div>
+          <MediaOverviewKpis
+            campaigns={mediaCampaigns.map((campaign) => ({
+              id: campaign.id,
+              title: campaign.title,
+              status: campaign.status,
+              startDate: campaign.startDate,
+              deadline: campaign.deadline,
+              allocated: projectBudgets.find((entry) => entry.campaignId === campaign.id)?.amount ?? campaign.budgetRef,
+              spent: campaign.spentRef + expenses
+                .filter((expense) => expense.campaignId === campaign.id && expense.status === 'APPROVED')
+                .reduce((sum, expense) => sum + expense.amount, 0),
+            }))}
+            allocatedBudget={allocatedBudget}
+            actualSpend={actualSpend}
+            approvedExpenses={expenses.filter((expense) => expense.status === 'APPROVED')}
+            activeStrategyCount={activeStrategyCount}
+            upcoming={upcomingActivities}
+            pendingApprovalCount={pendingApprovalCount}
+            pendingApprovalTotal={pendingExpenseTotal + pendingCampaignClaims.reduce((sum, claim) => sum + claim.amount, 0)}
+            onOpenStrategies={() => { setStrategyActiveOnly(true); props.onNavigate?.('STRATEGIES'); }}
+            onCreateStrategy={() => { setEditingStrategyId(null); setShowStrategyForm(true); props.onNavigate?.('STRATEGIES'); }}
+            onOpenUpcoming={() => { setScheduleUpcomingOnly(true); props.onNavigate?.('SCHEDULE'); }}
+            onOpenApprovals={() => router.push('/accounts?section=APPROVALS&type=campaign')}
+          />
 
-          <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
-            <section className="rounded-2xl bg-white p-5 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+          <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+            <section className="rounded-2xl bg-white p-6 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
               <div className="mb-4"><h3 className="text-base font-semibold text-slate-900 dark:text-white">Campaign budget vs actual</h3><p className="mt-1 text-xs text-slate-500">Existing campaigns that include Media</p></div>
-              {budgetChartData.length ? <div className="h-72"><ResponsiveContainer width="100%" height="100%"><BarChart data={budgetChartData} margin={{ top: 8, right: 8, left: 0, bottom: 8 }}><CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#94a3b8" opacity={0.22} /><XAxis dataKey="project" tick={{ fontSize: 10 }} interval={0} axisLine={false} tickLine={false} /><YAxis tick={{ fontSize: 10 }} axisLine={false} tickLine={false} /><Tooltip formatter={(value) => formatCurrency(Number(value))} /><Bar dataKey="budget" name="Allocated" fill="#be123c" radius={[4, 4, 0, 0]} maxBarSize={36} /><Bar dataKey="actual" name="Actual" fill="#94a3b8" radius={[4, 4, 0, 0]} maxBarSize={36} /></BarChart></ResponsiveContainer></div> : <EmptyState text="No Media campaign budget references available." />}
-              {budgetChartData.length > 0 && <div className="mt-2 flex gap-4 text-xs text-slate-500"><span className="flex items-center gap-2"><i className="h-2 w-2 rounded-full bg-rose-700" />Allocated</span><span className="flex items-center gap-2"><i className="h-2 w-2 rounded-full bg-slate-400" />Actual</span></div>}
+              {budgetChartData.length ? <div className="h-72"><ResponsiveContainer width="100%" height="100%"><BarChart data={budgetChartData} margin={{ top: 8, right: 8, left: 0, bottom: 8 }}><CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" opacity={0.8} /><XAxis dataKey="project" tick={CHART_TICK_STYLE} interval={0} axisLine={false} tickLine={false} /><YAxis tick={CHART_TICK_STYLE} axisLine={false} tickLine={false} /><Tooltip formatter={(value) => formatCurrency(Number(value))} contentStyle={CHART_TOOLTIP_CONTENT_STYLE} labelStyle={CHART_TOOLTIP_LABEL_STYLE} itemStyle={CHART_TOOLTIP_ITEM_STYLE} /><Bar dataKey="budget" name="Allocated" fill="var(--chart-1)" radius={[4, 4, 0, 0]} maxBarSize={36} /><Bar dataKey="actual" name="Actual" fill="var(--chart-3)" radius={[4, 4, 0, 0]} maxBarSize={36} /></BarChart></ResponsiveContainer></div> : <EmptyState text="No Media campaign budget references available." />}
+              {budgetChartData.length > 0 && <div className="mt-2 flex gap-4 text-xs text-slate-500"><span className="flex items-center gap-2"><i className="h-2 w-2 rounded-full" style={{ backgroundColor: 'var(--chart-1)' }} />Allocated</span><span className="flex items-center gap-2"><i className="h-2 w-2 rounded-full" style={{ backgroundColor: 'var(--chart-3)' }} />Actual</span></div>}
             </section>
-            <section className="rounded-2xl bg-white p-5 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+            <section className="rounded-2xl bg-white p-6 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
               <div className="mb-4"><h3 className="text-base font-semibold text-slate-900 dark:text-white">Audience by platform</h3><p className="mt-1 text-xs text-slate-500">Reach and views from existing social content</p></div>
               {audienceByPlatform.length ? (
                 <div className="space-y-5 pt-1" role="group" aria-label="Reach and views compared across social platforms">
@@ -636,15 +653,15 @@ export default function MediaManagementSections(props: Props) {
                       <div className="space-y-1.5">
                         <div className="flex items-center gap-2.5">
                           <span className="w-11 shrink-0 text-[11px] text-slate-500">Reach</span>
-                          <div className="h-2.5 min-w-0 flex-1 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800" role="progressbar" aria-label={`${platform.platform} reach`} aria-valuemin={0} aria-valuemax={audienceScaleMax} aria-valuenow={platform.reach}>
-                            <div className="h-full rounded-full bg-rose-700" style={{ width: `${platform.reach / audienceScaleMax * 100}%` }} />
+                          <div className="h-2.5 min-w-0 flex-1 overflow-hidden rounded-full bg-muted" role="progressbar" aria-label={`${platform.platform} reach`} aria-valuemin={0} aria-valuemax={audienceScaleMax} aria-valuenow={platform.reach}>
+                            <div className="h-full rounded-full" style={{ width: `${platform.reach / audienceScaleMax * 100}%`, backgroundColor: 'var(--chart-1)' }} />
                           </div>
                           <span className="w-[4.5rem] shrink-0 text-right text-xs font-medium tabular-nums text-slate-700 dark:text-slate-300">{platform.reach.toLocaleString('en-IN')}</span>
                         </div>
                         <div className="flex items-center gap-2.5">
                           <span className="w-11 shrink-0 text-[11px] text-slate-500">Views</span>
-                          <div className="h-2.5 min-w-0 flex-1 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800" role="progressbar" aria-label={`${platform.platform} views`} aria-valuemin={0} aria-valuemax={audienceScaleMax} aria-valuenow={platform.views}>
-                            <div className="h-full rounded-full bg-slate-400 dark:bg-slate-500" style={{ width: `${platform.views / audienceScaleMax * 100}%` }} />
+                          <div className="h-2.5 min-w-0 flex-1 overflow-hidden rounded-full bg-muted" role="progressbar" aria-label={`${platform.platform} views`} aria-valuemin={0} aria-valuemax={audienceScaleMax} aria-valuenow={platform.views}>
+                            <div className="h-full rounded-full" style={{ width: `${platform.views / audienceScaleMax * 100}%`, backgroundColor: 'var(--chart-3)' }} />
                           </div>
                           <span className="w-[4.5rem] shrink-0 text-right text-xs font-medium tabular-nums text-slate-700 dark:text-slate-300">{platform.views.toLocaleString('en-IN')}</span>
                         </div>
@@ -655,11 +672,11 @@ export default function MediaManagementSections(props: Props) {
                 </div>
               ) : <EmptyState text="No social media metrics available." />}
             </section>
-            <section className="rounded-2xl bg-white p-5 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+            <section className="rounded-2xl bg-white p-6 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
               <div className="mb-4"><h3 className="text-base font-semibold text-slate-900 dark:text-white">Monthly expenditure</h3><p className="mt-1 text-xs text-slate-500">Dated approved expense entries in this session</p></div>
-              {monthlySpend.length ? <div className="h-56"><ResponsiveContainer width="100%" height="100%"><LineChart data={monthlySpend}><CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#94a3b8" opacity={0.22} /><XAxis dataKey="month" tick={{ fontSize: 10 }} axisLine={false} tickLine={false} /><YAxis tick={{ fontSize: 10 }} axisLine={false} tickLine={false} /><Tooltip formatter={(value) => formatCurrency(Number(value))} /><Line type="monotone" dataKey="amount" name="Approved expense" stroke="#be123c" strokeWidth={2.5} dot={{ r: 3, fill: '#be123c' }} activeDot={{ r: 5 }} /></LineChart></ResponsiveContainer></div> : <EmptyState text="No dated approved expense entries yet." />}
+              {monthlySpend.length ? <div className="h-56"><ResponsiveContainer width="100%" height="100%"><LineChart data={monthlySpend}><CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" opacity={0.8} /><XAxis dataKey="month" tick={CHART_TICK_STYLE} axisLine={false} tickLine={false} /><YAxis tick={CHART_TICK_STYLE} axisLine={false} tickLine={false} /><Tooltip formatter={(value) => formatCurrency(Number(value))} contentStyle={CHART_TOOLTIP_CONTENT_STYLE} labelStyle={CHART_TOOLTIP_LABEL_STYLE} itemStyle={CHART_TOOLTIP_ITEM_STYLE} /><Line type="monotone" dataKey="amount" name="Approved expense" stroke="var(--chart-1)" strokeWidth={2.5} dot={{ r: 3, fill: 'var(--chart-1)' }} activeDot={{ r: 5, fill: 'var(--chart-1)' }} /></LineChart></ResponsiveContainer></div> : <EmptyState text="No dated approved expense entries yet." />}
             </section>
-            <section className="rounded-2xl bg-white p-5 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+            <section className="rounded-2xl bg-white p-6 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
               <div className="mb-4"><h3 className="text-base font-semibold text-slate-900 dark:text-white">Management insights</h3><p className="mt-1 text-xs text-slate-500">Current activity across content and campaigns</p></div>
               <div className="grid grid-cols-2 gap-2">
                 <Insight label="Total Reach" value={reachTotal.toLocaleString('en-IN')} />
@@ -672,7 +689,7 @@ export default function MediaManagementSections(props: Props) {
             </section>
           </div>
 
-          <section className="rounded-2xl bg-white p-5 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+          <section className="rounded-2xl bg-white p-6 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
             <div className="mb-4"><h3 className="text-base font-semibold text-slate-900 dark:text-white">Management alerts</h3><p className="mt-1 text-xs text-slate-500">Items that may need follow-up</p></div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
               {utilization >= 80 && <Alert text={`Media campaign budget utilization is ${utilization.toFixed(1)}%.`} danger={utilization >= 100} />}
@@ -705,7 +722,7 @@ export default function MediaManagementSections(props: Props) {
             </div>
           </div>
 
-          <section className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm overflow-x-auto">
+          <section className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-x-auto">
             <div className="p-4 border-b border-slate-100 dark:border-slate-800"><h3 className="text-xs font-bold">Project / Campaign Budget Utilization</h3></div>
             <table className="w-full text-xs">
               <thead className="bg-slate-50 dark:bg-slate-800/60 text-[10px] uppercase text-slate-500"><tr><th className="p-3 text-left">Campaign</th><th className="p-3 text-right">Allocated</th><th className="p-3 text-right">Actual spend</th><th className="p-3 text-right">Remaining</th><th className="p-3">Utilization</th><th className="p-3">Alert</th></tr></thead>
@@ -720,7 +737,7 @@ export default function MediaManagementSections(props: Props) {
             </table>
           </section>
 
-          <section className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+          <section className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
             <h3 className="text-xs font-bold">Category-wise Approved Expenses</h3>
             <p className="text-[10px] text-slate-500 mb-3">Based on expenses approved in this temporary UI preview.</p>
             {expenseByCategory.length ? (
@@ -730,14 +747,14 @@ export default function MediaManagementSections(props: Props) {
                     <Pie data={expenseByCategory} dataKey="value" nameKey="name" outerRadius={90}>
                       {expenseByCategory.map((entry, index) => <Cell key={entry.name} fill={PALETTE[index % PALETTE.length]} />)}
                     </Pie>
-                    <Tooltip formatter={(value) => formatCurrency(Number(value))} />
+                    <Tooltip formatter={(value) => formatCurrency(Number(value))} contentStyle={CHART_TOOLTIP_CONTENT_STYLE} labelStyle={CHART_TOOLTIP_LABEL_STYLE} itemStyle={CHART_TOOLTIP_ITEM_STYLE} />
                   </PieChart>
                 </ResponsiveContainer>
               </div>
             ) : <EmptyState text="No approved expenses to report by category." />}
           </section>
 
-          <section className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm overflow-x-auto">
+          <section className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-x-auto">
             <div className="p-4 border-b border-slate-100 dark:border-slate-800 flex flex-wrap justify-between gap-2 items-center">
               <div><h3 className="text-xs font-bold">Expense Management</h3><p className="text-[10px] text-slate-500">New entries are page-local; approvals are not enabled in this UI-only preview.</p></div>
               <div className="flex flex-wrap gap-2">
@@ -770,10 +787,12 @@ export default function MediaManagementSections(props: Props) {
       {activeTab === 'STRATEGIES' && (
         <div className="space-y-4">
           <div className="flex flex-wrap justify-between items-center gap-2"><div><h2 className="text-sm font-bold text-slate-900 dark:text-white">Media Strategies</h2><p className="text-[10px] text-slate-500">Plan campaign outcomes and compare manually entered targets with actuals.</p></div><button onClick={() => { setEditingStrategyId(null); setShowStrategyForm(true); }} className="px-3 py-2 rounded-xl bg-violet-600 text-white text-xs font-bold flex items-center gap-1"><Plus className="w-3.5 h-3.5" /> New strategy</button></div>
-          {strategies.map((strategy) => {
+          {strategyActiveOnly && <div className="flex flex-wrap items-center gap-2 text-xs"><span className="rounded-full border border-primary/30 bg-primary/10 px-3 py-1 font-medium text-foreground">Showing approved & in progress</span><button type="button" onClick={() => setStrategyActiveOnly(false)} className="rounded px-1 font-semibold text-primary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">Show all</button></div>}
+          {strategyActiveOnly && activeStrategyCount === 0 && <EmptyPanel title="No active strategies" text="No strategy is approved or in progress yet." />}
+          {strategies.filter((strategy) => !strategyActiveOnly || ['APPROVED', 'IN_PROGRESS'].includes(strategy.status)).map((strategy) => {
             const campaign = campaignById(strategy.campaignId);
             const progress = (actual: number, target: number) => target ? Math.min(100, actual / target * 100) : 0;
-            return <article key={strategy.id} className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
+            return <article key={strategy.id} className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
               <div className="flex flex-wrap justify-between gap-3">
                 <div><div className="flex items-center gap-2"><h3 className="text-sm font-bold">{strategy.name}</h3><StatusBadge label={strategy.status} variant={statusVariant(strategy.status)} /></div><p className="text-[10px] text-slate-500 mt-1">{campaign?.title || 'No linked campaign'} · Owner: {employeeById(strategy.ownerId)?.name || currentEmployee.name} · {strategy.startDate} – {strategy.endDate}</p></div>
                 <div className="flex gap-2"><button onClick={() => { setEditingStrategyId(strategy.id); setShowStrategyForm(true); }} className="px-2.5 py-1.5 rounded-lg border text-[10px]">Edit</button>{strategy.status === 'DRAFT' && <button onClick={() => setStrategies((items) => items.filter((item) => item.id !== strategy.id))} className="px-2.5 py-1.5 rounded-lg border text-[10px] text-rose-600">Delete draft</button>}</div>
@@ -795,39 +814,40 @@ export default function MediaManagementSections(props: Props) {
       )}
 
       {activeTab === 'SCHEDULE' && (
-        <div className="space-y-4">
+        <div className="space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div><h2 className="text-sm font-bold text-slate-900 dark:text-white">Media Schedule</h2><p className="text-[10px] text-slate-500">Existing podcast, campaign, event and published-content dates plus local schedule entries.</p></div>
-            <div className="flex gap-2"><div className="flex rounded-xl border bg-white dark:bg-slate-900 p-1">{(['MONTH', 'WEEK', 'AGENDA'] as const).map((view) => <button key={view} onClick={() => setCalendarView(view)} className={`px-2.5 py-1.5 rounded-lg text-[10px] font-bold ${calendarView === view ? 'bg-violet-600 text-white' : 'text-slate-500'}`}>{view === 'MONTH' ? 'Month' : view === 'WEEK' ? 'Week' : 'Agenda'}</button>)}</div><button onClick={() => setShowScheduleForm(true)} className="px-3 py-2 rounded-xl bg-violet-600 text-white text-xs font-bold flex items-center gap-1"><Plus className="w-3.5 h-3.5" /> Add activity</button></div>
+            <div><h2 className="text-xl font-bold text-foreground">Media Schedule</h2><p className="mt-1 text-sm text-muted-foreground">Existing podcast, campaign, event and published-content dates plus local schedule entries.</p></div>
+            <div className="flex gap-2"><div className="flex rounded-xl border border-border bg-card p-1">{(['MONTH', 'WEEK', 'AGENDA'] as const).map((view) => <button key={view} onClick={() => setCalendarView(view)} className={`px-3 py-2 rounded-lg text-sm font-semibold transition-colors ${calendarView === view ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted'}`}>{view === 'MONTH' ? 'Month' : view === 'WEEK' ? 'Week' : 'Agenda'}</button>)}</div><button onClick={() => setShowScheduleForm(true)} className="px-4 py-2.5 rounded-xl bg-primary text-primary-foreground text-sm font-bold flex items-center gap-2"><Plus className="w-4 h-4" /> Add activity</button></div>
           </div>
 
-          <section className="p-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-wrap gap-2">
-            <select value={scheduleEmployeeFilter} onChange={(event) => setScheduleEmployeeFilter(event.target.value)} className="p-2 rounded-lg border text-[10px] bg-transparent"><option>All employees</option>{employees.filter((employee) => employee.department === 'Media').map((employee) => <option key={employee.permanentId} value={employee.permanentId}>{employee.name}</option>)}</select>
-            <select value={schedulePlatformFilter} onChange={(event) => setSchedulePlatformFilter(event.target.value)} className="p-2 rounded-lg border text-[10px] bg-transparent"><option>All platforms</option>{Array.from(new Set(derivedActivities.map((activity) => activity.platform))).filter(Boolean).map((platform) => <option key={platform}>{platform}</option>)}</select>
-            <select value={scheduleTypeFilter} onChange={(event) => setScheduleTypeFilter(event.target.value)} className="p-2 rounded-lg border text-[10px] bg-transparent"><option>All activity types</option>{Array.from(new Set(derivedActivities.map((activity) => activity.type))).filter(Boolean).map((type) => <option key={type}>{type}</option>)}</select>
-            <select value={scheduleStatusFilter} onChange={(event) => setScheduleStatusFilter(event.target.value)} className="p-2 rounded-lg border text-[10px] bg-transparent"><option>All statuses</option>{SCHEDULE_STATUSES.map((status) => <option key={status}>{status}</option>)}</select>
-            <input type="date" aria-label="Schedule from date" value={scheduleFrom} onChange={(event) => setScheduleFrom(event.target.value)} className="p-2 rounded-lg border text-[10px] bg-transparent" />
-            <input type="date" aria-label="Schedule to date" value={scheduleTo} onChange={(event) => setScheduleTo(event.target.value)} className="p-2 rounded-lg border text-[10px] bg-transparent" />
+          {scheduleUpcomingOnly && <div className="flex flex-wrap items-center gap-2 text-xs"><span className="rounded-full border border-primary/30 bg-primary/10 px-3 py-1 font-medium text-foreground">Showing upcoming only</span><button type="button" onClick={() => setScheduleUpcomingOnly(false)} className="rounded px-1 font-semibold text-primary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">Show all</button></div>}
+          <section className="p-6 rounded-2xl bg-card border border-border flex flex-wrap gap-2">
+            <select value={scheduleEmployeeFilter} onChange={(event) => setScheduleEmployeeFilter(event.target.value)} className="schedule-filter-select rounded-lg border border-border bg-background px-3 py-2.5 text-sm"><option>All employees</option>{employees.filter((employee) => employee.department === 'Media').map((employee) => <option key={employee.permanentId} value={employee.permanentId}>{employee.name}</option>)}</select>
+            <select value={schedulePlatformFilter} onChange={(event) => setSchedulePlatformFilter(event.target.value)} className="schedule-filter-select rounded-lg border border-border bg-background px-3 py-2.5 text-sm"><option>All platforms</option>{Array.from(new Set(derivedActivities.map((activity) => activity.platform))).filter(Boolean).map((platform) => <option key={platform}>{platform}</option>)}</select>
+            <select value={scheduleTypeFilter} onChange={(event) => setScheduleTypeFilter(event.target.value)} className="schedule-filter-select rounded-lg border border-border bg-background px-3 py-2.5 text-sm"><option>All activity types</option>{Array.from(new Set(derivedActivities.map((activity) => activity.type))).filter(Boolean).map((type) => <option key={type}>{type}</option>)}</select>
+            <select value={scheduleStatusFilter} onChange={(event) => setScheduleStatusFilter(event.target.value)} className="schedule-filter-select rounded-lg border border-border bg-background px-3 py-2.5 text-sm"><option>All statuses</option>{SCHEDULE_STATUSES.map((status) => <option key={status}>{status}</option>)}</select>
+            <input type="date" aria-label="Schedule from date" value={scheduleFrom} onChange={(event) => setScheduleFrom(event.target.value)} className="rounded-lg border border-border bg-background px-3 py-2.5 text-sm" />
+            <input type="date" aria-label="Schedule to date" value={scheduleTo} onChange={(event) => setScheduleTo(event.target.value)} className="rounded-lg border border-border bg-background px-3 py-2.5 text-sm" />
           </section>
 
           {calendarView === 'AGENDA' ? (
             <ActivityTable activities={filteredActivities} campaigns={mediaCampaigns} employees={employees} onStatusChange={changeActivityStatus} onDelete={(id) => setActivities((items) => items.filter((item) => item.id !== id))} />
           ) : (
-            <section className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+            <section className="p-6 rounded-2xl bg-card border border-border">
               <div className="flex items-center justify-between gap-3 mb-3">
-                <button onClick={() => setCalendarDate(new Date(calendarDate.getFullYear(), calendarDate.getMonth() - 1, 1))} className="px-2.5 py-1.5 rounded-lg border text-xs">Previous</button>
-                <h3 className="text-xs font-bold">{calendarView === 'WEEK' ? `Week of ${dateKey(startOfWeek(calendarDate))}` : calendarDate.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</h3>
-                <button onClick={() => setCalendarDate(new Date(calendarDate.getFullYear(), calendarDate.getMonth() + 1, 1))} className="px-2.5 py-1.5 rounded-lg border text-xs">Next</button>
+                <button onClick={() => setCalendarDate(new Date(calendarDate.getFullYear(), calendarDate.getMonth() - 1, 1))} className="rounded-lg border border-border px-3 py-2 text-sm font-medium hover:bg-muted">Previous</button>
+                <h3 className="text-base font-bold">{calendarView === 'WEEK' ? `Week of ${dateKey(startOfWeek(calendarDate))}` : calendarDate.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</h3>
+                <button onClick={() => setCalendarDate(new Date(calendarDate.getFullYear(), calendarDate.getMonth() + 1, 1))} className="rounded-lg border border-border px-3 py-2 text-sm font-medium hover:bg-muted">Next</button>
               </div>
-              <div className="grid grid-cols-7 border-l border-t border-slate-200 dark:border-slate-700">
-                {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((day) => <div key={day} className="p-2 border-r border-b bg-slate-50 dark:bg-slate-800 text-[10px] font-bold text-center">{day}</div>)}
+              <div className="grid grid-cols-7 border-l border-t border-border">
+                {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((day) => <div key={day} className="border-r border-b border-border bg-muted px-2 py-3 text-sm font-bold text-center">{day}</div>)}
                 {calendarDays.map((date) => {
                   const key = dateKey(date);
                   const inMonth = date.getMonth() === calendarDate.getMonth() || calendarView === 'WEEK';
                   const dayActivities = calendarActivities(key);
-                  return <div key={key} className={`min-h-24 p-1.5 border-r border-b border-slate-200 dark:border-slate-700 ${inMonth ? '' : 'bg-slate-50/70 dark:bg-slate-800/40'}`}>
-                    <span className={`text-[10px] ${key === actualToday ? 'px-1.5 py-0.5 rounded-full bg-violet-600 text-white' : inMonth ? 'text-slate-700 dark:text-slate-200' : 'text-slate-400'}`}>{date.getDate()}</span>
-                    <div className="mt-1 space-y-1">{dayActivities.slice(0, 2).map((activity) => <div key={activity.id} title={activity.title} className="truncate rounded px-1 py-0.5 bg-violet-100 dark:bg-violet-950/50 text-violet-700 dark:text-violet-200 text-[9px]">{activity.title}</div>)}{dayActivities.length > 2 && <span className="text-[9px] text-slate-500">+{dayActivities.length - 2} more</span>}</div>
+                  return <div key={key} className={`min-h-28 border-r border-b border-border p-2 ${inMonth ? '' : 'bg-muted/45'}`}>
+                    <span className={`text-sm font-medium ${key === actualToday ? 'rounded-full bg-primary px-2 py-0.5 text-primary-foreground' : inMonth ? 'text-foreground' : 'text-muted-foreground'}`}>{date.getDate()}</span>
+                    <div className="mt-2 space-y-1.5">{dayActivities.slice(0, 2).map((activity) => <div key={activity.id} title={activity.title} className="truncate rounded-md bg-accent px-1.5 py-1 text-xs font-medium text-accent-foreground">{activity.title}</div>)}{dayActivities.length > 2 && <span className="text-xs text-muted-foreground">+{dayActivities.length - 2} more</span>}</div>
                   </div>;
                 })}
               </div>
@@ -840,10 +860,10 @@ export default function MediaManagementSections(props: Props) {
             <Metric label="Completed / published" value={derivedActivities.filter((activity) => ['COMPLETED', 'PUBLISHED'].includes(activity.status)).length.toLocaleString('en-IN')} helper="From existing content records" icon={CheckCircle2} tone="emerald" />
           </div>
 
-          <section className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+          <section className="p-6 rounded-2xl bg-card border border-border">
             <h3 className="text-xs font-bold mb-3">Schedule Reminders</h3>
             {[...overdueActivities, ...upcomingActivities].slice(0, 6).length ? (
-              <div className="divide-y divide-slate-100 dark:divide-slate-800">
+              <div className="divide-y divide-border">
                 {[...overdueActivities, ...upcomingActivities].slice(0, 6).map((activity) => (
                   <div key={activity.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-xs">
                     <div><p className="font-semibold">{activity.title}</p><p className="text-[10px] text-slate-500">{activity.type} · {activity.startAt.replace('T', ' ')}</p></div>
@@ -1013,7 +1033,7 @@ function ActivityTable({ activities, campaigns, employees, onStatusChange, onDel
 }) {
   const campaignName = (id: string) => campaigns.find((campaign) => campaign.id === id)?.title || '—';
   const employeeName = (id: string) => employees.find((employee) => employee.permanentId === id)?.name || '—';
-  return <section className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm overflow-x-auto">
+  return <section className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-x-auto">
     <table className="w-full min-w-[780px] text-xs">
       <thead className="bg-slate-50 dark:bg-slate-800/60 text-[10px] uppercase text-slate-500"><tr><th className="p-3 text-left">Activity</th><th className="p-3">Type / platform</th><th className="p-3">Campaign / owner</th><th className="p-3">Date</th><th className="p-3">Status</th><th className="p-3">Update</th><th className="p-3">Action</th></tr></thead>
       <tbody className="divide-y divide-slate-100 dark:divide-slate-800">

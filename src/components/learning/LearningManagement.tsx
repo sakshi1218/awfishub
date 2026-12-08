@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import React, { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import {
   ArrowDown,
@@ -27,7 +27,6 @@ import {
   Plus,
   Search,
   SlidersHorizontal,
-  Sparkles,
   Target,
   Users,
   X,
@@ -146,18 +145,18 @@ const pageDetails: Record<string, { title: string; description: string }> = {
 
 const statusStyles: Record<string, string> = {
   Active: 'bg-emerald-50 text-emerald-700 ring-emerald-600/15 dark:bg-emerald-950/40 dark:text-emerald-300',
-  Upcoming: 'bg-blue-50 text-blue-700 ring-blue-600/15 dark:bg-blue-950/40 dark:text-blue-300',
-  Completed: 'bg-slate-100 text-slate-600 ring-slate-500/15 dark:bg-slate-800 dark:text-slate-300',
+  Upcoming: 'bg-blue-50 text-primary ring-blue-600/15 dark:bg-blue-950/40 dark:text-blue-300',
+  Completed: 'bg-slate-100 text-slate-600 ring-slate-500/15 dark:bg-muted dark:text-slate-300',
   'At risk': 'bg-amber-50 text-amber-700 ring-amber-600/15 dark:bg-amber-950/40 dark:text-amber-300',
-  Draft: 'bg-slate-100 text-slate-600 ring-slate-500/15 dark:bg-slate-800 dark:text-slate-300',
-  Scheduled: 'bg-blue-50 text-blue-700 ring-blue-600/15 dark:bg-blue-950/40 dark:text-blue-300',
-  Reviewing: 'bg-violet-50 text-violet-700 ring-violet-600/15 dark:bg-violet-950/40 dark:text-violet-300',
+  Draft: 'bg-slate-100 text-slate-600 ring-slate-500/15 dark:bg-muted dark:text-slate-300',
+  Scheduled: 'bg-blue-50 text-primary ring-blue-600/15 dark:bg-blue-950/40 dark:text-blue-300',
+  Reviewing: 'bg-violet-50 text-primary ring-violet-600/15 dark:bg-violet-950/40 dark:text-primary',
   Available: 'bg-emerald-50 text-emerald-700 ring-emerald-600/15 dark:bg-emerald-950/40 dark:text-emerald-300',
-  Assigned: 'bg-violet-50 text-violet-700 ring-violet-600/15 dark:bg-violet-950/40 dark:text-violet-300',
+  Assigned: 'bg-accent text-primary ring-primary/15 dark:bg-accent dark:text-primary',
   Present: 'bg-emerald-50 text-emerald-700 ring-emerald-600/15 dark:bg-emerald-950/40 dark:text-emerald-300',
   Absent: 'bg-rose-50 text-rose-700 ring-rose-600/15 dark:bg-rose-950/40 dark:text-rose-300',
-  Applied: 'bg-slate-100 text-slate-600 ring-slate-500/15 dark:bg-slate-800 dark:text-slate-300',
-  'In progress': 'bg-blue-50 text-blue-700 ring-blue-600/15 dark:bg-blue-950/40 dark:text-blue-300',
+  Applied: 'bg-slate-100 text-slate-600 ring-slate-500/15 dark:bg-muted dark:text-slate-300',
+  'In progress': 'bg-blue-50 text-primary ring-blue-600/15 dark:bg-blue-950/40 dark:text-blue-300',
   'Offer received': 'bg-emerald-50 text-emerald-700 ring-emerald-600/15 dark:bg-emerald-950/40 dark:text-emerald-300',
   'Not selected': 'bg-rose-50 text-rose-700 ring-rose-600/15 dark:bg-rose-950/40 dark:text-rose-300',
   Cleared: 'bg-emerald-50 text-emerald-700 ring-emerald-600/15 dark:bg-emerald-950/40 dark:text-emerald-300',
@@ -165,29 +164,20 @@ const statusStyles: Record<string, string> = {
 };
 
 const buttonClass =
-  'inline-flex items-center justify-center gap-2 rounded-xl bg-violet-600 px-3.5 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-violet-700 disabled:cursor-not-allowed disabled:opacity-50';
+  'inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-3.5 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50';
 const secondaryButtonClass =
-  'inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800';
+  'inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-card dark:text-slate-200 dark:hover:bg-slate-800';
 const inputClass =
-  'w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-violet-400 focus:ring-2 focus:ring-violet-100 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:ring-violet-950';
+  'w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none transition placeholder:text-slate-500 focus:border-violet-400 focus:ring-2 focus:ring-violet-100 dark:border-slate-700 dark:bg-card dark:text-slate-100 dark:placeholder:text-slate-400 dark:focus:ring-violet-950';
 
 function StatusBadge({ value }: { value: string }) {
   return (
     <span
-      className={`inline-flex items-center rounded-full px-2.5 py-1 text-[10px] font-semibold ring-1 ring-inset ${
+      className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset ${
         statusStyles[value] ?? statusStyles.Draft
       }`}
     >
       {value}
-    </span>
-  );
-}
-
-function DemoLabel() {
-  return (
-    <span className="inline-flex items-center gap-1.5 rounded-full border border-violet-200 bg-white/80 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.1em] text-violet-700 dark:border-violet-800 dark:bg-slate-900/80 dark:text-violet-300">
-      <Sparkles className="h-3 w-3" />
-      Demo data · UI prototype
     </span>
   );
 }
@@ -206,9 +196,9 @@ function LmsShell({
   children: ReactNode;
 }) {
   return (
-    <div className="space-y-6">
-      <header className="flex flex-col gap-4 rounded-2xl border border-purple-200/80 bg-white p-5 shadow-sm dark:border-purple-900/50 dark:bg-[#130d26] sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-start gap-3"><div className="shrink-0 rounded-xl bg-violet-100 p-2.5 text-violet-700 dark:bg-violet-950/50 dark:text-violet-300"><BookOpen className="h-5 w-5" /></div><div><h1 className="text-lg font-black tracking-tight text-slate-900 dark:text-white lg:text-xl">{title}</h1><p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{description}</p></div></div><div className="flex flex-wrap items-center gap-2">{showBack && <Link href="/departments" className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 hover:border-violet-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"><ArrowLeft className="h-4 w-4" /> Back</Link>}{action}</div>
+    <div className="learning-workspace space-y-6">
+      <header className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-start gap-3"><div className="shrink-0 rounded-xl bg-accent p-2.5 text-primary"><BookOpen className="h-5 w-5" /></div><div><h1 className="text-lg font-black tracking-tight text-slate-900 dark:text-white lg:text-xl">{title}</h1><p className="mt-0.5 text-sm text-slate-700 dark:text-slate-300">{description}</p></div></div><div className="flex flex-wrap items-center gap-2">{showBack && <Link href="/departments" className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-700 hover:border-violet-300 dark:border-slate-700 dark:bg-card dark:text-slate-200"><ArrowLeft className="h-4 w-4" /> Back</Link>}{action}</div>
       </header>
       {children}
     </div>
@@ -233,24 +223,24 @@ function MetricCard({
   compact?: boolean;
 }) {
   const tones = {
-    violet: 'bg-violet-50 text-violet-700 dark:bg-violet-950/50 dark:text-violet-300',
-    blue: 'bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300',
+    violet: 'bg-violet-50 text-primary dark:bg-violet-950/50 dark:text-primary',
+    blue: 'bg-blue-50 text-primary dark:bg-blue-950/50 dark:text-blue-300',
     emerald: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300',
     amber: 'bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300',
   };
 
   const card = (
-    <div className={`flex h-full ${compact ? 'min-h-[156px] p-4' : 'min-h-[132px] p-3 sm:p-4'} flex-col rounded-xl border border-slate-200 bg-white transition dark:border-slate-800 dark:bg-slate-900 ${href ? 'cursor-pointer hover:border-violet-300 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500' : ''}`}>
+    <div className={`flex h-full ${compact ? 'min-h-[156px] p-4' : 'min-h-[132px] p-3 sm:p-4'} flex-col rounded-xl border border-slate-200 bg-white transition dark:border-slate-800 dark:bg-card ${href ? 'cursor-pointer hover:border-violet-300 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500' : ''}`}>
       <div className={`flex items-start justify-between gap-3 ${compact ? 'min-h-[64px]' : 'min-h-[58px]'}`}>
         <div>
-          <p className={`${compact ? 'min-h-0' : 'min-h-[32px]'} text-xs font-medium leading-4 text-slate-500 dark:text-slate-400`}>{label}</p>
+          <p className={`${compact ? 'min-h-0' : 'min-h-[32px]'} text-sm font-medium leading-5 text-slate-700 dark:text-slate-300`}>{label}</p>
           <p className={`${compact ? 'mt-3 text-2xl' : 'mt-1 text-xl'} font-bold tracking-tight text-slate-950 dark:text-white`}>{value}</p>
         </div>
         <span className={`flex shrink-0 items-center justify-center rounded-lg ${compact ? 'h-10 w-10' : 'h-8 w-8'} ${tones[tone]}`}>
           <Icon className="h-4 w-4" />
         </span>
       </div>
-      <p className="mt-auto truncate pt-3 text-[11px] text-slate-500 dark:text-slate-400">{detail}</p>
+      <p className="mt-auto truncate pt-3 text-xs text-slate-700 dark:text-slate-300">{detail}</p>
     </div>
   );
 
@@ -264,26 +254,26 @@ function MetricSummary({
 }) {
   const gridColumns = items.length === 3
     ? 'grid-cols-1 sm:grid-cols-3'
-    : 'grid-cols-2 sm:grid-cols-4 xl:grid-cols-8';
+    : 'grid-cols-2 lg:grid-cols-4';
   const tones = {
-    violet: 'text-violet-600',
-    blue: 'text-blue-600',
+    violet: 'text-primary',
+    blue: 'text-primary',
     emerald: 'text-emerald-600',
     amber: 'text-amber-600',
   };
 
   return (
-    <section className="rounded-xl border border-slate-200 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900" aria-label="Summary">
-      <div className={`grid ${gridColumns} gap-1 xl:divide-x xl:divide-slate-200 dark:xl:divide-slate-800`}>
+    <section className="rounded-xl border border-border bg-card px-4 py-3" aria-label="Summary">
+      <div className={`grid ${gridColumns} gap-2`}>
         {items.map(({ label, value, icon: Icon, tone = 'violet', href }) => (
-          <div key={label} className="min-w-0 xl:px-3">
-            {href ? <Link href={href} className="flex min-w-0 items-center gap-2 rounded-lg px-1 py-1 transition hover:bg-slate-50 dark:hover:bg-slate-800/60">
+          <div key={label} className="min-w-0 2xl:px-3">
+            {href ? <Link href={href} className="flex min-h-16 min-w-0 items-center gap-2 rounded-lg border border-border/70 bg-background px-3 py-2 transition-colors hover:bg-muted">
               <Icon className={`h-4 w-4 shrink-0 ${tones[tone]}`} aria-hidden="true" />
-              <span className="min-w-0 flex-1 break-words text-xs leading-4 text-slate-500 dark:text-slate-400">{label}</span>
-              <strong className="shrink-0 text-lg text-slate-950 dark:text-white">{value}</strong>
-            </Link> : <div className="flex items-center gap-2.5 px-1 py-1">
+              <span className="min-w-0 flex-1 text-sm leading-5 text-slate-700 [overflow-wrap:anywhere] dark:text-slate-300">{label}</span>
+              <strong className="shrink-0 pl-1 text-lg text-slate-950 dark:text-white">{value}</strong>
+            </Link> : <div className="flex min-h-16 items-center gap-2.5 rounded-lg border border-border/70 bg-background px-3 py-2">
             <Icon className={`h-4 w-4 shrink-0 ${tones[tone]}`} aria-hidden="true" />
-            <span className="min-w-0 flex-1 break-words text-xs leading-4 text-slate-500 dark:text-slate-400">{label}</span>
+            <span className="min-w-0 flex-1 text-sm leading-5 text-slate-700 [overflow-wrap:anywhere] dark:text-slate-300">{label}</span>
             <strong className="ml-auto shrink-0 text-lg text-slate-950 dark:text-white">{value}</strong>
             </div>}
           </div>
@@ -307,11 +297,11 @@ function Panel({
   className?: string;
 }) {
   return (
-    <section className={`rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900 ${className}`}>
-      <div className="flex flex-col justify-between gap-3 border-b border-slate-100 px-4 py-4 dark:border-slate-800 sm:flex-row sm:items-center sm:px-5">
+    <section className={`rounded-2xl border border-border bg-card shadow-sm ${className}`}>
+      <div className="flex flex-col justify-between gap-3 border-b border-border px-4 py-4 sm:flex-row sm:items-center sm:px-5">
         <div>
-          <h2 className="text-sm font-bold text-slate-900 dark:text-white">{title}</h2>
-          {subtitle && <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">{subtitle}</p>}
+          <h2 className="text-base font-bold text-slate-900 dark:text-white">{title}</h2>
+          {subtitle && <p className="mt-1 text-sm text-slate-700 dark:text-slate-300">{subtitle}</p>}
         </div>
         {action}
       </div>
@@ -322,12 +312,12 @@ function Panel({
 
 function EmptyState({ title, description }: { title: string; description: string }) {
   return (
-    <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-5 py-12 text-center dark:border-slate-700 dark:bg-slate-900">
-      <span className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-violet-50 text-violet-600 dark:bg-violet-950/50 dark:text-violet-300">
+    <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-5 py-12 text-center dark:border-slate-700 dark:bg-card">
+      <span className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-violet-50 text-primary dark:bg-violet-950/50 dark:text-primary">
         <CircleHelp className="h-5 w-5" />
       </span>
       <h2 className="mt-3 text-sm font-semibold text-slate-900 dark:text-white">{title}</h2>
-      <p className="mx-auto mt-1 max-w-md text-xs leading-5 text-slate-500 dark:text-slate-400">{description}</p>
+      <p className="mx-auto mt-1 max-w-md text-sm leading-5 text-slate-700 dark:text-slate-300">{description}</p>
     </div>
   );
 }
@@ -370,10 +360,10 @@ function DemoDialog({
     <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm" role="presentation" onMouseDown={(event) => {
       if (event.target === event.currentTarget) onClose();
     }}>
-      <section role="dialog" aria-modal="true" aria-labelledby="learning-dialog-title" className={`max-h-[90vh] w-full ${className} overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900`}>
+      <section role="dialog" aria-modal="true" aria-labelledby="learning-dialog-title" className={`max-h-[90vh] w-full ${className} overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-card`}>
         <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4 dark:border-slate-800">
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-violet-600 dark:text-violet-300">Temporary prototype action</p>
+            <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-primary dark:text-primary">Temporary prototype action</p>
             <h2 id="learning-dialog-title" className="mt-1 text-base font-bold text-slate-900 dark:text-white">{title}</h2>
           </div>
           <button type="button" onClick={onClose} aria-label="Close dialog" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800">
@@ -396,7 +386,7 @@ function formatPlacementDate(value: string) {
 
 function PlacementApplicationCard({ application }: { application: LearningPlacementApplication }) {
   return (
-    <article className="rounded-lg bg-slate-50 p-3 dark:bg-slate-800/50 sm:p-4">
+    <article className="rounded-lg bg-slate-50 p-3 dark:bg-muted/50 sm:p-4">
       <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-start">
         <div>
           <h4 className="text-xs font-bold text-slate-900 dark:text-white">{application.company}</h4>
@@ -461,7 +451,7 @@ function StudentRecordDialog({
   return (
     <DemoDialog title={`${student.name} · Student record`} onClose={onClose} className="max-w-3xl">
       <div className="space-y-5">
-        <section className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-800/50">
+        <section className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-muted/50">
           <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
             <div>
               <p className="text-sm font-bold text-slate-900 dark:text-white">{student.name}</p>
@@ -490,7 +480,7 @@ function StudentRecordDialog({
                 <span className="font-bold text-slate-700 dark:text-slate-200">{student.attendance}%</span>
               </div>
               <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
-                <div className="h-full rounded-full bg-blue-600" style={{ width: `${student.attendance}%` }} />
+                <div className="h-full rounded-full bg-primary" style={{ width: `${student.attendance}%` }} />
               </div>
             </div>
           </div>
@@ -520,6 +510,7 @@ function StudentRecordDialog({
 }
 
 function LearningManagement({ pathname }: { pathname: string }) {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const routeProvider = searchParams.get('provider');
   const routeProgramme = searchParams.get('programme');
@@ -834,6 +825,7 @@ function LearningManagement({ pathname }: { pathname: string }) {
           tabs={lmsDashboardTabs}
           value={activeLmsTab}
           onChange={setActiveLmsTab}
+          size="default"
         >
           <span className="sr-only">Use the tabs to switch between LMS workspaces.</span>
         </DashboardTabs>
@@ -841,22 +833,22 @@ function LearningManagement({ pathname }: { pathname: string }) {
         {activeLmsTab === 'overview' && <>
         <MetricSummary items={[{ label: 'Programmes', value: courseCatalogue.length, icon: BookOpen, href: '/learning/programmes' }, { label: 'Courses', value: allCourses.length, icon: BookOpen, href: '/learning/courses' }, { label: 'Active batches', value: activeCount, icon: CalendarDays, tone: 'blue', href: '/learning/batches' }, { label: 'Students', value: students.length, icon: Users, tone: 'emerald', href: '/learning/students' }, { label: 'Faculty', value: faculty.length, icon: Users, href: '/learning/faculty' }, { label: 'Avg. attendance', value: `${averageAttendance}%`, icon: CheckCircle2, tone: 'blue', href: '/learning/attendance' }, { label: 'Avg. progress', value: `${averageProgress}%`, icon: Target, tone: 'amber', href: '/learning/progress' }, { label: 'Placements', value: offersReceived, icon: GraduationCap, tone: 'emerald', href: '/learning/completion-reports' }]} />
 
-        <div className="grid gap-5 xl:grid-cols-[1.35fr_0.65fr]">
+        <div className="grid gap-4 xl:grid-cols-[1.35fr_0.65fr]">
           <Panel title="Enrollment trend" subtitle="Learners added across the last six months">
             <div className="h-64 p-4 sm:p-5">
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={demoEnrollmentTrend} margin={{ left: -18, right: 8, top: 8, bottom: 0 }}>
                   <defs>
                     <linearGradient id="lmsEnrollmentFill" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#7c3aed" stopOpacity={0.22} />
-                      <stop offset="100%" stopColor="#7c3aed" stopOpacity={0.02} />
+                      <stop offset="0%" stopColor="var(--primary)" stopOpacity={0.14} />
+                      <stop offset="100%" stopColor="var(--primary)" stopOpacity={0.01} />
                     </linearGradient>
                   </defs>
-                  <CartesianGrid stroke="#e2e8f0" strokeDasharray="4 4" vertical={false} />
-                  <XAxis dataKey="month" tickLine={false} axisLine={false} tick={{ fontSize: 10, fill: '#64748b' }} />
-                  <YAxis allowDecimals={false} tickLine={false} axisLine={false} tick={{ fontSize: 10, fill: '#64748b' }} />
-                  <Tooltip contentStyle={{ borderRadius: 10, borderColor: '#e2e8f0', fontSize: 12 }} />
-                  <Area type="monotone" dataKey="students" name="Learners" stroke="#7c3aed" strokeWidth={2} fill="url(#lmsEnrollmentFill)" />
+                  <CartesianGrid stroke="var(--border)" vertical={false} />
+                  <XAxis dataKey="month" tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: 'var(--muted-foreground)' }} />
+                  <YAxis allowDecimals={false} tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: 'var(--muted-foreground)' }} />
+                  <Tooltip contentStyle={{ borderRadius: 10, borderColor: 'var(--border)', background: 'var(--card)', color: 'var(--foreground)', fontSize: 12 }} />
+                  <Area type="monotone" dataKey="students" name="Learners" stroke="var(--primary)" strokeWidth={2} fill="url(#lmsEnrollmentFill)" />
                 </AreaChart>
               </ResponsiveContainer>
             </div>
@@ -867,7 +859,7 @@ function LearningManagement({ pathname }: { pathname: string }) {
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart>
                     <Pie data={demoLearningOutcomes} dataKey="value" nameKey="label" innerRadius={38} outerRadius={58} paddingAngle={3} strokeWidth={0}>
-                      {['#7c3aed', '#f59e0b', '#10b981'].map((fill) => <Cell key={fill} fill={fill} />)}
+                      {['var(--primary)', '#b7791f', 'var(--muted-foreground)'].map((fill) => <Cell key={fill} fill={fill} />)}
                     </Pie>
                     <Tooltip contentStyle={{ borderRadius: 10, borderColor: '#e2e8f0', fontSize: 12 }} />
                   </PieChart>
@@ -875,8 +867,8 @@ function LearningManagement({ pathname }: { pathname: string }) {
               </div>
               <div className="min-w-0 space-y-3">
                 {demoLearningOutcomes.map((outcome, index) => (
-                  <div key={outcome.label} className="flex items-center justify-between gap-4 text-xs">
-                    <span className="flex min-w-0 items-center gap-2 text-slate-600 dark:text-slate-300"><span className={`h-2 w-2 shrink-0 rounded-full ${['bg-violet-600', 'bg-amber-500', 'bg-emerald-500'][index]}`} />{outcome.label}</span>
+                  <div key={outcome.label} className="flex items-center justify-between gap-4 text-sm">
+                    <span className="flex min-w-0 items-center gap-2 text-slate-700 dark:text-slate-300"><span className={`h-2 w-2 shrink-0 rounded-full ${['bg-violet-600', 'bg-amber-500', 'bg-emerald-500'][index]}`} />{outcome.label}</span>
                     <strong className="text-slate-900 dark:text-white">{outcome.value}%</strong>
                   </div>
                 ))}
@@ -929,12 +921,12 @@ function LearningManagement({ pathname }: { pathname: string }) {
                     <span className="min-w-0 flex-1">
                       <span className="flex items-start justify-between gap-2">
                         <span className="min-w-0">
-                          <span className="block text-[10px] font-bold uppercase tracking-wide text-violet-700 dark:text-violet-300">{course.provider}</span>
-                          <span className="mt-1 block text-xs font-bold leading-5 text-slate-900 dark:text-white">{course.course}</span>
+                          <span className="block text-xs font-bold uppercase tracking-wide text-violet-700 dark:text-violet-300">{course.provider}</span>
+                          <span className="mt-1 block text-sm font-bold leading-5 text-slate-900 dark:text-white">{course.course}</span>
                         </span>
                         <ArrowUpRight className="mt-0.5 h-4 w-4 shrink-0 text-slate-400 transition group-hover:text-violet-600 dark:group-hover:text-violet-300" aria-hidden="true" />
                       </span>
-                      <span className="mt-2 flex flex-wrap gap-x-2 gap-y-1 text-[10px] text-slate-500 dark:text-slate-400">
+                      <span className="mt-2 flex flex-wrap gap-x-2 gap-y-1 text-xs text-slate-700 dark:text-slate-300">
                         <span>{course.batchCount} {course.batchCount === 1 ? 'batch' : 'batches'}</span>
                         <span aria-hidden="true">·</span>
                         <span>{course.learnerCount} {course.learnerCount === 1 ? 'learner' : 'learners'}</span>
@@ -945,10 +937,10 @@ function LearningManagement({ pathname }: { pathname: string }) {
                   </span>
                   <span className="mt-auto block pt-5">
                     <span className="flex items-end justify-between gap-3">
-                      <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400">Revenue generated (est.)</span>
+                      <span className="text-xs font-medium text-slate-700 dark:text-slate-300">Revenue generated (est.)</span>
                       <strong className="text-sm font-extrabold tracking-tight text-slate-900 dark:text-white">₹{course.generatedRevenue.toLocaleString('en-IN')}</strong>
                     </span>
-                    <span className="mt-2 flex items-center justify-between gap-3 text-[10px] text-slate-500 dark:text-slate-400">
+                    <span className="mt-2 flex items-center justify-between gap-3 text-xs text-slate-700 dark:text-slate-300">
                       <span>Expected ₹{course.expectedRevenue.toLocaleString('en-IN')}</span>
                       <span>{revenueRate}% of expected</span>
                     </span>
@@ -960,7 +952,7 @@ function LearningManagement({ pathname }: { pathname: string }) {
               );
             })}
           </div>
-          <p className="px-4 pb-4 text-[10px] text-slate-500 dark:text-slate-400 sm:px-5">
+          <p className="px-4 pb-4 text-xs text-slate-700 dark:text-slate-300 sm:px-5">
             Demo estimate: completed learners count at 100% of the fee, active or at-risk learners at 50%, and upcoming learners at 0%.
           </p>
         </Panel>
@@ -976,8 +968,8 @@ function LearningManagement({ pathname }: { pathname: string }) {
               const Icon = item.icon;
               const content = (
                 <>
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-violet-50 text-violet-700 dark:bg-violet-950/50 dark:text-violet-300"><Icon className="h-4 w-4" /></span>
-                  <span className="min-w-0"><span className="block text-xs font-bold text-slate-900 dark:text-white">{item.title}</span><span className="mt-1 block text-[10px] leading-4 text-slate-500 dark:text-slate-400">{item.detail}</span></span>
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent text-primary"><Icon className="h-4 w-4" /></span>
+                  <span className="min-w-0"><span className="block text-sm font-bold text-slate-900 dark:text-white">{item.title}</span><span className="mt-1 block text-xs leading-5 text-slate-700 dark:text-slate-300">{item.detail}</span></span>
                   <ArrowRight className="ml-auto h-4 w-4 shrink-0 text-slate-400" />
                 </>
               );
@@ -987,7 +979,7 @@ function LearningManagement({ pathname }: { pathname: string }) {
         </Panel>
 
         <div className="grid gap-5 xl:grid-cols-[1.4fr_0.6fr]">
-          <Panel title="Current batches" subtitle="Continue work with the latest cohorts" action={<Link className="text-xs font-semibold text-violet-700 hover:text-violet-900 dark:text-violet-300" href="/learning/batches">View all batches <ArrowRight className="ml-1 inline h-3.5 w-3.5" /></Link>}>
+          <Panel title="Current batches" subtitle="Continue work with the latest cohorts" action={<Link className="text-xs font-semibold text-primary hover:text-violet-900 dark:text-primary" href="/learning/batches">View all batches <ArrowRight className="ml-1 inline h-3.5 w-3.5" /></Link>}>
             <div className="grid gap-3 p-4 sm:grid-cols-2">
               {batches.map((batch) => {
                 const batchStudents = students.filter((student) => student.batchId === batch.id);
@@ -995,9 +987,9 @@ function LearningManagement({ pathname }: { pathname: string }) {
                 const batchFaculty = faculty.find((member) => member.id === batch.facultyId);
                 return (
                   <Link key={batch.id} href={`/learning/batches/${batch.id}`} className="rounded-xl border border-slate-200 p-4 transition hover:border-violet-300 hover:shadow-sm dark:border-slate-800 dark:hover:border-violet-800">
-                    <div className="flex items-start justify-between gap-3"><span className="min-w-0"><span className="block text-[10px] font-bold uppercase tracking-wide text-violet-700 dark:text-violet-300">{batch.id}</span><span className="mt-1 block text-sm font-bold leading-5 text-slate-900 dark:text-white">{batch.name}</span></span><StatusBadge value={batch.status} /></div>
-                    <p className="mt-2 line-clamp-2 text-[11px] leading-5 text-slate-500 dark:text-slate-400">{batch.course}</p>
-                    <div className="mt-4 grid grid-cols-2 gap-3 text-[10px]"><span className="text-slate-500">Learners<strong className="mt-1 block text-xs text-slate-800 dark:text-slate-200">{batchStudents.length} / {batch.capacity}</strong></span><span className="text-slate-500">Progress<strong className="mt-1 block text-xs text-slate-800 dark:text-slate-200">{batchAverage}%</strong></span><span className="col-span-2 text-slate-500">Faculty<strong className="mt-1 block truncate text-xs text-slate-800 dark:text-slate-200">{batchFaculty?.name ?? 'Unassigned'}</strong></span></div>
+                    <div className="flex items-start justify-between gap-3"><span className="min-w-0"><span className="block text-xs font-bold uppercase tracking-wide text-primary dark:text-primary">{batch.id}</span><span className="mt-1 block text-sm font-bold leading-5 text-slate-900 dark:text-white">{batch.name}</span></span><StatusBadge value={batch.status} /></div>
+                    <p className="mt-2 line-clamp-2 text-sm leading-5 text-slate-700 dark:text-slate-300">{batch.course}</p>
+                    <div className="mt-4 grid grid-cols-2 gap-3 text-xs text-slate-700 dark:text-slate-300"><span>Learners<strong className="mt-1 block text-sm text-slate-900 dark:text-slate-100">{batchStudents.length} / {batch.capacity}</strong></span><span>Progress<strong className="mt-1 block text-sm text-slate-900 dark:text-slate-100">{batchAverage}%</strong></span><span className="col-span-2">Faculty<strong className="mt-1 block truncate text-sm text-slate-900 dark:text-slate-100">{batchFaculty?.name ?? 'Unassigned'}</strong></span></div>
                   </Link>
                 );
               })}
@@ -1008,18 +1000,18 @@ function LearningManagement({ pathname }: { pathname: string }) {
             <div className="divide-y divide-slate-100 dark:divide-slate-800">
               <Link href="/learning/students" className="flex items-center gap-3 px-5 py-4 hover:bg-slate-50 dark:hover:bg-slate-800/50"><span className="flex h-9 w-9 items-center justify-center rounded-lg bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300"><Target className="h-4 w-4" /></span><span className="min-w-0"><span className="block text-xs font-semibold text-slate-900 dark:text-white">{atRiskCount} students at risk</span><span className="mt-1 block text-[10px] text-slate-500">Review progress and attendance</span></span><ArrowRight className="ml-auto h-4 w-4 text-slate-400" /></Link>
               <Link href="/learning/attendance" className="flex items-center gap-3 px-5 py-4 hover:bg-slate-50 dark:hover:bg-slate-800/50"><span className="flex h-9 w-9 items-center justify-center rounded-lg bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300"><Clock3 className="h-4 w-4" /></span><span className="min-w-0"><span className="block text-xs font-semibold text-slate-900 dark:text-white">{lowAttendanceCount} low-attendance students</span><span className="mt-1 block text-[10px] text-slate-500">Attendance is below 80%</span></span><ArrowRight className="ml-auto h-4 w-4 text-slate-400" /></Link>
-              <Link href="/learning/assessments" className="flex items-center gap-3 px-5 py-4 hover:bg-slate-50 dark:hover:bg-slate-800/50"><span className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300"><ClipboardCheck className="h-4 w-4" /></span><span className="min-w-0"><span className="block text-xs font-semibold text-slate-900 dark:text-white">{dueAssessments.length} assessments pending</span><span className="mt-1 block text-[10px] text-slate-500">Scheduled or awaiting review</span></span><ArrowRight className="ml-auto h-4 w-4 text-slate-400" /></Link>
+              <Link href="/learning/assessments" className="flex items-center gap-3 px-5 py-4 hover:bg-slate-50 dark:hover:bg-slate-800/50"><span className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-50 text-primary dark:bg-blue-950/40 dark:text-blue-300"><ClipboardCheck className="h-4 w-4" /></span><span className="min-w-0"><span className="block text-xs font-semibold text-slate-900 dark:text-white">{dueAssessments.length} assessments pending</span><span className="mt-1 block text-[10px] text-slate-500">Scheduled or awaiting review</span></span><ArrowRight className="ml-auto h-4 w-4 text-slate-400" /></Link>
               <Link href="/learning/batches/LMS-101" className="flex items-center gap-3 px-5 py-4 hover:bg-slate-50 dark:hover:bg-slate-800/50"><span className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300"><GraduationCap className="h-4 w-4" /></span><span className="min-w-0"><span className="block text-xs font-semibold text-slate-900 dark:text-white">{placementInProgress} placement applications</span><span className="mt-1 block text-[10px] text-slate-500">Review upcoming interview rounds</span></span><ArrowRight className="ml-auto h-4 w-4 text-slate-400" /></Link>
             </div>
           </Panel>
         </div>
 
         <div className="grid gap-5 xl:grid-cols-[1.4fr_0.6fr]">
-          <Panel title="Course catalogue" subtitle="Popular courses and programme availability" action={<Link className="text-xs font-semibold text-violet-700 hover:text-violet-900 dark:text-violet-300" href="/learning/courses">View all courses <ArrowRight className="ml-1 inline h-3.5 w-3.5" /></Link>}>
+          <Panel title="Course catalogue" subtitle="Popular courses and programme availability" action={<Link className="text-xs font-semibold text-primary hover:text-violet-900 dark:text-primary" href="/learning/courses">View all courses <ArrowRight className="ml-1 inline h-3.5 w-3.5" /></Link>}>
             <div className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-3">
               {allCourses.slice(0, 6).map((course) => {
                 const relatedBatch = batches.find((batch) => batch.courseSlug === course.slug);
-                return <Link key={course.slug} href={`/learning/courses/${course.slug}`} className="rounded-xl border border-slate-200 p-4 transition hover:border-violet-300 hover:bg-violet-50/30 dark:border-slate-800 dark:hover:border-violet-800 dark:hover:bg-violet-950/20"><span className="block text-[10px] font-bold uppercase tracking-wide text-violet-700 dark:text-violet-300">{course.provider}</span><span className="mt-2 block text-xs font-bold leading-5 text-slate-900 dark:text-white">{course.course}</span><span className="mt-3 block text-[10px] text-slate-500">{relatedBatch ? `${relatedBatch.id} · ${relatedBatch.status} batch` : 'No active demo batch'}</span></Link>;
+                return <Link key={course.slug} href={`/learning/courses/${course.slug}`} className="rounded-xl border border-slate-200 p-4 transition hover:border-violet-300 hover:bg-violet-50/30 dark:border-slate-800 dark:hover:border-violet-800 dark:hover:bg-violet-950/20"><span className="block text-[10px] font-bold uppercase tracking-wide text-primary dark:text-primary">{course.provider}</span><span className="mt-2 block text-xs font-bold leading-5 text-slate-900 dark:text-white">{course.course}</span><span className="mt-3 block text-[10px] text-slate-500">{relatedBatch ? `${relatedBatch.id} · ${relatedBatch.status} batch` : 'No active demo batch'}</span></Link>;
               })}
             </div>
           </Panel>
@@ -1029,7 +1021,7 @@ function LearningManagement({ pathname }: { pathname: string }) {
                 { title: 'Courses', detail: 'Browse catalogue and course details', href: '/learning/courses', icon: BookOpen },
                 { title: 'Batches', detail: 'Students, faculty, attendance, progress', href: '/learning/batches', icon: CalendarDays },
                 { title: 'Students', detail: 'Learner directory and placement activity', href: '/learning/students', icon: Users },
-              ].map((item) => { const Icon = item.icon; return <Link key={item.title} href={item.href} className="flex items-center gap-3 rounded-xl px-3 py-3 transition hover:bg-slate-50 dark:hover:bg-slate-800/50"><span className="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"><Icon className="h-4 w-4" /></span><span><span className="block text-xs font-semibold text-slate-900 dark:text-white">{item.title}</span><span className="mt-0.5 block text-[10px] text-slate-500">{item.detail}</span></span><ArrowRight className="ml-auto h-4 w-4 text-slate-400" /></Link>; })}
+              ].map((item) => { const Icon = item.icon; return <Link key={item.title} href={item.href} className="flex items-center gap-3 rounded-xl px-3 py-3 transition hover:bg-slate-50 dark:hover:bg-slate-800/50"><span className="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-100 text-slate-600 dark:bg-muted dark:text-slate-300"><Icon className="h-4 w-4" /></span><span><span className="block text-xs font-semibold text-slate-900 dark:text-white">{item.title}</span><span className="mt-0.5 block text-[10px] text-slate-500">{item.detail}</span></span><ArrowRight className="ml-auto h-4 w-4 text-slate-400" /></Link>; })}
             </div>
           </Panel>
         </div>
@@ -1049,17 +1041,17 @@ function LearningManagement({ pathname }: { pathname: string }) {
     return (
       <LmsShell title="Programmes" description={pageDetails.programmes.description}>
         <div className="grid gap-4 xl:grid-cols-2">
-          {courseCatalogue.map((provider, index) => (
-            <article key={provider.name} className={`overflow-hidden rounded-2xl border border-slate-200 border-l-4 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900 ${index % 2 === 0 ? 'border-l-violet-500' : 'border-l-blue-500'}`}>
-              <div className={`flex items-center justify-between gap-4 border-b border-slate-100 p-5 dark:border-slate-800 ${index === 0 ? 'bg-violet-50/80 dark:bg-violet-950/30' : 'bg-slate-50 dark:bg-slate-800/40'}`}>
+          {courseCatalogue.map((provider) => (
+            <article key={provider.name} className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+              <div className="flex items-center justify-between gap-4 border-b border-border bg-muted/50 p-5">
                 <div className="flex min-w-0 items-center gap-3">
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-violet-600 shadow-sm dark:bg-slate-900 dark:text-violet-300"><GraduationCap className="h-5 w-5" /></span>
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-background text-primary shadow-sm"><GraduationCap className="h-5 w-5" /></span>
                   <div className="min-w-0">
-                    <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-500 dark:text-slate-400">Programme provider</p>
-                    <h2 className="mt-0.5 truncate text-sm font-bold text-slate-900 dark:text-white">{provider.name}</h2>
+                    <p className="text-xs font-bold uppercase tracking-[0.12em] text-slate-600 dark:text-slate-300">Programme provider</p>
+                    <h2 className="mt-0.5 truncate text-base font-bold text-slate-900 dark:text-white">{provider.name}</h2>
                   </div>
                 </div>
-                <span className="shrink-0 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[10px] font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
+                <span className="shrink-0 rounded-full border border-border bg-background px-2.5 py-1 text-xs font-semibold text-foreground">
                   {provider.programmes.length ? `${provider.programmes.reduce((total, programme) => total + programme.courses.length, 0)} courses` : 'Catalogue pending'}
                 </span>
               </div>
@@ -1068,7 +1060,7 @@ function LearningManagement({ pathname }: { pathname: string }) {
                   {provider.programmes.map((programme) => (
                     <div key={programme.name}>
                       <div className="mb-2 flex items-center gap-2">
-                        <BookOpen className="h-3.5 w-3.5 text-violet-600 dark:text-violet-400" />
+                        <BookOpen className="h-3.5 w-3.5 text-primary" />
                         <Link
                           href={{ pathname: '/learning/courses', query: { provider: provider.name, programme: programme.name } }}
                           onClick={(event) => {
@@ -1078,7 +1070,7 @@ function LearningManagement({ pathname }: { pathname: string }) {
                             setProgrammeFilter(programme.name);
                             setActiveLmsTab('courses');
                           }}
-                          className="text-xs font-semibold text-slate-800 hover:text-violet-700 dark:text-slate-100 dark:hover:text-violet-300"
+                          className="text-sm font-semibold text-foreground hover:text-primary"
                         >
                           {programme.name}
                         </Link>
@@ -1087,8 +1079,8 @@ function LearningManagement({ pathname }: { pathname: string }) {
                         {programme.courses.map((course) => {
                           const item = allCourses.find((entry) => entry.course === course);
                           return (
-                            <li key={course} className="list-disc text-xs leading-5 text-slate-600 marker:text-violet-400 dark:text-slate-300">
-                              <Link href={`/learning/courses/${item?.slug ?? slugifyCourse(course)}`} onClick={(event) => { event.preventDefault(); setSelectedCourseSlug(item?.slug ?? slugifyCourse(course)); setActiveLmsTab('courses'); }} className="hover:text-violet-700 dark:hover:text-violet-300">{course}</Link>
+                            <li key={course} className="list-disc text-sm leading-6 text-muted-foreground marker:text-primary">
+                              <Link href={`/learning/courses/${item?.slug ?? slugifyCourse(course)}`} onClick={(event) => { event.preventDefault(); setSelectedCourseSlug(item?.slug ?? slugifyCourse(course)); setActiveLmsTab('courses'); }} className="hover:text-primary">{course}</Link>
                             </li>
                           );
                         })}
@@ -1126,10 +1118,10 @@ function LearningManagement({ pathname }: { pathname: string }) {
                     setProgrammeFilter('');
                     setPage(1);
                   }}
-                  className={`rounded-full border px-3 py-2 text-xs font-semibold transition ${
+                  className={`rounded-full border px-3 py-2 text-sm font-semibold transition ${
                     providerFilter === provider
-                      ? 'border-violet-600 bg-violet-600 text-white shadow-sm'
-                      : 'border-slate-200 bg-white text-slate-600 hover:border-violet-300 hover:bg-violet-50 hover:text-violet-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-violet-800 dark:hover:bg-violet-950/40 dark:hover:text-violet-300'
+                      ? 'border-primary bg-primary text-primary-foreground shadow-sm'
+                      : 'border-border bg-card text-muted-foreground hover:border-primary/50 hover:bg-accent hover:text-foreground'
                   }`}
                 >
                   {provider}
@@ -1137,12 +1129,12 @@ function LearningManagement({ pathname }: { pathname: string }) {
               ))}
             </div>
             {programmeFilter && (
-              <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
+              <div className="flex flex-wrap items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
                 <span>Programme: <span className="font-semibold">{programmeFilter}</span></span>
                 <button
                   type="button"
                   onClick={() => setProgrammeFilter('')}
-                  className="font-semibold text-violet-700 hover:text-violet-900 dark:text-violet-300"
+                  className="font-semibold text-primary hover:text-violet-900 dark:text-primary"
                 >
                   Clear programme filter
                 </button>
@@ -1190,7 +1182,12 @@ function LearningManagement({ pathname }: { pathname: string }) {
         title={<span className="flex flex-wrap items-center gap-3">{courseOverride.course}<span className="inline-flex items-baseline gap-2 rounded-xl bg-violet-100 px-4 py-2 text-violet-700 dark:bg-violet-950/50 dark:text-violet-300"><span className="text-[10px] font-bold uppercase tracking-wide">Course fee</span><strong className="text-lg font-extrabold">₹{courseOverride.fee.toLocaleString('en-IN')}</strong></span></span>}
         description="Review available batches and assigned trainers for this course."
         showBack={false}
-        action={<button type="button" onClick={() => { setSelectedCourseSlug(null); setActiveLmsTab('courses'); }} className={secondaryButtonClass}><ArrowLeft className="h-3.5 w-3.5" /> Course catalogue</button>}
+        action={<button type="button" onClick={() => {
+          setSelectedCourseSlug(null);
+          setActiveLmsTab('courses');
+          // Opened via /learning/courses/<slug>: the course comes from the URL, so leave that route.
+          if (detailCourse) router.push('/learning/courses');
+        }} className={secondaryButtonClass}><ArrowLeft className="h-3.5 w-3.5" /> Course catalogue</button>}
       >
         <Panel title="Available batches" subtitle="Batches and assigned trainers for this course.">
             {courseBatches.length ? (
@@ -1199,7 +1196,7 @@ function LearningManagement({ pathname }: { pathname: string }) {
                   <Link
                     key={batch.id}
                     href={`/learning/batches/${batch.id}`}
-                    className="group flex min-h-36 flex-col justify-between rounded-xl border border-slate-200 bg-white p-4 transition-colors hover:border-violet-300 hover:bg-violet-50/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-violet-800 dark:hover:bg-violet-950/20"
+                    className="group flex min-h-36 flex-col justify-between rounded-xl border border-slate-200 bg-white p-4 transition-colors hover:border-violet-300 hover:bg-violet-50/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 dark:border-slate-800 dark:bg-card dark:hover:border-violet-800 dark:hover:bg-violet-950/20"
                   >
                     <span>
                       <span className="flex items-start justify-between gap-2">
@@ -1209,7 +1206,7 @@ function LearningManagement({ pathname }: { pathname: string }) {
                       <span className="mt-1 block text-[10px] text-slate-500">{batch.id} · {batch.delivery}</span>
                       <span className="mt-3 block text-[11px] font-medium text-slate-700 dark:text-slate-200">Trainer: {faculty.find((member) => member.id === batch.facultyId)?.name ?? 'Unassigned'}</span>
                     </span>
-                    <span className="mt-4 inline-flex items-center gap-1 text-[10px] font-semibold text-violet-700 dark:text-violet-300">
+                    <span className="mt-4 inline-flex items-center gap-1 text-[10px] font-semibold text-primary dark:text-primary">
                         View batch
                         <ArrowRight className="h-3 w-3 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
                       </span>
@@ -1282,10 +1279,10 @@ function LearningManagement({ pathname }: { pathname: string }) {
                 <li key={module.title} className="flex min-w-0 flex-col items-stretch xl:flex-1 xl:flex-row xl:items-center">
                   <article className="min-w-0 flex-1 rounded-xl border border-violet-200 bg-gradient-to-br from-white to-violet-50/70 p-4 dark:border-violet-900 dark:from-slate-900 dark:to-violet-950/20">
                     <div className="flex items-center gap-2">
-                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-violet-100 text-xs font-bold text-violet-700 dark:bg-violet-950/70 dark:text-violet-300">
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-violet-100 text-xs font-bold text-primary dark:bg-violet-950/70 dark:text-primary">
                         {String(index + 1).padStart(2, '0')}
                       </span>
-                      <span className="text-[10px] font-semibold uppercase tracking-wide text-violet-700 dark:text-violet-300">
+                      <span className="text-[10px] font-semibold uppercase tracking-wide text-primary dark:text-primary">
                         Module {index + 1}
                       </span>
                     </div>
@@ -1328,21 +1325,21 @@ function LearningManagement({ pathname }: { pathname: string }) {
           </div>
         }
       >
-        <section className="rounded-xl border border-slate-200 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900" aria-label="Batch overview">
+        <section className="rounded-xl border border-slate-200 bg-white px-4 py-3 dark:border-slate-800 dark:bg-card" aria-label="Batch overview">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:divide-x sm:divide-slate-200 dark:sm:divide-slate-800">
             <div className="flex items-center gap-2.5 sm:flex-1 sm:px-4 sm:first:pl-0">
-              <CalendarDays className="h-4 w-4 shrink-0 text-violet-600" aria-hidden="true" />
-              <span className="text-xs text-slate-500 dark:text-slate-400">Total batches</span>
+              <CalendarDays className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+              <span className="text-sm text-slate-700 dark:text-slate-300">Total batches</span>
               <strong className="ml-auto text-lg text-slate-950 dark:text-white">{batches.length}</strong>
             </div>
             <div className="flex items-center gap-2.5 sm:flex-1 sm:px-4">
               <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
-              <span className="text-xs text-slate-500 dark:text-slate-400">Active</span>
+              <span className="text-sm text-slate-700 dark:text-slate-300">Active</span>
               <strong className="ml-auto text-lg text-slate-950 dark:text-white">{batches.filter((batch) => batch.status === 'Active').length}</strong>
             </div>
             <div className="flex items-center gap-2.5 sm:flex-1 sm:px-4 sm:last:pr-0">
-              <Clock3 className="h-4 w-4 shrink-0 text-blue-600" aria-hidden="true" />
-              <span className="text-xs text-slate-500 dark:text-slate-400">Upcoming</span>
+              <Clock3 className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+              <span className="text-sm text-slate-700 dark:text-slate-300">Upcoming</span>
               <strong className="ml-auto text-lg text-slate-950 dark:text-white">{batches.filter((batch) => batch.status === 'Upcoming').length}</strong>
             </div>
           </div>
@@ -1357,21 +1354,21 @@ function LearningManagement({ pathname }: { pathname: string }) {
                 <article key={batch.id} className="rounded-xl border border-slate-200 p-4 dark:border-slate-800">
                   <div className="flex items-start justify-between gap-3">
                     <span className="min-w-0">
-                      <span className="block text-[10px] font-bold uppercase tracking-wide text-violet-700 dark:text-violet-300">{batch.id} · {batch.provider}</span>
-                      <span className="mt-1 block text-sm font-bold leading-5 text-slate-900 dark:text-white">{batch.name}</span>
+                      <span className="block text-xs font-bold uppercase tracking-wide text-primary dark:text-primary">{batch.id} · {batch.provider}</span>
+                      <span className="mt-1 block text-base font-bold leading-5 text-slate-900 dark:text-white">{batch.name}</span>
                     </span>
                     <StatusBadge value={batch.status} />
                   </div>
-                  <p className="mt-3 line-clamp-2 text-xs leading-5 text-slate-600 dark:text-slate-300">{batch.course}</p>
-                  <div className="mt-4 grid grid-cols-2 gap-3 border-y border-slate-100 py-3 text-[10px] dark:border-slate-800">
-                    <span className="text-slate-500">Start date<strong className="mt-1 block text-slate-800 dark:text-slate-200">{new Date(`${batch.startDate}T00:00:00`).toLocaleDateString()}</strong></span>
-                    <span className="text-slate-500">Enrollment<strong className="mt-1 block text-slate-800 dark:text-slate-200">{enrolled} / {batch.capacity}</strong></span>
-                    <span className="text-slate-500">Faculty<strong className="mt-1 block truncate text-slate-800 dark:text-slate-200">{batchFaculty?.name ?? 'Unassigned'}</strong></span>
-                    <span className="text-slate-500">Delivery<strong className="mt-1 block text-slate-800 dark:text-slate-200">{batch.delivery}</strong></span>
+                  <p className="mt-3 line-clamp-2 text-sm leading-5 text-slate-700 dark:text-slate-300">{batch.course}</p>
+                  <div className="mt-4 grid grid-cols-2 gap-3 border-y border-slate-100 py-3 text-xs text-slate-700 dark:border-slate-800 dark:text-slate-300">
+                    <span>Start date<strong className="mt-1 block text-sm text-slate-900 dark:text-slate-100">{new Date(`${batch.startDate}T00:00:00`).toLocaleDateString()}</strong></span>
+                    <span>Enrollment<strong className="mt-1 block text-sm text-slate-900 dark:text-slate-100">{enrolled} / {batch.capacity}</strong></span>
+                    <span>Faculty<strong className="mt-1 block truncate text-sm text-slate-900 dark:text-slate-100">{batchFaculty?.name ?? 'Unassigned'}</strong></span>
+                    <span>Delivery<strong className="mt-1 block text-sm text-slate-900 dark:text-slate-100">{batch.delivery}</strong></span>
                   </div>
                   <div className="mt-3 flex items-center justify-between gap-2">
-                    <button type="button" className="text-xs font-semibold text-violet-700 hover:text-violet-900 dark:text-violet-300" onClick={() => openFacultyDialog(batch.facultyId, batch.id)}>Assign faculty</button>
-                    <Link href={`/learning/batches/${batch.id}`} className="inline-flex items-center gap-1 text-xs font-semibold text-slate-700 hover:text-violet-700 dark:text-slate-200 dark:hover:text-violet-300">View details <ArrowRight className="h-3.5 w-3.5" /></Link>
+                    <button type="button" className="text-sm font-semibold text-primary hover:text-violet-900 dark:text-primary" onClick={() => openFacultyDialog(batch.facultyId, batch.id)}>Assign faculty</button>
+                    <Link href={`/learning/batches/${batch.id}`} className="inline-flex items-center gap-1 text-sm font-semibold text-slate-700 hover:text-primary dark:text-slate-200 dark:hover:text-violet-300">View details <ArrowRight className="h-3.5 w-3.5" /></Link>
                   </div>
                 </article>
               );
@@ -1414,10 +1411,10 @@ function LearningManagement({ pathname }: { pathname: string }) {
         description={`${detailBatch.course} · ${detailBatch.provider}`}
         action={<Link href={`/learning/courses/${detailBatch.courseSlug}`} className={secondaryButtonClass}><ArrowLeft className="h-3.5 w-3.5" /> Available batches</Link>}
       >
-        <div className="rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <div className="rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-card">
           <div className="flex gap-1 overflow-x-auto border-b border-slate-100 p-2 dark:border-slate-800">
             {tabs.map((tab) => (
-              <button key={tab} type="button" onClick={() => setActiveBatchTab(tab)} className={`whitespace-nowrap rounded-lg px-3 py-2 text-xs font-semibold ${activeBatchTab === tab ? 'bg-violet-600 text-white' : 'text-slate-500 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'}`}>{tab}</button>
+              <button key={tab} type="button" onClick={() => setActiveBatchTab(tab)} className={`whitespace-nowrap rounded-lg px-3 py-2 text-xs font-semibold ${activeBatchTab === tab ? 'bg-primary text-primary-foreground' : 'text-slate-500 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'}`}>{tab}</button>
             ))}
           </div>
           <div className="p-4 sm:p-5">
@@ -1433,9 +1430,9 @@ function LearningManagement({ pathname }: { pathname: string }) {
             )}
             {activeBatchTab === 'Students' && <StudentTable rows={batchStudents} onSort={toggleStudentSort} sortKey={sortKey} ascending={sortAscending} onStudentClick={openStudentRecord} />}
             {activeBatchTab === 'Faculty' && (
-              <div className="flex flex-col justify-between gap-4 rounded-xl bg-slate-50 p-4 dark:bg-slate-800/50 sm:flex-row sm:items-center">
+              <div className="flex flex-col justify-between gap-4 rounded-xl bg-slate-50 p-4 dark:bg-muted/50 sm:flex-row sm:items-center">
                 <div className="flex items-center gap-3">
-                  <span className="flex h-11 w-11 items-center justify-center rounded-full bg-violet-100 text-sm font-bold text-violet-700 dark:bg-violet-950 dark:text-violet-300">{assignedFaculty?.name.split(' ').map((part) => part[0]).slice(0, 2).join('')}</span>
+                  <span className="flex h-11 w-11 items-center justify-center rounded-full bg-violet-100 text-sm font-bold text-primary dark:bg-violet-950 dark:text-primary">{assignedFaculty?.name.split(' ').map((part) => part[0]).slice(0, 2).join('')}</span>
                   <span><span className="block text-sm font-semibold text-slate-900 dark:text-white">{assignedFaculty?.name ?? 'Faculty not assigned'}</span><span className="block text-xs text-slate-500">{assignedFaculty?.designation ?? 'Choose a faculty member'}</span></span>
                 </div>
                 <button type="button" className={secondaryButtonClass} onClick={() => openFacultyDialog(detailBatch.facultyId, detailBatch.id)}>Change assignment</button>
@@ -1460,14 +1457,14 @@ function LearningManagement({ pathname }: { pathname: string }) {
                   </label>
                 </div>
                 <div className="flex flex-wrap gap-2 text-[10px] font-semibold">
-                  <span className="rounded-full bg-slate-100 px-3 py-1.5 text-slate-700 dark:bg-slate-800 dark:text-slate-200">{attendanceStudents.length} learners</span>
+                  <span className="rounded-full bg-slate-100 px-3 py-1.5 text-slate-700 dark:bg-muted dark:text-slate-200">{attendanceStudents.length} learners</span>
                   <span className="rounded-full bg-emerald-50 px-3 py-1.5 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">{presentCount} present</span>
                   <span className="rounded-full bg-rose-50 px-3 py-1.5 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">{attendanceStudents.length - presentCount} absent</span>
                 </div>
                 {attendanceStudents.length ? (
                   <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
                     <table className="w-full min-w-[600px] text-left text-xs">
-                      <thead className="bg-slate-50 text-[10px] uppercase tracking-wide text-slate-500 dark:bg-slate-800/50">
+                      <thead className="bg-slate-50 text-[10px] uppercase tracking-wide text-slate-500 dark:bg-muted/50">
                         <tr>
                           <th className="px-4 py-3">Student</th>
                           <th className="px-4 py-3">Student ID</th>
@@ -1485,7 +1482,7 @@ function LearningManagement({ pathname }: { pathname: string }) {
                                 <button
                                   type="button"
                                   onClick={() => openStudentRecord(student.id)}
-                                  className="text-left font-semibold text-violet-700 hover:underline dark:text-violet-300"
+                                  className="text-left font-semibold text-primary hover:underline dark:text-primary"
                                 >
                                   {student.name}
                                 </button>
@@ -1519,7 +1516,7 @@ function LearningManagement({ pathname }: { pathname: string }) {
             {activeBatchTab === 'Assessments' && (
               <div className="space-y-3">
                 {batchAssessments.length ? batchAssessments.map((assessment) => <AssessmentRow key={assessment.id} assessment={assessment} onAction={() => showToast(`Opened ${assessment.title}.`)} />) : <EmptyState title="No assessments" description="No demo assessments are linked to this batch yet." />}
-                <Link href="/learning/assessments" className="inline-flex items-center gap-1 text-xs font-semibold text-violet-700 dark:text-violet-300">View all assessments <ArrowRight className="h-3.5 w-3.5" /></Link>
+                <Link href="/learning/assessments" className="inline-flex items-center gap-1 text-xs font-semibold text-primary dark:text-primary">View all assessments <ArrowRight className="h-3.5 w-3.5" /></Link>
               </div>
             )}
             {activeBatchTab === 'Placement' && (
@@ -1543,7 +1540,7 @@ function LearningManagement({ pathname }: { pathname: string }) {
                               <button
                                 type="button"
                                 onClick={() => openStudentRecord(student.id)}
-                                className="text-left text-sm font-bold text-violet-700 hover:text-violet-900 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 dark:text-violet-300 dark:hover:text-violet-200"
+                                className="text-left text-sm font-bold text-primary hover:text-violet-900 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 dark:text-primary dark:hover:text-violet-200"
                               >
                                 {student.name}
                               </button>
@@ -1591,18 +1588,18 @@ function LearningManagement({ pathname }: { pathname: string }) {
           {filteredFaculty.length ? (
             <div className="grid gap-3 border-t border-slate-100 p-4 dark:border-slate-800 sm:grid-cols-2 xl:grid-cols-3">
               {filteredFaculty.map((member) => (
-                <article key={member.id} className="rounded-xl border border-slate-200 p-4 dark:border-slate-800">
+                <article key={member.id} className="rounded-xl border border-border bg-card p-4">
                   <div className="flex items-start justify-between gap-3">
-                    <span className="flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br from-violet-500 to-blue-500 text-sm font-bold text-white">{member.name.split(' ').map((part) => part[0]).slice(0, 2).join('')}</span>
+                    <span className="flex h-11 w-11 items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-foreground">{member.name.split(' ').map((part) => part[0]).slice(0, 2).join('')}</span>
                     <StatusBadge value={member.status} />
                   </div>
-                  <h3 className="mt-3 text-sm font-bold text-slate-900 dark:text-white">{member.name}</h3>
-                  <p className="mt-0.5 text-xs text-slate-500">{member.designation}</p>
-                  <p className="mt-3 text-[11px] text-slate-600 dark:text-slate-300">Expertise · {member.expertise}</p>
-                  <p className="mt-1 truncate text-[10px] text-slate-500">{member.email}</p>
-                  <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 dark:border-slate-800">
-                    <span className="text-[10px] text-slate-500">{member.assignedBatches} assigned batches</span>
-                    <button type="button" className="text-xs font-semibold text-violet-700 hover:text-violet-900 dark:text-violet-300" onClick={() => openFacultyDialog(member.id)}>Assign</button>
+                  <h3 className="mt-3 text-base font-bold text-slate-900 dark:text-white">{member.name}</h3>
+                  <p className="mt-0.5 text-sm text-slate-700 dark:text-slate-300">{member.designation}</p>
+                  <p className="mt-3 text-sm text-slate-700 dark:text-slate-300">Expertise · {member.expertise}</p>
+                  <p className="mt-1 truncate text-xs text-slate-600 dark:text-slate-400">{member.email}</p>
+                  <div className="mt-4 flex items-center justify-between border-t border-border pt-3">
+                    <span className="text-xs text-slate-700 dark:text-slate-300">{member.assignedBatches} assigned batches</span>
+                    <button type="button" className="text-sm font-semibold text-primary hover:text-primary/80" onClick={() => openFacultyDialog(member.id)}>Assign</button>
                   </div>
                 </article>
               ))}
@@ -1621,7 +1618,7 @@ function LearningManagement({ pathname }: { pathname: string }) {
           <div className="p-4 sm:px-5">{filterControls(false, true, studentStatuses)}</div>
           <StudentTable rows={pagedStudents} onSort={toggleStudentSort} sortKey={sortKey} ascending={sortAscending} onStudentClick={openStudentRecord} />
           <div className="flex flex-col justify-between gap-3 border-t border-slate-100 px-4 py-3 dark:border-slate-800 sm:flex-row sm:items-center sm:px-5">
-            <p className="text-[11px] text-slate-500">Page {page} of {pageCount} · {filteredStudents.length} demo records</p>
+            <p className="text-xs text-slate-700 dark:text-slate-300">Page {page} of {pageCount} · {filteredStudents.length} demo records</p>
             <div className="flex gap-2">
               <button type="button" disabled={page <= 1} onClick={() => setPage((current) => Math.max(1, current - 1))} className={secondaryButtonClass}><ChevronLeft className="h-3.5 w-3.5" /> Previous</button>
               <button type="button" disabled={page >= pageCount} onClick={() => setPage((current) => Math.min(pageCount, current + 1))} className={secondaryButtonClass}>Next <ChevronRight className="h-3.5 w-3.5" /></button>
@@ -1657,7 +1654,7 @@ function LearningManagement({ pathname }: { pathname: string }) {
                 <p className="mt-1 text-xs leading-5 text-slate-600 dark:text-slate-300">Add a temporary student row to preview how an enrollment workflow could appear. The demo state resets on refresh.</p>
               </div>
               <button type="button" className={buttonClass} onClick={openStudentDialog}><Plus className="h-4 w-4" /> Open enrollment form</button>
-              <Link href="/learning/students" className="ml-3 text-xs font-semibold text-violet-700 dark:text-violet-300">Go to students <ArrowRight className="ml-1 inline h-3.5 w-3.5" /></Link>
+              <Link href="/learning/students" className="ml-3 text-xs font-semibold text-primary dark:text-primary">Go to students <ArrowRight className="ml-1 inline h-3.5 w-3.5" /></Link>
             </div>
           </Panel>
         </div>
@@ -1688,7 +1685,7 @@ function LearningManagement({ pathname }: { pathname: string }) {
           {activeStudents.length ? (
             <div className="overflow-x-auto">
               <table className="w-full min-w-[600px] text-left text-xs">
-                <thead className="bg-slate-50 text-[10px] uppercase tracking-wide text-slate-500 dark:bg-slate-800/50">
+                <thead className="bg-slate-50 text-[10px] uppercase tracking-wide text-slate-500 dark:bg-muted/50">
                   <tr><th className="px-5 py-3">Student</th><th className="px-5 py-3">Student ID</th><th className="px-5 py-3">Recorded attendance</th><th className="px-5 py-3 text-right">Today · {new Date(`${attendanceDate}T00:00:00`).toLocaleDateString()}</th></tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -1794,8 +1791,8 @@ function LearningManagement({ pathname }: { pathname: string }) {
                 const completions = rows.filter((student) => student.status === 'Completed').length;
                 return (
                   <Link key={batch.id} href={`/learning/batches/${batch.id}`} className="flex items-center justify-between gap-3 px-5 py-4 hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                    <span><span className="block text-xs font-semibold text-slate-900 dark:text-white">{batch.name}</span><span className="mt-1 block text-[10px] text-slate-500">{batch.id} · {rows.length} learners</span></span>
-                    <span className="text-right"><strong className="block text-sm text-slate-900 dark:text-white">{completions}</strong><span className="text-[10px] text-slate-500">completed</span></span>
+                    <span><span className="block text-sm font-semibold text-slate-900 dark:text-white">{batch.name}</span><span className="mt-1 block text-xs text-slate-600 dark:text-slate-400">{batch.id} · {rows.length} learners</span></span>
+                    <span className="text-right"><strong className="block text-sm text-slate-900 dark:text-white">{completions}</strong><span className="text-xs text-slate-600 dark:text-slate-400">completed</span></span>
                   </Link>
                 );
               })}
@@ -1845,7 +1842,7 @@ function LearningManagement({ pathname }: { pathname: string }) {
     <>
       {renderPage()}
       {toast && (
-        <div role="status" className="fixed bottom-5 right-5 z-[80] flex max-w-sm items-start gap-3 rounded-xl border border-slate-200 bg-white p-4 text-xs text-slate-700 shadow-xl dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
+        <div role="status" className="fixed bottom-5 right-5 z-[80] flex max-w-sm items-start gap-3 rounded-xl border border-slate-200 bg-white p-4 text-xs text-slate-700 shadow-xl dark:border-slate-700 dark:bg-card dark:text-slate-200">
           <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
           <span>{toast}</span>
           <button type="button" aria-label="Dismiss notification" onClick={() => setToast('')}><X className="h-3.5 w-3.5" /></button>
@@ -1896,8 +1893,8 @@ function StudentTable({
   return (
     <div className="overflow-x-auto border-t border-slate-100 dark:border-slate-800">
       {rows.length ? (
-        <table className="w-full min-w-[720px] text-left text-xs">
-          <thead className="bg-slate-50 text-[10px] uppercase tracking-wide text-slate-500 dark:bg-slate-800/50">
+        <table className="w-full min-w-[720px] text-left text-sm">
+          <thead className="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-700 dark:bg-muted/50 dark:text-slate-300">
             <tr>
               <th className="px-5 py-3"><button type="button" onClick={() => onSort('name')}>Student {sortIcon('name')}</button></th>
               <th className="px-5 py-3">Batch</th>
@@ -1914,15 +1911,15 @@ function StudentTable({
                   <button
                     type="button"
                     onClick={() => onStudentClick(student.id)}
-                    className="text-left font-semibold text-violet-700 hover:text-violet-900 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 dark:text-violet-300 dark:hover:text-violet-200"
+                    className="text-left font-semibold text-primary hover:text-violet-900 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 dark:text-primary dark:hover:text-violet-200"
                   >
                     {student.name}
                   </button>
-                  <span className="mt-0.5 block text-[10px] text-slate-500">{student.id} · {student.email}</span>
+                  <span className="mt-0.5 block text-xs text-slate-600 dark:text-slate-400">{student.id} · {student.email}</span>
                 </td>
                 <td className="px-5 py-3.5 text-slate-600 dark:text-slate-300">{student.batchId}</td>
                 <td className="px-5 py-3.5">
-                  <span className="flex items-center gap-2"><span className="h-1.5 w-20 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-700"><span className="block h-full rounded-full bg-violet-600" style={{ width: `${student.progress}%` }} /></span><span className="text-[10px] text-slate-600 dark:text-slate-300">{student.progress}%</span></span>
+                  <span className="flex items-center gap-2"><span className="h-1.5 w-20 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-700"><span className="block h-full rounded-full bg-violet-600" style={{ width: `${student.progress}%` }} /></span><span className="text-xs text-slate-700 dark:text-slate-300">{student.progress}%</span></span>
                 </td>
                 <td className="px-5 py-3.5 text-slate-600 dark:text-slate-300">{student.attendance}%</td>
                 <td className="px-5 py-3.5"><StatusBadge value={student.status} /></td>
@@ -1945,15 +1942,15 @@ function ProgressList({ rows }: { rows: LearningStudent[] }) {
         <article key={student.id} className="rounded-xl border border-slate-200 p-4 dark:border-slate-800">
           <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
             <div className="min-w-0">
-              <h3 className="truncate text-xs font-semibold text-slate-900 dark:text-white">{student.name}</h3>
-              <p className="mt-1 text-[10px] text-slate-500">{student.id} · {student.batchId}</p>
+              <h3 className="truncate text-sm font-semibold text-slate-900 dark:text-white">{student.name}</h3>
+              <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">{student.id} · {student.batchId}</p>
             </div>
             <div className="flex items-center gap-3">
               <StatusBadge value={student.status} />
               <span className="w-12 text-right text-xs font-bold text-slate-800 dark:text-slate-200">{student.progress}%</span>
             </div>
           </div>
-          <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+          <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-muted">
             <div className={`h-full rounded-full ${student.status === 'At risk' ? 'bg-amber-500' : student.progress === 100 ? 'bg-emerald-500' : 'bg-violet-600'}`} style={{ width: `${student.progress}%` }} />
           </div>
         </article>
@@ -1966,11 +1963,11 @@ function AssessmentRow({ assessment, onAction }: { assessment: LearningAssessmen
   return (
     <article className="flex flex-col justify-between gap-3 rounded-xl border border-slate-200 p-4 dark:border-slate-800 sm:flex-row sm:items-center">
       <div className="min-w-0">
-        <div className="flex flex-wrap items-center gap-2"><h3 className="text-xs font-semibold text-slate-900 dark:text-white">{assessment.title}</h3><StatusBadge value={assessment.status} /></div>
-        <p className="mt-1 text-[10px] text-slate-500">{assessment.course} · {assessment.batchId}</p>
+        <div className="flex flex-wrap items-center gap-2"><h3 className="text-sm font-semibold text-slate-900 dark:text-white">{assessment.title}</h3><StatusBadge value={assessment.status} /></div>
+        <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">{assessment.course} · {assessment.batchId}</p>
       </div>
       <div className="flex items-center gap-4">
-        <span className="text-right text-[10px] text-slate-500"><strong className="block text-xs text-slate-800 dark:text-slate-200">{assessment.submissions}</strong>submissions · due {new Date(`${assessment.dueDate}T00:00:00`).toLocaleDateString()}</span>
+        <span className="text-right text-xs text-slate-600 dark:text-slate-400"><strong className="block text-sm text-slate-900 dark:text-slate-100">{assessment.submissions}</strong>submissions · due {new Date(`${assessment.dueDate}T00:00:00`).toLocaleDateString()}</span>
         <button type="button" onClick={onAction} className={secondaryButtonClass}>{assessment.status === 'Reviewing' ? 'Mark complete' : 'Open'} <ArrowRight className="h-3.5 w-3.5" /></button>
       </div>
     </article>
