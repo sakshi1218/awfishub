@@ -60,8 +60,15 @@ export default function LoginPage() {
   }, []);
 
   useEffect(() => {
-    void refreshMe();
-  }, [refreshMe]);
+    let active = true;
+    void refreshMe().then((identity) => {
+      // Existing sessions go straight to the protected dashboard. `/` is intentionally the public login entry.
+      if (active && identity.kind === 'signed-in' && new URLSearchParams(window.location.search).get('logout') !== 'failed') {
+        router.replace(postLoginDestination(window.location.search));
+      }
+    });
+    return () => { active = false; };
+  }, [refreshMe, router]);
 
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -73,9 +80,7 @@ export default function LoginPage() {
       if (response.ok) {
         setPassword('');
         const identity = await refreshMe();
-        if (identity.kind === 'signed-in') {
-          router.replace(postLoginDestination(window.location.search));
-        }
+        if (identity.kind === 'signed-in') router.replace(postLoginDestination(window.location.search));
       } else {
         setMessage(data.error ?? 'Sign-in failed.');
       }

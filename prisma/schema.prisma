@@ -1023,8 +1023,9 @@ model AttendanceCorrectionRequest {
 
 // Phase 8.3 G5: database environment marker. At most one row (id = 1, CHECK). Written only by the
 // migration owner in a separately approved operator step; the runtime (awfishub_app) can only read it.
-// Absent, production or malformed means "not development": demo identities (DEMO-* + @awfishub.test)
-// are then refused by the database triggers and the application guards. Never inferred from NODE_ENV.
+// Absent, production or malformed means "not development": demo identities (DEMO-* + @awfishub.test), except the
+// exact verified ML-F01 + founder@awfishub.test employee identity, are refused by triggers and application guards.
+// Never inferred from NODE_ENV.
 model DeploymentEnvironment {
   id          Int      @id @default(1)
   environment String // 'development' | 'production' (CHECK)

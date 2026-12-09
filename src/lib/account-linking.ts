@@ -174,8 +174,8 @@ async function bootstrapFounderState(tx: LinkingTx, employeeId: string) {
 }
 
 /**
- * Phase 8.3 G5: may this employee be linked or invited? Non-demo: always. Demo (DEMO- / @awfishub.test): only when the
- * database is marked development. Runs inside the caller's transaction; if the function is missing the statement fails,
+ * Phase 8.3 G5: may this employee be linked or invited? Demo identities (DEMO- / @awfishub.test, except the exact
+ * approved ML-F01 founder identity) are allowed only when the database is marked development. Runs inside the caller's transaction; if the function is missing the statement fails,
  * the transaction aborts and the operation fails closed.
  */
 async function demoLinkAllowed(tx: LinkingTx, employee: { employeeId?: string | null; email?: string | null }) {

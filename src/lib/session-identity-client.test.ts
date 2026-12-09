@@ -34,12 +34,21 @@ test('client: a valid /api/me body is the signed-in identity; the request carrie
   assert.equal(s.calls[0].init.cache, 'no-store');
 });
 
-test('client: 401 signed out, 403 not linked, 5xx / network / malformed / HTML unavailable (never a default user)', async () => {
+test('client: 401 signed out, 403 not linked, and transient failures retry before unavailable', async () => {
   assert.deepEqual(await fetchSessionIdentity(stub(401, { error: 'x' }).fetchImpl), { kind: 'signed-out' });
   assert.deepEqual(await fetchSessionIdentity(stub(403, { error: 'x' }).fetchImpl), { kind: 'not-linked' });
   assert.deepEqual(await fetchSessionIdentity(stub(503, { error: 'x' }).fetchImpl), { kind: 'unavailable' });
   assert.deepEqual(await fetchSessionIdentity(stub(200, '<html>', true).fetchImpl), { kind: 'unavailable' });
   assert.deepEqual(await fetchSessionIdentity(async () => { throw new TypeError('offline'); }), { kind: 'unavailable' });
+  let attempts = 0;
+  const recovered = await fetchSessionIdentity(async () => {
+    attempts += 1;
+    return attempts === 1
+      ? new Response(JSON.stringify({ error: 'temporarily unavailable' }), { status: 503 })
+      : new Response(JSON.stringify(body()), { status: 200, headers: { 'content-type': 'application/json' } });
+  });
+  assert.equal(recovered.kind, 'signed-in');
+  assert.equal(attempts, 2, 'one transient failure gets exactly one retry');
   for (const bad of [{}, body({ authenticated: false }), body({ isFounder: 'yes' }), body({ roles: 'FOUNDER' }), body({ capabilities: { x: 'ORG' } }), body({ employee: { id: ID } })]) {
     assert.deepEqual(await fetchSessionIdentity(stub(200, bad).fetchImpl), { kind: 'unavailable' }, JSON.stringify(bad));
   }
@@ -121,12 +130,10 @@ test('guard: no browser code sends an actor identity (assignedById, actorId, gra
   assert.deepEqual(offenders, []);
 });
 
-test('guard: the demo role switcher is labelled as a demo and shows the real signed-in account separately', () => {
+test('guard: navbar reads the shared AuthContext identity without a duplicate /api/me request', () => {
   const src = read('src/components/layout/Navbar.tsx');
-  assert.match(src, /Demo Preview · Mock Role Simulation/);
-  assert.match(src, /grants no permissions and never changes your real account/);
-  assert.match(src, /fetchSessionIdentity\(\)/);
-  assert.match(src, />\s*Demo\s*</);
+  assert.match(src, /identity: realIdentity, status: identityStatus/);
+  assert.doesNotMatch(src, /fetchSessionIdentity|SessionIdentityState/);
 });
 
 test('guard: login redirects only after verified identity, and navbar clears UI state before redirecting', () => {
@@ -139,7 +146,7 @@ test('guard: login redirects only after verified identity, and navbar clears UI 
   assert.match(navbar, /clearIdentity\(\)/);
   assert.match(navbar, /exitDemoPreview\(\)/);
   assert.match(navbar, /dismissToast\(\)/);
-  assert.match(navbar, /router\.replace\(failed \? '\/login\?logout=failed' : '\/login'\)/);
+  assert.match(navbar, /window\.location\.replace\(failed \? '\/login\?logout=failed' : '\/login'\)/);
   assert.match(navbar, /Sign out/);
 });
 

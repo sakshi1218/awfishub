@@ -215,11 +215,9 @@ interface AppContextType {
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
-// M14: the distinct neutral state every consumer sees whenever no demo preview is active (the default, and always
-// for signed-out, unlinked, unverified, loading or failed sessions). It is NOT a persona and NOT an identity: its
-// role is a sentinel that equals no real RoleType (so every is*/role check is false), its id matches no record and it
-// holds no permissions. Routes that present persona workflows are not rendered in neutral mode at all
-// (see '@/lib/demo-persona-routes' and AppLayout), so no employee action or browser-storage write can run here.
+// M14: the neutral state for signed-out, unlinked, ineligible, loading or failed sessions. Its role is a sentinel
+// and it has no permissions. A verified Founder receives a UI projection of the real RBAC identity below; it never
+// enables demo preview state. APIs authorize the verified session independently.
 export const NO_PERSONA_ROLE = 'NO_PERSONA' as unknown as RoleType;
 const NO_DEMO_PERSONA: Employee = {
   id: 'NO-DEMO-PERSONA',
@@ -339,12 +337,27 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   };
 
   // M14: the selected persona is demo state only. It is presented ONLY while a demo preview is explicitly active
-  // AND the real /api/me identity is signed in AND eligible (identity.eligible === true); otherwise every consumer
-  // gets NO_DEMO_PERSONA. Auth status and eligibility flow into this context (to switch the preview off); nothing
-  // flows back: demo state never reaches AuthContext or APIs.
+  // and the real /api/me identity is eligible. Outside preview, only a verified RBAC Founder gets a real-identity
+  // UI projection; other consumers get NO_DEMO_PERSONA. Demo state never reaches AuthContext or APIs.
   const { status: authStatus, identity: authIdentity } = useAuth();
   // Preview needs a verified, signed-in AND eligible identity: /api/me reports 'signed-in' for ineligible accounts too.
   const previewEligible = authStatus === 'signed-in' && authIdentity?.eligible === true;
+  const realFounderEmployee: Employee | null =
+    previewEligible && authIdentity?.isFounder
+      ? {
+          ...NO_DEMO_PERSONA,
+          id: authIdentity.employee.id,
+          permanentId: authIdentity.employee.employeeId,
+          name: authIdentity.employee.name,
+          designation: authIdentity.employee.designation,
+          role: 'CHAIRPERSON',
+          department: 'Operation Team',
+          team: 'Executive Board',
+          employmentType: 'Full-time',
+          employmentStatus: authIdentity.employee.status === 'INACTIVE' ? 'Offboarded' : 'Active',
+          avatarInitials: authIdentity.employee.name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase(),
+        }
+      : null;
   const [personaRole, setCurrentRole] = useState<RoleType>(NO_DEMO_PERSONA.role);
   const [personaEmployee, setCurrentEmployee] = useState<Employee>(NO_DEMO_PERSONA);
   const [demoPreviewRequested, setDemoPreview] = useState(false);
@@ -353,8 +366,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!previewEligible) setDemoPreview(false);
   }, [previewEligible]);
-  const currentRole: RoleType = demoPreview ? personaRole : NO_DEMO_PERSONA.role;
-  const currentEmployee: Employee = demoPreview ? personaEmployee : NO_DEMO_PERSONA;
+  const currentRole: RoleType = demoPreview ? personaRole : realFounderEmployee ? 'CHAIRPERSON' : NO_DEMO_PERSONA.role;
+  const currentEmployee: Employee = demoPreview ? personaEmployee : realFounderEmployee ?? NO_DEMO_PERSONA;
   const exitDemoPreview = () => setDemoPreview(false);
   const [directorPriorityOrder, setDirectorPriorityOrder] = useState<string>(
     'Equal Authority (Founder Resolves Conflicts)'
@@ -442,7 +455,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const getVisibleEmployees = (_includeOtherTeams = false): Employee[] => {
     if (currentRole === 'CHAIRPERSON') {
-      return employees.filter((e) => e.id !== currentEmployee.id);
+      return employees.filter((e) => e.id !== currentEmployee.id && e.name !== currentEmployee.name);
     }
     if (currentRole === 'DIRECTOR' || currentRole === 'OPERATION_HEAD') {
       const allowed = getDirectorAllowedDepartments(currentEmployee.id);

@@ -16,6 +16,9 @@ import AuthLayout from './AuthLayout';
 export default function RouteShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   if (isAuthPath(pathname)) return <AuthLayout>{children}</AuthLayout>;
+  // The root page owns its auth loading and redirect state so it can render login directly
+  // for signed-out visitors without mounting the authenticated workspace shell.
+  if (pathname === '/') return children;
   return (
     <AuthProvider>
       <AppProvider>

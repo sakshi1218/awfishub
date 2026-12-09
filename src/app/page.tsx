@@ -23,8 +23,8 @@ const AdminDashboard = dynamic(
 // M14: the real /api/me identity chooses the dashboard through verified mappings only. A demo persona is used
 // solely while a signed-in user has explicitly opened the demo preview; it is never a fallback.
 export default function MasterDashboardPage() {
-  const { currentRole, currentEmployee } = useApp();
   const { refresh } = useAuth();
+  const { currentRole, currentEmployee } = useApp();
   const { mode, resolution } = useDashboardPresentation();
 
   if (mode === 'real') {

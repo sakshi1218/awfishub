@@ -23,15 +23,15 @@ test('return path: rejects external, protocol-relative and unsafe destinations',
     '/login/reset',
     `/${'a'.repeat(2048)}`,
   ]) {
-    assert.equal(safeReturnPath(value), '/', value);
+    assert.equal(safeReturnPath(value), '/dashboard', value);
   }
-  assert.equal(postLoginDestination('?next=https%3A%2F%2Fevil.example'), '/');
+  assert.equal(postLoginDestination('?next=https%3A%2F%2Fevil.example'), '/dashboard');
   assert.equal(signInPathFor('//evil.example'), '/login');
 });
 
 test('return path: malformed and missing input defaults to the home page', () => {
   for (const value of [null, undefined, 1, '', 'tasks']) {
-    assert.equal(safeReturnPath(value), '/');
+    assert.equal(safeReturnPath(value), '/dashboard');
   }
-  assert.equal(postLoginDestination(''), '/');
+  assert.equal(postLoginDestination(''), '/dashboard');
 });

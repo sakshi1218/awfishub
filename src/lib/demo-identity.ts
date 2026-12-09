@@ -1,13 +1,15 @@
 // Phase 8.3 G5: demo identities and the database environment marker (application side).
 //
-// A demo identity carries the employee code prefix DEMO- and/or an @awfishub.test email. The database requires
-// both together; here EITHER marker makes an identity "demo" (a mixed one is never allowed). A demo identity is
+// A demo identity carries the employee code prefix DEMO- and/or an @awfishub.test email, except the exact
+// ML-F01 + founder@awfishub.test identity. Other test-domain identities require both markers together. A demo identity is
 // usable only when the DATABASE says it is a development environment (public.awfishub_is_development(), backed
 // by the owner-written DeploymentEnvironment marker). NODE_ENV and environment variables are never consulted.
 // Every failure (missing function before the G5 migration, a query error, an odd value) means "not development".
 
 export const DEMO_CODE_PREFIX = 'DEMO-';
 export const DEMO_EMAIL_DOMAIN = '@awfishub.test';
+export const POOJA_FOUNDER_EMPLOYEE_ID = 'ML-F01';
+export const POOJA_FOUNDER_EMAIL = 'founder@awfishub.test';
 
 export interface DemoIdentityFields {
   employeeId?: string | null;
@@ -19,8 +21,16 @@ export const hasDemoCode = (employeeId: unknown): boolean =>
 export const hasDemoEmail = (email: unknown): boolean =>
   typeof email === 'string' && email.trim().toLowerCase().endsWith(DEMO_EMAIL_DOMAIN);
 
-/** Either marker present. */
-export const isDemoIdentity = (e: DemoIdentityFields | null | undefined): boolean => !!e && (hasDemoCode(e.employeeId) || hasDemoEmail(e.email));
+/** Either demo marker present, except the one approved real founder identity. */
+export const isDemoIdentity = (e: DemoIdentityFields | null | undefined): boolean => {
+  if (!e) return false;
+  const employeeId = typeof e.employeeId === 'string' ? e.employeeId.trim().toUpperCase() : '';
+  const email = typeof e.email === 'string' ? e.email.trim().toLowerCase() : '';
+  // This exact, real employee identity is allowed to use the requested address. The employee code remains
+  // authoritative for demo accounts, so DEMO-* identities stay restricted even if their email changes.
+  if (employeeId === POOJA_FOUNDER_EMPLOYEE_ID && email === POOJA_FOUNDER_EMAIL) return false;
+  return hasDemoCode(employeeId) || hasDemoEmail(email);
+};
 
 /**
  * May this identity act? Non-demo identities: always (this guard never restricts them). Demo identities: only when

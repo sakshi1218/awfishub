@@ -1,8 +1,8 @@
 // M14: routes whose page tree presents the DEMO PERSONA's identity or workflows (it reads currentEmployee,
 // currentRole or getVisible* from AppContext: attendance check-in, leave requests, document uploads, "my" tasks,
-// meetings, notifications, persona-attributed record creation, ...). Outside an active, eligible demo preview these
-// routes are not rendered (AppLayout shows an explicit state instead), so neutral mode can never run an employee
-// workflow, create persona-attributed records or write employee data to browser storage.
+// meetings, notifications, persona-attributed record creation, ...). Outside an active, eligible demo preview, these
+// routes are blocked for ordinary employees. A verified RBAC Founder may enter using the real employee projection
+// in AppContext; API requests still authorize the real session server-side.
 //
 // Deliberate exceptions (reviewed; they read the persona but present no persona workflow in neutral mode):
 //   /accounts   - already shows its own "no access" screen when the persona is not the Chairperson (hosts real TDS).

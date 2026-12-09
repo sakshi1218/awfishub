@@ -46,14 +46,13 @@ test('guard: demo preview is off by default and honoured only for a signed-in AN
   assert.match(APP, /if \(!previewEligible\) setDemoPreview\(false\);/);
   // A signed-in-only gate is not accepted anywhere.
   assert.doesNotMatch(APP, /demoPreviewRequested && authStatus === 'signed-in'|if \(authStatus !== 'signed-in'\) return;/);
-  assert.match(code('src/components/layout/Navbar.tsx'), /const canPreview = authStatus === 'signed-in' && authIdentity\?\.eligible === true;/);
+  assert.doesNotMatch(code('src/components/layout/Navbar.tsx'), /canPreview|DEMO PREVIEW|MOCK ROLE SIMULATION/);
   assert.match(code('src/context/useDashboardPresentation.ts'), /app\.demoPreview && auth\.status === 'signed-in' && auth\.identity\?\.eligible === true/);
-  assert.match(APP, /const currentRole: RoleType = demoPreview \? personaRole : NO_DEMO_PERSONA\.role;/);
-  assert.match(APP, /const currentEmployee: Employee = demoPreview \? personaEmployee : NO_DEMO_PERSONA;/);
+  assert.match(APP, /const currentRole: RoleType = demoPreview \? personaRole : realFounderEmployee \? 'CHAIRPERSON' : NO_DEMO_PERSONA\.role;/);
+  assert.match(APP, /const currentEmployee: Employee = demoPreview \? personaEmployee : realFounderEmployee \?\? NO_DEMO_PERSONA;/);
   // Consumers only ever receive the derived values: the raw persona state is never named currentRole/currentEmployee.
   assert.doesNotMatch(APP, /const \[(currentRole|currentEmployee)\b/);
-  // Every activation path (Navbar persona list -> switchRole; organization preview and Admin simulated login ->
-  // switchEmployee) refuses a non-eligible identity before activating anything.
+  // Any remaining internal preview activation path refuses a non-eligible identity first.
   for (const fn of ['switchRole', 'switchEmployee']) {
     const body = APP.slice(APP.indexOf(`const ${fn} = `), APP.indexOf('};', APP.indexOf(`const ${fn} = `)));
     assert.match(body, /if \(!previewEligible\) return;/, fn);
@@ -64,18 +63,18 @@ test('guard: demo preview is off by default and honoured only for a signed-in AN
 
 test('guard: demo state never flows into authenticated identity, permissions or API calls', () => {
   assert.doesNotMatch(APP, /fetch\(|XMLHttpRequest|\/api\/|localStorage|sessionStorage/);
-  // AppContext only READS the auth status and identity eligibility; it never refreshes or changes the real identity.
+  // AppContext reads verified identity for the Founder UI projection; it never refreshes or changes the real identity.
   assert.match(APP, /const \{ status: authStatus, identity: authIdentity \} = useAuth\(\);/);
-  // The identity is read only to require eligibility, never merely destructured.
+  // Eligibility gates preview and the exact Founder role gates the real employee projection.
   assert.match(APP, /const previewEligible = authStatus === 'signed-in' && authIdentity\?\.eligible === true;/);
-  assert.equal((APP.match(/\bauthIdentity\b/g) ?? []).length, 2, 'authIdentity is used only in the eligibility condition');
+  assert.match(APP, /previewEligible && authIdentity\?\.isFounder/);
   assert.doesNotMatch(APP, /\brefresh\(|setState\(|fetchSessionIdentity/);
   for (const rel of ['src/context/AuthContext.tsx', 'src/lib/session-identity-client.ts', 'src/lib/dashboard-mapping.ts']) {
     assert.doesNotMatch(code(rel), /AppContext|useApp\b|currentRole|currentEmployee|demoPreview/, rel);
   }
 });
 
-test('guard: real mode grants no Chairperson/Director/Admin presentation; only FOUNDER -> FounderDashboard', () => {
+test('guard: real mode grants Founder presentation only from FOUNDER RBAC', () => {
   const hook = code('src/context/useDashboardPresentation.ts');
   const real = hook.slice(hook.indexOf("mode: 'real'"));
   for (const flag of ['founderExperience', 'directorExperience', 'operationHeadExperience', 'adminConsole', 'staffWorkspace', 'accountsSidebar']) {
@@ -104,7 +103,7 @@ test('guard: persona-specific "my" pages render only inside an active demo previ
   }
 });
 
-test('guard: every route whose page tree reads the persona identity is gated outside an eligible preview', () => {
+test('guard: persona-driven routes are registered and remain blocked for non-Founder real users', () => {
   const PERSONA = /\b(currentEmployee|currentRole|getVisibleTasksForCurrentUser|getVisibleEmployees|getDirectorAllowedDepartments)\b/;
   // Reviewed exceptions: see src/lib/demo-persona-routes.ts.
   const EXCEPTIONS = new Set(['/accounts', '/innovation', '/settings', '/', '/dashboard', '/overview']);
@@ -129,9 +128,9 @@ test('guard: every route whose page tree reads the persona identity is gated out
   for (const route of ['/', '/dashboard', '/overview', '/accounts', '/login', '/my-taskss']) assert.equal(requiresDemoPersona(route), false, route);
 });
 
-test('guard: AppLayout replaces gated routes with an explicit state whenever demo preview is not active', () => {
+test('guard: AppLayout allows verified Founders into persona-driven modules and blocks other real users', () => {
   const layout = code('src/components/layout/AppLayout.tsx');
-  assert.match(layout, /const personaRouteBlocked = mode !== 'demo' && requiresDemoPersona\(pathname\);/);
+  assert.match(layout, /const personaRouteBlocked = mode !== 'demo' && !isFounder && requiresDemoPersona\(pathname\);/);
   assert.match(layout, /\{personaRouteBlocked \? \(\s*<DashboardAccessState kind=\{blockedStateKind\}/);
   assert.match(layout, /resolution\.kind === 'mapped' \|\| resolution\.kind === 'unsupported' \? 'preview-required' : resolution\.kind/);
 });

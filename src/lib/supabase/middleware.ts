@@ -17,6 +17,7 @@ export interface SessionRefreshClient {
 
 export interface UpdateSessionOptions {
   requireAuthenticated?: boolean;
+  redirectRootToLogin?: boolean;
 }
 
 export interface UpdateSessionDeps {
@@ -46,7 +47,13 @@ export async function updateSession(
   options: UpdateSessionOptions = {},
 ) {
   let response = NextResponse.next({ request });
-  const { requireAuthenticated = false } = options;
+  const { requireAuthenticated = false, redirectRootToLogin = false } = options;
+  const rootRedirect = () => {
+    const redirect = NextResponse.redirect(new URL('/login', request.url));
+    response.cookies.getAll().forEach((cookie) => redirect.cookies.set(cookie));
+    redirect.headers.set('Cache-Control', 'private, no-store');
+    return redirect;
+  };
   const loginRedirect = () => {
     const destination = `${request.nextUrl.pathname}${request.nextUrl.search}`;
     const redirect = NextResponse.redirect(new URL(signInPathFor(destination), request.url));
@@ -56,11 +63,11 @@ export async function updateSession(
   };
 
   const config = deps.getConfig();
-  if (!config) return requireAuthenticated ? loginRedirect() : response;
+  if (!config) return requireAuthenticated ? loginRedirect() : redirectRootToLogin ? rootRedirect() : response;
 
   // No Supabase session cookie: nothing to refresh, and no call to the Auth server.
   if (!request.cookies.getAll().some(({ name }) => isSupabaseAuthCookieName(name))) {
-    return requireAuthenticated ? loginRedirect() : response;
+    return requireAuthenticated ? loginRedirect() : redirectRootToLogin ? rootRedirect() : response;
   }
 
   let authenticated = false;
@@ -89,5 +96,6 @@ export async function updateSession(
   }
 
   if (requireAuthenticated && !authenticated) return loginRedirect();
+  if (redirectRootToLogin) return rootRedirect();
   return response;
 }

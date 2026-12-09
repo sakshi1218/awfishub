@@ -6,7 +6,8 @@
 // and the sign-in page itself (no redirect loop). Never a security boundary on its own: every page request is
 // still checked by the middleware and every API by the server.
 
-export const DEFAULT_RETURN_PATH = '/';
+// `/` is the public sign-in entry point, so authenticated users must land on the dashboard route.
+export const DEFAULT_RETURN_PATH = '/dashboard';
 export const RETURN_PATH_PARAM = 'next';
 const MAX_RETURN_PATH = 2048;
 const SIGN_IN_PATH = '/login';

@@ -17,7 +17,7 @@ export interface TdsSubject {
   isFounder: boolean;
   /** TdsAccess.permission, or null when there is no grant. */
   grant: string | null;
-  /** Phase 8.3 G5: DEMO- code or @awfishub.test email. Demo identities never have TDS access, in any environment. */
+  /** DEMO-* code or @awfishub.test email, except the exact approved ML-F01 founder identity. */
   demoIdentity?: boolean;
 }
 
@@ -26,7 +26,8 @@ export interface TdsSubject {
  * $1 = Employee.id (uuid). No row: the employee does not exist.
  */
 export const TDS_SUBJECT_SQL = `SELECT e."status" AS status, public.rbac_is_founder(e."id") AS "isFounder", ta."permission" AS "grant",
-         (upper(e."employeeId") LIKE 'DEMO-%' OR lower(e."email") LIKE '%@awfishub.test') AS "demoIdentity"
+         (upper(e."employeeId") LIKE 'DEMO-%' OR (lower(e."email") LIKE '%@awfishub.test'
+           AND NOT (upper(e."employeeId") = 'ML-F01' AND lower(e."email") = 'founder@awfishub.test'))) AS "demoIdentity"
   FROM public."Employee" e LEFT JOIN public."TdsAccess" ta ON ta."employeeId" = e."id"
   WHERE e."id" = $1::uuid`;
 

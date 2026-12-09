@@ -98,7 +98,7 @@ export async function resolveAuthenticatedEmployee(deps: AuthDeps): Promise<Auth
 
   // 5. Phase 8.3 G5: a demo employee code (DEMO-) acts only where the database is marked development. Fail closed on
   //    any doubt; non-demo codes never reach this query. Email is not read here (it is never identity): the database
-  //    requires DEMO- and @awfishub.test together, and the RBAC loader (authz-data) and TDS check both markers again.
+  //    requires DEMO- and @awfishub.test together, with one exact real-employee exception; RBAC/TDS repeat that policy.
   if (hasDemoCode(employee.employeeId)) {
     let development = false;
     try {

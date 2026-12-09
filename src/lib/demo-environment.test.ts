@@ -14,7 +14,7 @@ import { createFakeDb } from './account-linking.fake';
 
 // ---------- markers ----------
 
-test('markers: DEMO- code and @awfishub.test email (case-insensitive); either one makes an identity demo', () => {
+test('markers: demo markers stay restricted except the exact Pooja founder employee identity', () => {
   assert.equal(hasDemoCode('DEMO-F01'), true);
   assert.equal(hasDemoCode('demo-e01'), true);
   assert.equal(hasDemoCode('ML-F01'), false);
@@ -24,6 +24,9 @@ test('markers: DEMO- code and @awfishub.test email (case-insensitive); either on
   assert.equal(hasDemoEmail('founder@awfishub.com'), false);
   assert.equal(isDemoIdentity({ employeeId: 'DEMO-F01', email: 'x@mindlyft.example' }), true, 'mixed counts as demo');
   assert.equal(isDemoIdentity({ employeeId: 'ML-E07', email: 'x@awfishub.test' }), true, 'mixed counts as demo');
+  assert.equal(isDemoIdentity({ employeeId: 'ML-F01', email: 'founder@awfishub.test' }), false, 'approved real founder identity');
+  assert.equal(isDemoIdentity({ employeeId: 'DEMO-F01', email: 'founder@awfishub.test' }), true, 'demo employee code remains authoritative');
+  assert.equal(isDemoIdentity({ employeeId: 'ML-F02', email: 'founder@awfishub.test' }), true, 'exception is tied to Pooja employee code');
   assert.equal(isDemoIdentity({ employeeId: 'ML-E07', email: 'ravi@mindlyft.example' }), false);
 });
 
@@ -34,6 +37,7 @@ test('decision: non-demo always allowed; demo only with both markers AND develop
   for (const dev of [false, undefined, null, 'true', 1, {}]) assert.equal(demoIdentityAllowed(demo, dev), false, String(dev));
   assert.equal(demoIdentityAllowed({ employeeId: 'DEMO-F01', email: 'f@mindlyft.example' }, true), false, 'code without test email');
   assert.equal(demoIdentityAllowed({ employeeId: 'ML-F09', email: 'f@awfishub.test' }, true), false, 'test email without code');
+  assert.equal(demoIdentityAllowed({ employeeId: 'ML-F01', email: 'founder@awfishub.test' }, false), true, 'real founder identity works outside development');
 });
 
 test('loadIsDevelopment: only exactly one row with development === true; errors and odd values fail closed', async () => {

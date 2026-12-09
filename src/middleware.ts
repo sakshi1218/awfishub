@@ -7,6 +7,7 @@ import { updateSession } from '@/lib/supabase/middleware';
 export async function middleware(request: NextRequest) {
   return updateSession(request, undefined, {
     requireAuthenticated: requiresAuthenticatedPage(request.nextUrl.pathname),
+    redirectRootToLogin: request.nextUrl.pathname === '/',
   });
 }
 

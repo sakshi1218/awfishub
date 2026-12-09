@@ -19,7 +19,7 @@ export interface DashboardPresentation {
   resolution: DashboardResolution;
   /** Founder dashboard landing layout: the approved FOUNDER -> FounderDashboard mapping, or the demo Founder persona. */
   founderDashboard: boolean;
-  /** Chairperson navigation privileges (Task Management, Placement Drives, ...): demo preview only, never real mode. */
+  /** Demo Founder navigation presentation. Real-mode navigation is kept unchanged. */
   founderExperience: boolean;
   directorExperience: boolean;
   operationHeadExperience: boolean;
@@ -50,8 +50,8 @@ export function useDashboardPresentation(): DashboardPresentation {
     };
   }
 
-  // Real mode: the approved mapping is FOUNDER -> FounderDashboard (a dashboard component only; FOUNDER is not
-  // CHAIRPERSON). Navigation and module privileges stay off: the module pages present the neutral demo-off persona.
+  // Real FOUNDER is mapped from RBAC, not a demo persona. The shared UI uses the Chairperson presentation while
+  // API requests continue to authorize from the verified session and database RBAC context.
   const founder = resolution.kind === 'mapped' && resolution.dashboard === 'FOUNDER';
   return {
     mode: 'real',

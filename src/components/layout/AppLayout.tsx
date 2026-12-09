@@ -30,9 +30,9 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     mode,
     resolution,
   } = useDashboardPresentation();
-  const { refresh } = useAuth();
+  const { refresh, isFounder } = useAuth();
   // M14: persona workflow routes render only inside an active, eligible demo preview (see demo-persona-routes).
-  const personaRouteBlocked = mode !== 'demo' && requiresDemoPersona(pathname);
+  const personaRouteBlocked = mode !== 'demo' && !isFounder && requiresDemoPersona(pathname);
   const blockedStateKind =
     resolution.kind === 'mapped' || resolution.kind === 'unsupported' ? 'preview-required' : resolution.kind;
   const isEducationView = pathname === '/education/overview';
@@ -42,7 +42,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     (pathname === '/' || pathname === '/dashboard' || pathname.toLowerCase() === '/overview');
   // M2: the immersive landing hides the sidebar and relies on the Chairperson pillar dock in the Navbar, which M14
   // shows only in the demo preview. A real Founder therefore keeps the sidebar (no landing without navigation).
-  const isImmersiveFounderLanding = isFounderLanding && founderExperience && !adminConsole;
+  const isImmersiveFounderLanding = mode === 'demo' && isFounderLanding && founderExperience && !adminConsole;
 
   const isDashboardEntry =
     isChairperson &&
@@ -62,7 +62,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     pathname === '/hr' ||
     pathname.startsWith('/hr/');
   const isPodcastModule = pathname === '/podcast' || pathname.startsWith('/podcast/');
-  const showBusinessPillarsSidebar =
+  const showBusinessPillarsSidebar = mode === 'demo' && (
     pathname === '/Overview' ||
     pathname === '/media' ||
     pathname.startsWith('/media/') ||
@@ -73,7 +73,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     pathname === '/technical' ||
     pathname.startsWith('/technical/') ||
     isPodcastModule ||
-    (isChairperson && (pathname === '/' || pathname === '/dashboard' || isBusinessPillarsModule));
+    (isChairperson && (pathname === '/' || pathname === '/dashboard' || isBusinessPillarsModule)));
 
   useEffect(() => {
     if (!isDashboardEntry) {

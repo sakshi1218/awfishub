@@ -14,7 +14,8 @@ export const MAX_REPORTING_DEPTH = 32;
 export async function loadActorData(db: Executor, employeeId: string): Promise<RawActorData> {
   const actorRows = await db.$queryRaw<{ id: string; status: string; isDemo: boolean; verified: boolean; demoIdentity: boolean }[]>`
     SELECT e."id"::text AS id, e."status" AS status, e."isDemo" AS "isDemo", e."identityVerifiedAt" IS NOT NULL AS verified,
-           (upper(e."employeeId") LIKE 'DEMO-%' OR lower(e."email") LIKE '%@awfishub.test') AS "demoIdentity"
+           (upper(e."employeeId") LIKE 'DEMO-%' OR (lower(e."email") LIKE '%@awfishub.test'
+             AND NOT (upper(e."employeeId") = 'ML-F01' AND lower(e."email") = 'founder@awfishub.test'))) AS "demoIdentity"
     FROM public."Employee" e WHERE e."id" = ${employeeId}::uuid`;
   if (actorRows.length !== 1) throw new Error('authz: employee not found');
   const a = actorRows[0];

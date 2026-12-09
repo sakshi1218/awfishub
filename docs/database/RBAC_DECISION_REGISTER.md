@@ -118,6 +118,7 @@ Salary, bank details and sensitive personal information are **out of scope for M
 - **Add `isDemo` to the proposed Employee Prisma model** (Milestone 7B).
 - **Demo employees cannot receive production roles or permissions.** This is enforced in the mapping script, in the role-assignment API, and by a database rule.
 - **Demo records are preserved.** They are deactivated only after a dependency review of linked tasks, attendance, leave, reports and sales rows. They are **never deleted automatically**.
+- **Founder identity reconciliation (approved, Supabase development):** `founder@awfishub.test` is a real employee login only for verified employee `ML-F01` (Pooja Ahire). The existing linked `DEMO-F01` record is retained as inactive history; other `@awfishub.test` and `DEMO-*` identities remain subject to the development-only demo restrictions.
 
 ### 1.11 TDS for this milestone (APPROVED)
 

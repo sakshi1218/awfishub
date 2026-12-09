@@ -71,7 +71,7 @@ export interface RawHolding {
 export interface RawActorData {
   actor: {
     id: string; status: string; isDemo: boolean; identityVerified: boolean;
-    /** Phase 8.3 G5: DEMO- code or @awfishub.test email. Anything but false (when present) counts as demo. */
+    /** DEMO-* code or @awfishub.test email, except the exact approved ML-F01 founder identity. */
     demoIdentity?: boolean;
     /** Phase 8.3 G5: public.awfishub_is_development(), loaded only for demo identities. Only true allows them. */
     developmentEnvironment?: boolean;
@@ -584,10 +584,19 @@ export interface AuthorizeDeps {
   log?: (label: AuthzLogLabel, errorName: string) => void;
 }
 
-/** The error's class name only (e.g. PrismaClientKnownRequestError); never its message, stack or data. */
+/** Sanitized error class and database error codes; never message, SQL, stack, params or row data. */
 export function safeErrorName(error: unknown): string {
   const name = error instanceof Error ? error.name : '';
-  return /^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(name) ? name : 'UnknownError';
+  if (!/^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(name)) return 'UnknownError';
+  if (name !== 'PrismaClientKnownRequestError' || typeof error !== 'object' || error === null) return name;
+
+  const prismaError = error as { code?: unknown; meta?: unknown };
+  const prismaCode = typeof prismaError.code === 'string' && /^P\d{4}$/.test(prismaError.code) ? prismaError.code : null;
+  const dbCode = typeof prismaError.meta === 'object' && prismaError.meta !== null
+    ? (prismaError.meta as { code?: unknown }).code
+    : null;
+  const sqlState = typeof dbCode === 'string' && /^\d{5}$/.test(dbCode) ? dbCode : null;
+  return [name, prismaCode, sqlState].filter(Boolean).join('_');
 }
 
 function report(deps: AuthorizeDeps, label: AuthzLogLabel, errorName: string) {

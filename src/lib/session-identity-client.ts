@@ -48,8 +48,8 @@ export function parseSessionIdentity(body: unknown): SessionIdentity | null {
   };
 }
 
-/** GET /api/me with the browser's own session cookie. Sends nothing else. */
-export async function fetchSessionIdentity(fetchImpl: FetchLike = fetch): Promise<SessionIdentityState> {
+/** One GET /api/me with the browser's own session cookie. Sends nothing else. */
+async function readSessionIdentity(fetchImpl: FetchLike): Promise<SessionIdentityState> {
   let response: Response;
   try {
     response = await fetchImpl('/api/me', { method: 'GET', credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' } });
@@ -67,6 +67,14 @@ export async function fetchSessionIdentity(fetchImpl: FetchLike = fetch): Promis
   }
   const identity = parseSessionIdentity(body);
   return identity ? { kind: 'signed-in', identity } : { kind: 'unavailable' };
+}
+
+/** Retry a transient identity outage once before showing the unavailable state. */
+export async function fetchSessionIdentity(fetchImpl: FetchLike = fetch): Promise<SessionIdentityState> {
+  const first = await readSessionIdentity(fetchImpl);
+  if (first.kind !== 'unavailable') return first;
+  await new Promise((resolve) => setTimeout(resolve, 250));
+  return readSessionIdentity(fetchImpl);
 }
 
 /** Ends the current browser session through the same-origin server logout route. */

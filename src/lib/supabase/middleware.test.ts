@@ -45,6 +45,31 @@ test('middleware: missing Supabase config fails closed for pages but leaves APIs
   }
 });
 
+test('middleware: root always redirects to login and preserves refreshed cookies', async () => {
+  const missingConfig = await updateSession(
+    request('/'),
+    { getConfig: () => null, createClient: () => { throw new Error('not called'); } },
+    { redirectRootToLogin: true },
+  );
+  assert.equal(missingConfig.status, 307);
+  assert.equal(new URL(missingConfig.headers.get('location') ?? '').pathname, '/login');
+
+  const validSession = await updateSession(
+    request('/', 'sb-testref-auth-token=valid'),
+    {
+      getConfig: () => CONFIG,
+      createClient: (_config, cookies) => ({ auth: { getUser: async () => {
+        cookies.setAll([{ name: 'sb-testref-auth-token', value: 'refreshed', options: { path: '/' } }]);
+        return { data: { user: { id: 'auth-user-id' } }, error: null };
+      } } }),
+    },
+    { redirectRootToLogin: true },
+  );
+  assert.equal(validSession.status, 307);
+  assert.equal(new URL(validSession.headers.get('location') ?? '').pathname, '/login');
+  assert.equal(validSession.headers.get('set-cookie')?.includes('refreshed'), true);
+});
+
 test('middleware: no Supabase session cookie means no client and no Auth call', async () => {
   let created = 0;
   const deps: UpdateSessionDeps = {

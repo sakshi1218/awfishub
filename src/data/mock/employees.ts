@@ -5,7 +5,7 @@ export const MOCK_EMPLOYEES: Employee[] = [
     id: 'AWF-EMP-001',
     permanentId: 'AWF-EMP-001',
     name: 'Pooja Ahire',
-    email: 'pooja.ahire@mindlyft.in',
+    email: 'founder@awfishub.test',
     phone: '+91 98220 11001',
     designation: 'Founder',
     role: 'CHAIRPERSON',

@@ -25,9 +25,8 @@ import {
 import { useApp } from '@/context/AppContext';
 import { useAuth } from '@/context/AuthContext';
 import { useDashboardPresentation } from '@/context/useDashboardPresentation';
-import { RoleType } from '@/types';
 import { getNavigationEntry } from '@/lib/navigation';
-import { fetchSessionIdentity, logoutSession, type SessionIdentityState } from '@/lib/session-identity-client';
+import { logoutSession } from '@/lib/session-identity-client';
 import { useDashboardEntrance } from './DashboardEntranceContext';
 
 interface NavbarProps {
@@ -45,8 +44,6 @@ export default function Navbar({
 }: NavbarProps) {
   const {
     currentRole,
-    currentEmployee,
-    switchRole,
     exitDemoPreview,
     darkMode,
     toggleDarkMode,
@@ -62,10 +59,8 @@ export default function Navbar({
   const pathname = usePathname();
   const router = useRouter();
   // M14: demo persona applies only during an explicit demo preview by a signed-in user.
-  const { status: authStatus, identity: authIdentity, clearIdentity } = useAuth();
-  const { mode, staffWorkspace, notificationOwnerId } = useDashboardPresentation();
-  const inDemo = mode === 'demo';
-  const canPreview = authStatus === 'signed-in' && authIdentity?.eligible === true;
+  const { clearIdentity, identity: realIdentity, status: identityStatus } = useAuth();
+  const { staffWorkspace, notificationOwnerId } = useDashboardPresentation();
   const playDashboardEntrance = useDashboardEntrance();
   const verticalNavRef = useRef<HTMLElement>(null);
   const lastScrollY = useRef(0);
@@ -84,19 +79,12 @@ export default function Navbar({
 
   const [roleOpen, setRoleOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
-  // Phase 8.3: the REAL signed-in account (verified session + RBAC), shown next to the demo persona. The demo role
-  // switcher below only changes mock data in this browser; it never changes who the server thinks you are.
-  const [realSession, setRealSession] = useState<SessionIdentityState | null>(null);
-  useEffect(() => {
-    let active = true;
-    void fetchSessionIdentity().then((state) => { if (active) setRealSession(state); });
-    return () => { active = false; };
-  }, []);
+  // Use the shared AuthProvider result so the navbar does not issue a second concurrent /api/me query.
   const realAccountLabel =
-    realSession === null ? 'Checking sign-in…'
-      : realSession.kind === 'signed-in' ? `${realSession.identity.employee.name}${realSession.identity.roles.length ? ` · ${realSession.identity.roles.join(', ')}` : ''}`
-        : realSession.kind === 'signed-out' ? 'Not signed in'
-          : realSession.kind === 'not-linked' ? 'Signed in, not linked to an employee'
+    identityStatus === 'loading' ? 'Checking sign-in…'
+      : identityStatus === 'signed-in' && realIdentity ? `${realIdentity.employee.name}${realIdentity.roles.length ? ` · ${realIdentity.roles.join(', ')}` : ''}`
+        : identityStatus === 'signed-out' ? 'Not signed in'
+          : identityStatus === 'not-linked' ? 'Signed in, not linked to an employee'
             : 'Unavailable';
   const onSignOut = async () => {
     if (signingOut) return;
@@ -107,7 +95,6 @@ export default function Navbar({
     exitDemoPreview();
     dismissToast();
     clearIdentity();
-    setRealSession({ kind: 'signed-out' });
 
     let failed = false;
     try {
@@ -115,7 +102,7 @@ export default function Navbar({
     } catch {
       failed = true;
     }
-    router.replace(failed ? '/login?logout=failed' : '/login');
+    window.location.replace(failed ? '/login?logout=failed' : '/login');
   };
   const [dockMagnifications, setDockMagnifications] = useState([1, 1, 1, 1, 1, 1]);
 
@@ -192,16 +179,13 @@ export default function Navbar({
     };
   }, [playDashboardEntrance]);
 
-  // M14: outside the demo preview the button shows the REAL account, never a demo persona.
-  const realIdentity = realSession?.kind === 'signed-in' ? realSession.identity : null;
-  const displayName = inDemo ? currentEmployee.name : realIdentity?.employee.name ?? realAccountLabel;
-  const displayRoleLabel = inDemo
-    ? currentEmployee.id === 'ADMIN-001' ? 'ADMIN' : currentRole.replace('_', ' ')
-    : realIdentity
-      ? realIdentity.roles.length
-        ? `${realIdentity.roles[0].replace(/_/g, ' ')}${realIdentity.roles.length > 1 ? ` +${realIdentity.roles.length - 1}` : ''}`
-        : 'No role'
-      : null;
+  // The account menu always reflects the verified session identity.
+  const displayName = realIdentity?.employee.name ?? realAccountLabel;
+  const displayRoleLabel = realIdentity
+    ? realIdentity.roles.length
+      ? `${realIdentity.roles[0].replace(/_/g, ' ')}${realIdentity.roles.length > 1 ? ` +${realIdentity.roles.length - 1}` : ''}`
+      : 'No role'
+    : null;
 
   const initials = displayName
     .split(' ')
@@ -209,30 +193,6 @@ export default function Navbar({
     .slice(0, 2)
     .join('')
     .toUpperCase();
-
-  const roleOptions: {
-    role: RoleType;
-    label: string;
-    name: string;
-    empId: string;
-    dept: string;
-  }[] = [
-    { role: 'CHAIRPERSON', label: 'Founder', name: 'Pooja Ahire', empId: 'AWF-EMP-001', dept: 'Executive Board' },
-    { role: 'CHAIRPERSON', label: 'Administrator', name: 'Administrator', empId: 'ADMIN-001', dept: 'All company modules' },
-    { role: 'DIRECTOR', label: 'Education Director', name: 'Anchal Agawane', empId: 'AWF-EMP-002', dept: 'Trainer, Counselor, TeleCaller' },
-    { role: 'DIRECTOR', label: 'Innovation Director', name: 'Rutuja Botre', empId: 'AWF-EMP-003', dept: 'Sales, Media, Interns' },
-    { role: 'DIRECTOR', label: 'Director (Tech & Accounts)', name: 'Shubham Jadhav', empId: 'AWF-EMP-004', dept: 'Technical Team & Accounts' },
-    { role: 'OPERATION_HEAD', label: 'Operation Head', name: 'Jayendra Walunj', empId: 'AWF-EMP-005', dept: 'Operation Team' },
-    { role: 'TEAM_LEAD', label: 'Team Lead', name: 'Tanvi Patil', empId: 'AWF-EMP-008', dept: 'Technical Team' },
-    { role: 'FACULTY', label: 'Faculty', name: 'Dr. Kunal More', empId: 'AWF-EMP-011', dept: 'Assigned Batches Only' },
-    { role: 'STAFF', label: 'Staff Member', name: 'Sneha Shinde', empId: 'AWF-EMP-013', dept: 'Technical Team' },
-    { role: 'INTERN', label: 'Intern', name: 'Aarav Sharma', empId: 'AWF-INT-001', dept: 'Interns' },
-  ];
-
-  // Enforce Director isolation in the switcher: when viewing as a Director, hide other Directors
-  const visibleRoleOptions = roleOptions.filter(
-    (opt) => !(inDemo && currentRole === 'DIRECTOR' && opt.role === 'DIRECTOR' && opt.empId !== currentEmployee.id)
-  );
 
   const otherDepartments = [
     { name: 'Media', href: '/media', icon: Megaphone },
@@ -464,7 +424,6 @@ export default function Navbar({
             <div role="menu" className="absolute right-0 mt-2 w-64 overflow-hidden rounded-xl border border-border bg-card p-3 text-foreground shadow-xl">
               <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Signed-in account</p>
               <p className="mt-1 truncate text-xs font-medium">{realAccountLabel}</p>
-              {inDemo && <p className="mt-1 text-[10px] text-muted-foreground">Demo preview is presentation-only.</p>}
               <button
                 type="button"
                 role="menuitem"
@@ -539,82 +498,15 @@ export default function Navbar({
                 {displayRoleLabel}
               </span>
             )}
-            {inDemo && (
-              <span title="Demo preview persona: mock data only, no real permissions" className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">
-                Demo
-              </span>
-            )}
             <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
           </button>
 
           {roleOpen && (
-            <div className="absolute right-0 mt-2 w-80 overflow-hidden rounded-2xl border border-border bg-card shadow-xl shadow-slate-900/5 sm:w-96">
-              <div className="border-b border-border px-4 py-3">
-                <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wide text-foreground">
-                  <ShieldCheck className="h-4 w-4 text-primary" />
-                  Demo Preview · Mock Role Simulation
-                </div>
-                <p className="mt-0.5 text-[10px] text-muted-foreground">
-                  Visual UI role preview with mock data only. It grants no permissions and never changes your real account. Directors are isolated from viewing each other.
-                </p>
-                <p className="mt-1.5 rounded-lg bg-muted px-2 py-1 text-[10px] text-foreground" data-testid="real-account">
-                  <span className="font-semibold">Signed-in account:</span> {realAccountLabel}
-                </p>
-                {inDemo && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      exitDemoPreview();
-                      setRoleOpen(false);
-                    }}
-                    className="mt-1.5 w-full rounded-lg border border-border px-2 py-1 text-left text-[10px] font-semibold text-primary transition-colors hover:bg-accent/40"
-                  >
-                    Exit demo preview · return to your signed-in account
-                  </button>
-                )}
-                {!canPreview && (
-                  <p className="mt-1.5 text-[10px] text-muted-foreground">
-                    Sign in with a linked, verified employee account to use the demo preview.
-                  </p>
-                )}
-              </div>
-
-              <div className="max-h-80 divide-y divide-border overflow-y-auto">
-                {visibleRoleOptions.map((opt) => {
-                  const selected = inDemo && currentEmployee.id === opt.empId;
-                  return (
-                    <button
-                      key={`${opt.empId}-${opt.label}`}
-                      disabled={!canPreview}
-                      onClick={() => {
-                        if (!canPreview) return;
-                        switchRole(opt.role, opt.empId);
-                        setRoleOpen(false);
-                        if (opt.empId === 'ADMIN-001') {
-                          router.push('/');
-                        }
-                      }}
-                      className={`flex w-full items-center justify-between px-4 py-2.5 text-left transition-colors hover:bg-muted/60 disabled:cursor-not-allowed disabled:opacity-50 ${
-                        selected ? 'bg-accent/50' : ''
-                      }`}
-                    >
-                      <div className="min-w-0 pr-2">
-                        <div className="flex items-center gap-2">
-                          <span className="truncate text-xs font-bold text-foreground">{opt.name}</span>
-                          <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground">
-                            {opt.label}
-                          </span>
-                        </div>
-                        <p className="mt-0.5 text-[10px] text-muted-foreground">
-                          {opt.dept} • {opt.empId}
-                        </p>
-                      </div>
-                      {selected && <Check className="h-4 w-4 shrink-0 text-primary" />}
-                    </button>
-                  );
-                })}
-              </div>
-              <div className="border-t border-border p-2">
+            <div className="absolute right-0 mt-2 w-72 overflow-hidden rounded-2xl border border-border bg-card p-3 shadow-xl shadow-slate-900/5">
+              <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Signed-in account</p>
+              <p className="mt-1 truncate text-xs font-semibold text-foreground" data-testid="real-account">{realAccountLabel}</p>
+              {realIdentity && <p className="mt-1 text-[10px] text-muted-foreground">{realIdentity.employee.employeeId}</p>}
+              <div className="mt-3 border-t border-border pt-2">
                 <button
                   type="button"
                   onClick={() => void onSignOut()}
