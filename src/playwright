@@ -1,7 +1,0 @@
-
-What did your four Playwright tests check?
-Test	What it verified	Result
-Login page	Login page opens and displays the sign-in form	Passed
-Anonymous identity	An unauthenticated visitor cannot retrieve employee identity	Passed
-Employee page protection	Unauthenticated visitors are redirected to login	Passed
-Administrator protection	Unauthenticated visitors cannot directly access /admin	Passed
