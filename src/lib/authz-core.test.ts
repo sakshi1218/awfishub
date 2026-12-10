@@ -70,7 +70,7 @@ const adminCtx = () =>
   ctxOf(data({
     roles: [{ code: 'ADMIN', isProtected: false }],
     holdings: [
-      h('rbac.roles.assign', 'ORG', 'role', 'ADMIN', true), h('rbac.grants.manage', 'ORG', 'role', 'ADMIN', true),
+      h('rbac.roles.assign', 'ORG', 'role', 'ADMIN', true), h('rbac.department_grants.manage', 'ORG', 'role', 'ADMIN', true),
       h('employees.view', 'ORG', 'role', 'ADMIN'), h('tasks.view', 'ORG', 'role', 'ADMIN'), h('leave.view', 'ORG', 'role', 'ADMIN'),
     ],
   }));
@@ -304,12 +304,12 @@ test('10. missing scope fails closed; scopeWhere never widens and never returns 
 
 test('13. delegation cannot exceed the actor\'s authority (permission held, scope ceiling, ORG-only management)', () => {
   const admin = adminCtx();
-  assert.equal(assertCanGrant(admin, target(), { kind: 'permission', permission: { code: 'tasks.view', isSensitive: false }, scope: 'ORG' }).ok, true);
+  assert.equal(assertCanGrant(admin, target(), { kind: 'permission', permission: { code: 'tasks.view', isSensitive: false }, scope: 'ORG' }).ok, false);
   assert.equal(assertCanGrant(admin, target(), { kind: 'permission', permission: { code: 'meetings.manage', isSensitive: false }, scope: 'OWN' }).ok, false, 'not held');
   // Scope ceiling: a REPORTING_TREE holder cannot grant ORG, and DEPARTMENT is covered only by ORG.
   const director = ctxOf(data({
-    roles: [{ code: 'DIRECTOR', isProtected: false }, { code: 'ADMIN', isProtected: false }],
-    holdings: [h('rbac.grants.manage', 'ORG', 'role', 'ADMIN', true), h('tasks.manage', 'REPORTING_TREE', 'role', 'DIRECTOR')],
+    roles: [{ code: 'DIRECTOR', isProtected: false }],
+    holdings: [h('rbac.grants.manage', 'ORG', 'role', 'DIRECTOR', true), h('tasks.manage', 'REPORTING_TREE', 'role', 'DIRECTOR')],
   }));
   const grant = (scope: string) => assertCanGrant(director, target(), { kind: 'permission', permission: { code: 'tasks.manage', isSensitive: false }, scope });
   assert.equal(grant('REPORTING_TREE').ok, true);
@@ -323,9 +323,9 @@ test('13. delegation cannot exceed the actor\'s authority (permission held, scop
   // A department grant does not make its holder able to delegate.
   const deptHolder = ctxOf(data({ holdings: [h('rbac.grants.manage', 'ORG', 'grant', null, true)], departmentGrants: [{ permission: 'leave.view', departmentId: DEPT_A }] }));
   assert.equal(assertCanGrant(deptHolder, target(), { kind: 'permission', permission: { code: 'leave.view', isSensitive: false }, scope: 'OWN' }).ok, false);
-  // Role assignment: every permission of the role at its scope.
+  // Non-ADMIN role assignment retains permission-coverage delegation.
   const role = (perms: [string, string][]) => ({ kind: 'role' as const, role: { code: 'MANAGER', isProtected: false, isActive: true, permissions: perms.map(([code, scope]) => ({ code, scope, isSensitive: false })) } });
-  assert.equal(assertCanGrant(admin, target(), role([['tasks.view', 'DIRECT_REPORTS']])).ok, true);
+  assert.equal(assertCanGrant(admin, target(), role([['tasks.view', 'DIRECT_REPORTS']])).ok, false, 'ADMIN needs explicit policy evidence');
   assert.equal(assertCanGrant(admin, target(), role([['tasks.view', 'DIRECT_REPORTS'], ['leave.approve.manager', 'DIRECT_REPORTS']])).ok, false);
   // Finance: Admin can never delegate it; the Founder can.
   const fin = { kind: 'permission' as const, permission: { code: 'finance.view', isSensitive: true }, scope: 'ORG' };
@@ -340,6 +340,43 @@ test('13. delegation cannot exceed the actor\'s authority (permission held, scop
   const bundle = { kind: 'bundle' as const, bundle: { code: 'ELEVATED_DIRECTOR', isProtected: true, permissions: [] } };
   assert.equal(assertCanGrant(admin, target(), bundle).ok, false);
   assert.equal(assertCanGrant(founderCtx(), target(), bundle).ok, true);
+});
+
+test('ADMIN delegates approved EMPLOYEE without holding its business permissions and may revoke symmetrically', () => {
+  const employeeRole = { kind: 'role' as const, role: { code: 'EMPLOYEE', isProtected: false, isActive: true, permissions: [
+    { code: 'projects.view', scope: 'OWN', isSensitive: false }, { code: 'leave.request', scope: 'OWN', isSensitive: false },
+  ] } };
+  const approval = { approvedRoleCode: 'EMPLOYEE', approvedFingerprint: 'approved-hash', currentFingerprint: 'approved-hash' };
+  const admin = ctxOf(data({ roles: [{ code: 'ADMIN', isProtected: false }], holdings: [h('rbac.roles.assign', 'ORG', 'role', 'ADMIN', true)] }));
+  assert.equal(assertCanGrant(admin, target(), employeeRole, 'grant', approval).ok, true);
+  assert.equal(assertCanGrant(admin, target(), employeeRole, 'revoke', approval).ok, true);
+  const scopedAdmin = ctxOf(data({ roles: [{ code: 'ADMIN', isProtected: false }], holdings: [h('rbac.roles.assign', 'OWN', 'role', 'ADMIN', true)] }));
+  assert.equal(assertCanGrant(scopedAdmin, target(), employeeRole, 'grant', approval).ok, false, 'delegation capability must be ORG scoped');
+});
+
+test('ADMIN role delegation fails closed for absent allowlist entries and fingerprint mismatches', () => {
+  const role = { kind: 'role' as const, role: { code: 'EMPLOYEE', isProtected: false, isActive: true, permissions: [] } };
+  assert.equal(assertCanGrant(adminCtx(), target(), role, 'grant').ok, false, 'missing policy row is not legacy permission-coverage authority');
+  assert.equal(assertCanGrant(adminCtx(), target(), role, 'grant', { approvedRoleCode: 'EMPLOYEE', approvedFingerprint: 'old', currentFingerprint: 'new' }).ok, false);
+  const otherRole = { kind: 'role' as const, role: { ...role.role, code: 'HR' } };
+  assert.equal(assertCanGrant(adminCtx(), target(), otherRole, 'grant', { approvedRoleCode: 'EMPLOYEE', approvedFingerprint: 'same', currentFingerprint: 'same' }).ok, false);
+});
+
+test('an ADMIN mixed-role actor cannot use non-ADMIN holdings to bypass delegation policy', () => {
+  const mixed = ctxOf(data({
+    roles: [{ code: 'ADMIN', isProtected: false }, { code: 'DIRECTOR', isProtected: false }],
+    holdings: [h('rbac.roles.assign', 'ORG', 'role', 'ADMIN', true), h('projects.view', 'ORG', 'role', 'DIRECTOR')],
+  }));
+  const role = { kind: 'role' as const, role: { code: 'HR', isProtected: false, isActive: true, permissions: [{ code: 'projects.view', scope: 'ORG', isSensitive: false }] } };
+  assert.equal(assertCanGrant(mixed, target(), role).ok, false);
+});
+
+test('ADMIN department grants and revocations fail closed when the migration allowlist is empty or unavailable', () => {
+  const item = { kind: 'department' as const, permission: { code: 'tasks.view', isSensitive: false }, departmentId: DEPT_A };
+  for (const action of ['grant', 'revoke'] as const) {
+    assert.equal(assertCanGrant(adminCtx(), target(), item, action).ok, false);
+    assert.equal(assertCanGrant(adminCtx(), target(), item, action, { approvedDepartmentPermission: false }).ok, false);
+  }
 });
 
 test('14. Admin cannot set Founder-only identityVerifiedAt (or demo status); nor can an ELEVATED_DIRECTOR holder', () => {
@@ -428,7 +465,7 @@ test('A. an individual grant with DEPARTMENT scope is rejected; department acces
   for (const ctx of [founder, adminCtx()]) {
     const r = assertCanGrant(ctx, target(), deptGrant);
     assert.equal(r.ok, false);
-    assert.equal(!r.ok && r.status, 400);
+    assert.equal(!r.ok && r.status, ctx.roles.has('ADMIN') ? 403 : 400);
   }
   assert.equal(assertCanGrant(founder, target(), deptGrant, 'revoke').ok, true, 'an existing DEPARTMENT-scoped grant can still be revoked');
   assert.equal(assertCanGrant(founder, target(), { kind: 'department', permission: { code: 'tasks.view', isSensitive: false }, departmentId: DEPT_A }).ok, true);
@@ -540,4 +577,14 @@ test('F. diagnostics: only a fixed label and the error class name are logged; cl
     log: () => { throw new Error('logger down'); },
   });
   assert.equal(!r2.ok && r2.status, 500);
+});
+
+test('ADMIN cannot use legacy or mixed-role direct permission and bundle delegation', () => {
+  const mixed = ctxOf(data({ roles: [{ code: 'ADMIN', isProtected: false }, { code: 'DIRECTOR', isProtected: false }], holdings: [h('rbac.grants.manage', 'ORG', 'role', 'DIRECTOR', true), h('tasks.view', 'ORG', 'role', 'DIRECTOR')] }));
+  const permission = { kind: 'permission' as const, permission: { code: 'tasks.view', isSensitive: false }, scope: 'ORG' };
+  const bundle = { kind: 'bundle' as const, bundle: { code: 'ORDINARY', isProtected: false, permissions: [] } };
+  for (const item of [permission, bundle]) for (const action of ['grant', 'revoke'] as const) assert.equal(assertCanGrant(mixed, target(), item, action).ok, false);
+  const department = { kind: 'department' as const, permission: { code: 'tasks.view', isSensitive: false }, departmentId: DEPT_A };
+  assert.equal(assertCanGrant(mixed, target(), department, 'grant', { approvedDepartmentPermission: true }).ok, false, 'legacy management capability is insufficient');
+  assert.equal(assertCanGrant(adminCtx(), target(), department, 'grant', { approvedDepartmentPermission: true }).ok, true, 'new capability plus approval and coverage is required');
 });

@@ -3,7 +3,7 @@
 // Services run as the RUNTIME login (awfishub_t_app); the A0 procedure, catalogue checks and tamper probes run as the
 // owner. Every probe that would change the schema or forge history runs inside a transaction that is ALWAYS rolled back.
 //
-// Baseline: requires the wave-a-fix1 baseline (all 24 migrations, exactly). On any other database before() fails with a
+// Baseline: requires the wave-a-fix1 baseline (all 25 migrations, exactly). On any other database before() fails with a
 // clear message and no test runs. Opt-in: skipped unless AWFISHUB_PG_TEST_URL and AWFISHUB_PG_TEST_APP_URL are set; the
 // harness refuses any target other than localhost:5432/awfishub_migration_check.
 // Persisted rows: fixture employees RBT-WA-<run>-* (roles revoked through the ledger, system roles through the procedure,
@@ -113,7 +113,7 @@ const assignmentOf = async (employee: string, role: string) =>
 before(async () => {
   if (skip) return;
   owner = await connectPgTest('owner', targets.owner!);
-  await requirePgBaseline(owner, 'wave-a', ['wave-a-fix1-history']);
+  await requirePgBaseline(owner, 'wave-a', ['wave-a-fix1-history', 'admin-delegation-policy']);
   app = await connectPgTest('app', targets.app!);
   F = await mkEmp();
   await owner.$executeRawUnsafe(

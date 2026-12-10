@@ -90,7 +90,7 @@ export default function FounderDashboard() {
         {...(!darkMode ? LIGHT_SPOTLIGHT : darkPalette === 'gold' ? GOLD_SPOTLIGHT : {})}
       />
       <header className="founder-home-intro dashboard-entrance-welcome">
-        <span className="founder-home-eyebrow">AWFIS HUB · EXECUTIVE WORKSPACE</span>
+        <span className="founder-home-eyebrow">AwfisHub · EXECUTIVE WORKSPACE</span>
         <h1>Welcome back, {currentEmployee.name}</h1>
         <p>Explore the teams and ideas shaping what comes next.</p>
       </header>

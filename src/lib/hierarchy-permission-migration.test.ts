@@ -34,6 +34,7 @@ test('8.1j migration: sorts after every earlier migration; only the reviewed Pha
     '20261212140000_wave_a_catalog', // Wave A, A4
     '20261212150000_wave_a_fix1', // Wave A, A-FIX-1
     '20261212160000_wave_a_fix1_history_integrity', // Wave A, A-FIX-1 closure
+    '20261213100000_admin_delegation_policy', // ADMIN-004B.2A
   ]);
 });
 

@@ -93,6 +93,17 @@ test('database query failure is refused without echoing the driver message', asy
   await refuses(() => assertProject(runtime(), failing), /could not be read/);
 });
 
+test('a Prisma initialization failure keeps its driver code through the read-only marker guard', async () => {
+  const error = Object.assign(new Error(`TLS failure for ${direct()}`), {
+    name: 'PrismaClientInitializationError',
+    errorCode: 'P1011',
+  });
+  const client: ReadOnlyClient = {
+    async $transaction() { throw error; },
+  };
+  await refuses(() => assertProject(direct(), () => readEnvironmentMarker(client)), /could not be read \(CONNECTION P1011\)/);
+});
+
 test('the URL check runs before any query', async () => {
   let queried = false;
   const spy: EnvironmentMarkerReader = async () => { queried = true; return DEV; };
@@ -188,6 +199,8 @@ test('A-4: redaction keeps only safe categories and codes, never messages or unk
     [Object.assign(new Error('x'), { code: 'P2010', meta: { code: '42501' } }), 'PERMISSION', '42501'],
     [Object.assign(new Error('x'), { code: 'postgresql://u:hunter2@h/db' }), 'QUERY', null],
     [Object.assign(new Error('init failed postgresql://u:hunter2@h/db'), { name: 'PrismaClientInitializationError' }), 'CONNECTION', null],
+    [Object.assign(new Error('init'), { name: 'PrismaClientInitializationError', errorCode: 'P1001' }), 'CONNECTION', 'P1001'],
+    [Object.assign(new Error('init'), { name: 'PrismaClientInitializationError', errorCode: 'postgresql://u:hunter2@h/db' }), 'CONNECTION', null],
     ['postgresql://u:hunter2@h/db', 'QUERY', null],
     [null, 'QUERY', null],
   ];

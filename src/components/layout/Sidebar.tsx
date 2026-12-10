@@ -38,6 +38,7 @@ import {
   ShieldCheck,
   Lightbulb,
   Code2,
+  X,
 } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import { useDashboardPresentation } from '@/context/useDashboardPresentation';
@@ -63,7 +64,6 @@ export default function Sidebar({
   showBusinessPillarsSidebar,
   showAccountsSidebar,
 }: SidebarProps) {
-  const expanded = !collapsed || hovered || mobileOpen;
   const shouldReduceMotion = useReducedMotion();
   const pathname = usePathname();
   const router = useRouter();
@@ -75,6 +75,8 @@ export default function Sidebar({
     directorExperience: isDirector,
     operationHeadExperience: isOperationHead,
     adminConsole: isAdmin,
+    adminWorkspace,
+    mode,
     staffWorkspace: isEmployee,
     notificationOwnerId,
   } = useDashboardPresentation();
@@ -82,6 +84,8 @@ export default function Sidebar({
     (n) => (!n.userId || n.userId === notificationOwnerId) && !n.isRead
   ).length;
   const useAdminConsoleSidebar = isAdmin && pathname !== '/tasks';
+  const useVerifiedAdminSidebar = adminWorkspace && mode === 'real';
+  const expanded = !collapsed || (!useVerifiedAdminSidebar && hovered) || mobileOpen;
   const accountsNavItems = [
     { label: 'Executive Overview', section: 'OVERVIEW', icon: Building2 },
     { label: 'Department Budgets', section: 'BUDGETS', icon: Wallet },
@@ -98,7 +102,7 @@ export default function Sidebar({
   const [activeAccountsSection, setActiveAccountsSection] = React.useState('OVERVIEW');
 
   const navItems = [
-    { label: 'Home', href: '/overview', icon: House, visible: true },
+    { label: 'Home', href: '/', icon: House, visible: true },
     { label: 'My Tasks', href: '/my-tasks', icon: ListTodo, visible: !isChairperson },
     { label: 'My Attendance', href: '/attendance', icon: Clock3, visible: !isChairperson },
     { label: 'My Leave', href: '/leave', icon: CalendarDays, visible: !isChairperson },
@@ -166,6 +170,17 @@ export default function Sidebar({
       ],
     },
   ];
+  const realAdminNavSections: { title: string; items: typeof navItems }[] = [
+    {
+      title: 'Administrator',
+      items: [
+        { label: 'Overview', href: '/admin', icon: LayoutDashboard, visible: true },
+        { label: 'User Directory', href: '/admin/users', icon: Users, visible: true },
+        { label: 'Roles & Access', href: '/admin/roles', icon: ShieldCheck, visible: true },
+        { label: 'Audit History', href: '/admin/audit', icon: FileText, visible: true },
+      ],
+    },
+  ];
   const employeeNavItems = [
     { label: 'Overview', href: '/dashboard', icon: LayoutDashboard, visible: true },
     { label: 'My Profile', href: '/my-profile', icon: UserRound, visible: true },
@@ -188,7 +203,7 @@ export default function Sidebar({
     if (showAccountsSidebar) setActiveAccountsSection('OVERVIEW');
   }, [pathname, showAccountsSidebar]);
   const useWorkspaceSidebar = showBusinessPillarsSidebar || isPodcastWorkspace;
-  const displayedNavItems = useAdminConsoleSidebar
+  const displayedNavItems = useAdminConsoleSidebar || useVerifiedAdminSidebar
     ? []
     : isEmployee
     ? employeeNavItems
@@ -199,8 +214,10 @@ export default function Sidebar({
   const renderNavItem = (item: (typeof navItems)[number]) => {
     const Icon = item.icon;
     const isActive =
-      item.href === '/'
-        ? pathname === '/' || pathname === '/dashboard'
+      useVerifiedAdminSidebar && item.href === '/admin'
+        ? pathname === '/admin' || pathname === '/' || pathname === '/dashboard' || pathname === '/overview'
+        : item.href === '/'
+        ? pathname === '/' || pathname === '/dashboard' || pathname === '/overview'
         : item.href === '/overview'
         ? pathname === '/' || pathname === '/dashboard' || pathname === '/overview'
         : pathname === item.href || pathname.startsWith(item.href + '/');
@@ -213,11 +230,13 @@ export default function Sidebar({
         onMouseEnter={() => router.prefetch(item.href)}
         onFocus={() => router.prefetch(item.href)}
         title={!expanded ? item.label : undefined}
+        aria-label={useVerifiedAdminSidebar ? item.label : undefined}
+        aria-current={useVerifiedAdminSidebar && isActive ? 'page' : undefined}
         className={`group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-medium transition-all duration-200 ${
           isActive
             ? 'bg-primary text-primary-foreground shadow-sm shadow-black/10'
             : 'text-slate-600 dark:text-slate-300 hover:bg-muted hover:text-foreground'
-        }`}
+        }${useVerifiedAdminSidebar ? ' focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card' : ''}`}
       >
         <Icon
           className={`h-[18px] w-[18px] shrink-0 transition-colors ${
@@ -248,7 +267,7 @@ export default function Sidebar({
         initial={false}
         animate={{ opacity: mobileOpen ? 1 : 0 }}
         transition={{ duration: shouldReduceMotion ? 0 : 0.22, ease: 'easeOut' }}
-        aria-hidden={!mobileOpen}
+        aria-hidden={useVerifiedAdminSidebar ? true : !mobileOpen}
         className={`fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-sm lg:hidden ${
           mobileOpen ? 'pointer-events-auto' : 'pointer-events-none'
         }`}
@@ -256,6 +275,11 @@ export default function Sidebar({
       />
 
       <motion.aside
+        id={useVerifiedAdminSidebar ? 'admin-workspace-sidebar' : undefined}
+        role={useVerifiedAdminSidebar && mobileOpen ? 'dialog' : undefined}
+        aria-modal={useVerifiedAdminSidebar && mobileOpen ? true : undefined}
+        aria-label={useVerifiedAdminSidebar ? 'Administrator navigation' : undefined}
+        tabIndex={useVerifiedAdminSidebar && mobileOpen ? -1 : undefined}
         initial={false}
         animate={{ width: expanded ? 248 : 72 }}
         transition={{
@@ -263,46 +287,52 @@ export default function Sidebar({
             ? { duration: 0 }
             : { type: 'spring', stiffness: 320, damping: 34, mass: 0.85 },
         }}
-        onMouseEnter={() => setHovered(true)}
+        onMouseEnter={() => { if (!useVerifiedAdminSidebar) setHovered(true); }}
         onMouseLeave={() => setHovered(false)}
         className={`sidebar-shell fixed inset-y-0 left-0 z-40 flex flex-col border-r border-border/80 bg-card ${
           expanded ? 'sidebar-shell-expanded' : ''
-        } ${mobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}
+        } ${mobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}${useVerifiedAdminSidebar && !mobileOpen ? ' invisible lg:visible' : ''}`}
       >
         {/* Brand */}
         <div
           className={`flex h-[68px] shrink-0 items-center border-b border-border/80 ${
             expanded ? 'justify-between px-4' : 'justify-center px-2'
           }`}
+        data-admin-workspace={useVerifiedAdminSidebar ? 'true' : undefined}
         >
           {expanded ? (
-            <Link href="/" className="flex min-w-0 items-center gap-2.5">
+            <Link href="/" onClick={useVerifiedAdminSidebar ? () => setMobileOpen(false) : undefined} className="flex min-w-0 items-center gap-2.5">
               <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary text-sm font-bold text-primary-foreground">
                 A
               </div>
               <div className="min-w-0 leading-tight">
                 <span className="flex items-center gap-1.5 text-sm font-extrabold tracking-tight text-foreground">
-                  <span className="truncate">AWFIS HUB</span>
+                  <span className="truncate">AwfisHub</span>
                   <span className="rounded bg-accent px-1.5 py-0.5 text-[9px] font-semibold text-accent-foreground">
                     MindLyft
                   </span>
                 </span>
                 <span className="block truncate text-[11px] text-muted-foreground">
-                  {isAdmin ? 'Admin Control Center' : 'Enterprise Operations'}
+                  {useVerifiedAdminSidebar ? 'Administration' : isAdmin ? 'Admin Control Center' : 'Enterprise Operations'}
                 </span>
               </div>
             </Link>
           ) : (
             <Link
               href="/"
-              aria-label="AWFIS HUB"
+              aria-label="AwfisHub"
               className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-sm font-bold text-primary-foreground"
             >
               A
             </Link>
           )}
 
-          {expanded && (
+          {useVerifiedAdminSidebar && mobileOpen && (
+            <button type="button" data-admin-drawer-close aria-label="Close navigation" onClick={() => setMobileOpen(false)} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden">
+              <X aria-hidden="true" className="h-5 w-5" />
+            </button>
+          )}
+          {expanded && !useVerifiedAdminSidebar && (
             <button
               onClick={() => setCollapsed(!collapsed)}
               className="hidden h-7 w-7 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-primary lg:flex"
@@ -314,14 +344,14 @@ export default function Sidebar({
         </div>
 
         {/* Nav List */}
-        <nav className="custom-scrollbar flex-1 space-y-1 overflow-y-auto px-3 py-4">
-          {expanded && !useAdminConsoleSidebar && (useWorkspaceSidebar || isEmployee || showAccountsSidebar) && (
+        <nav aria-label={useVerifiedAdminSidebar ? 'Administrator pages' : undefined} className="custom-scrollbar flex-1 space-y-1 overflow-y-auto px-3 py-4">
+          {expanded && !useAdminConsoleSidebar && !useVerifiedAdminSidebar && (useWorkspaceSidebar || isEmployee || showAccountsSidebar) && (
             <p className="sidebar-section-label px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground/70">
               {showAccountsSidebar ? 'Accounts' : isEmployee ? 'Employee Workspace' : useWorkspaceSidebar ? 'Workspace' : 'Main Menu'}
             </p>
           )}
 
-          {showAccountsSidebar && (
+          {showAccountsSidebar && !useVerifiedAdminSidebar && (
             <button
               type="button"
               onClick={() => {
@@ -336,7 +366,16 @@ export default function Sidebar({
             </button>
           )}
 
-          {useAdminConsoleSidebar ? adminNavSections.map((section) => (
+          {useVerifiedAdminSidebar ? realAdminNavSections.map((section) => (
+            <div key={section.title} className="space-y-1">
+              {expanded && (
+                <p className="px-3 pb-2 text-xs font-medium text-muted-foreground">
+                  {section.title}
+                </p>
+              )}
+              {section.items.map(renderNavItem)}
+            </div>
+          )) : useAdminConsoleSidebar ? adminNavSections.map((section) => (
             <div key={section.title} className="space-y-1">
               {!collapsed && (
                 <p className="px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground/70">
@@ -383,10 +422,17 @@ export default function Sidebar({
         </nav>
 
         <div className="sidebar-footer shrink-0 border-t border-border">
-          <div className="flex items-center justify-center gap-1.5 rounded-lg bg-muted/60 py-2 text-[11px] font-medium text-muted-foreground">
-            <Sparkles className="h-3.5 w-3.5 text-primary" />
-            <span>MindLyft · Mock UI State</span>
-          </div>
+          {useVerifiedAdminSidebar ? (
+            <button type="button" onClick={() => setCollapsed(!collapsed)} aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} aria-expanded={!collapsed} title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} className={`hidden w-full items-center gap-2 rounded-lg px-3 py-2.5 text-sm text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:flex ${expanded ? '' : 'justify-center'}`}>
+              {collapsed ? <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0" /> : <ChevronLeft aria-hidden="true" className="h-4 w-4 shrink-0" />}
+              {expanded && <span>Collapse sidebar</span>}
+            </button>
+          ) : (
+            <div className="flex items-center justify-center gap-1.5 rounded-lg bg-muted/60 py-2 text-[11px] font-medium text-muted-foreground">
+              <Sparkles className="h-3.5 w-3.5 text-primary" />
+              <span>MindLyft · Mock UI State</span>
+            </div>
+          )}
         </div>
       </motion.aside>
     </>

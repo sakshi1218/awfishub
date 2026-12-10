@@ -9,7 +9,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { assertCanGrant, loadActorContext, SYSTEM_ASSIGNED_ROLES, type ActorContext, type ContextResult, type GrantTarget, type RawActorData } from '../authz-core';
 import { OpsError, type OpsDb } from './core';
-import { assignRole, revokeRole } from './rbac-admin';
+import { assignRole, revokeRole, handleAdminDelegationPolicy, handleDepartmentCatalogue, handleGrantDepartment } from './rbac-admin';
 import { changeCustody, changeStatus, handleCreateAsset, handleListAssets, handleGetAsset, handleUpdateAsset, STATUS_TRANSITIONS } from './assets';
 import { addMember, handleGetProject, handleListProjects, handleProposeProject, handleReviewProject, recordReview, removeMember, transitionProject, PROJECT_SCOPE } from './projects';
 import {
@@ -20,11 +20,11 @@ import {
 // ---------- actors ----------
 
 type Held = [permission: string, scope: 'OWN' | 'DIRECT_REPORTS' | 'REPORTING_TREE' | 'ORG'];
-function ctxOf(held: Held[], opts: { id?: string; direct?: string[]; founder?: boolean; elevated?: boolean } = {}): ActorContext {
+function ctxOf(held: Held[], opts: { id?: string; direct?: string[]; founder?: boolean; elevated?: boolean; admin?: boolean } = {}): ActorContext {
   const id = opts.id ?? randomUUID();
   const data: RawActorData = {
     actor: { id, status: 'ACTIVE', isDemo: false, identityVerified: true, demoIdentity: false },
-    roles: opts.founder ? [{ code: 'FOUNDER', isProtected: true }] : [],
+    roles: [...(opts.founder ? [{ code: 'FOUNDER', isProtected: true }] : []), ...(opts.admin ? [{ code: 'ADMIN', isProtected: false }] : [])],
     bundles: opts.elevated ? [{ code: 'ELEVATED_DIRECTOR', isProtected: true }] : [],
     holdings: held.map(([permission, scope]) => ({ source: 'grant' as const, sourceCode: null, permission, scope, isSensitive: false })),
     departmentGrants: [],
@@ -97,7 +97,7 @@ const roleItem = (code: string, systemAssignOnly?: boolean) => ({ kind: 'role' a
 test('A0-1: ADMIN and MEDIA are refused to every application actor (Founder, ELEVATED_DIRECTOR, Admin), grant and revoke', () => {
   const founder = ctxOf(ADMIN_PERMS.map((p) => [p, 'ORG'] as Held), { founder: true });
   const elevated = ctxOf(ADMIN_PERMS.map((p) => [p, 'ORG'] as Held), { elevated: true });
-  const admin = ctxOf(ADMIN_PERMS.map((p) => [p, 'ORG'] as Held));
+  const admin = ctxOf(ADMIN_PERMS.map((p) => [p, 'ORG'] as Held), { admin: true });
   assert.deepEqual(Array.from(SYSTEM_ASSIGNED_ROLES).sort(), ['ADMIN', 'MEDIA']);
   for (const actor of [founder, elevated, admin]) {
     for (const code of ['ADMIN', 'MEDIA']) {
@@ -114,10 +114,11 @@ test('A0-1: ADMIN and MEDIA are refused to every application actor (Founder, ELE
   }
 });
 
-test('A0-1: Admin still assigns and revokes EMPLOYEE (unflagged) when holding every EMPLOYEE permission', () => {
-  const admin = ctxOf([['rbac.roles.assign', 'ORG'], ['employees.view', 'ORG']]);
-  assert.equal(assertCanGrant(admin, target(), roleItem('EMPLOYEE', false)).ok, true);
-  assert.equal(assertCanGrant(admin, target(), roleItem('EMPLOYEE', false), 'revoke').ok, true);
+test('A0-1: Admin assigns and revokes EMPLOYEE through explicit delegation policy evidence', () => {
+  const admin = ctxOf([['rbac.roles.assign', 'ORG'] ], { admin: true });
+  const policy = { approvedRoleCode: 'EMPLOYEE', approvedFingerprint: 'approved', currentFingerprint: 'approved' };
+  assert.equal(assertCanGrant(admin, target(), roleItem('EMPLOYEE', false), 'grant', policy).ok, true);
+  assert.equal(assertCanGrant(admin, target(), roleItem('EMPLOYEE', false), 'revoke', policy).ok, true);
 });
 
 test('A0-1: the RBAC service refuses ADMIN for the Founder before writing; revoking an existing ADMIN row is refused', async () => {
@@ -174,9 +175,10 @@ const bare = (s: string) => code(s).replace(/'(?:[^']|'')*'/g, "''");
 
 test('migrations: the five Wave A migrations exist in order, contain no transaction control and no SECURITY DEFINER', () => {
   const dirs = readdirSync(MIGRATIONS).filter((d) => /^\d{14}_/.test(d)).sort();
-  assert.deepEqual(dirs.slice(-7, -2), WAVE_A);
-  assert.equal(dirs.at(-2), A_FIX1);
-  assert.equal(dirs.at(-1), '20261212160000_wave_a_fix1_history_integrity');
+  const prior = dirs.filter((d) => d <= '20261212160000_wave_a_fix1_history_integrity');
+  assert.deepEqual(prior.slice(-7, -2), WAVE_A);
+  assert.equal(prior.at(-2), A_FIX1);
+  assert.equal(prior.at(-1), '20261212160000_wave_a_fix1_history_integrity');
   for (const m of WAVE_A) {
     const s = bare(sql(m));
     // psql BEGIN ... ROLLBACK probes wrap each file: a BEGIN/COMMIT/ROLLBACK statement inside would break them.
@@ -450,22 +452,28 @@ test('A3: employees see published content only; publishers see the queue but nev
 
 // ========================= database baselines (offline) =========================
 
-test('baselines: historical 11/18/23, 24-migration A-FIX-1 and 25-migration history baselines are distinct', async () => {
+test('baselines: historical 11/19/24/25/26 27-migration delegation-policy and 28-migration minimal-admin baselines are distinct', async () => {
   const { classifyPgBaseline, migrationDirectories, PG_BASELINES } = await import('../pg-test-harness');
   const dirs = migrationDirectories();
-  assert.equal(dirs.length, 25);
+  assert.equal(dirs.length, 28);
   assert.equal(dirs[PG_BASELINES['original-11'] - 1], '20261208100000_hierarchy_manage_permission');
   assert.equal(dirs[PG_BASELINES['phase-9.1'] - 1], '20261211130000_manager_tasks_manage');
   assert.equal(dirs[PG_BASELINES['wave-a'] - 1], '20261212140000_wave_a_catalog');
   assert.equal(dirs[PG_BASELINES['wave-a-fix1'] - 1], A_FIX1);
   assert.equal(dirs[PG_BASELINES['wave-a-fix1-history'] - 1], '20261212160000_wave_a_fix1_history_integrity');
+  assert.equal(dirs[PG_BASELINES['admin-delegation-policy'] - 1], '20261213100000_admin_delegation_policy');
   assert.equal(classifyPgBaseline(dirs.slice(0, 11), dirs), 'original-11');
-  assert.equal(classifyPgBaseline(dirs.slice(0, 18), dirs), 'phase-9.1');
-  assert.equal(classifyPgBaseline(dirs.slice(0, 23), dirs), 'wave-a', 'pre-A-FIX-1 baseline remains 23 migrations');
-  assert.equal(classifyPgBaseline(dirs.slice(0, 24), dirs), 'wave-a-fix1', 'A-FIX-1 baseline is exactly 24 migrations');
-  assert.equal(classifyPgBaseline(dirs, dirs), 'wave-a-fix1-history', 'history-integrity baseline is exactly 25 migrations');
-  assert.equal(classifyPgBaseline([...dirs].reverse(), dirs), 'wave-a-fix1-history', 'baseline row order does not matter, names do');
-  for (const n of [0, 10, 12, 14, 19, 22]) assert.equal(classifyPgBaseline(dirs.slice(0, n), dirs), null, `${n} migrations`);
+  assert.equal(classifyPgBaseline(dirs.slice(0, 18), dirs), null, 'Phase 9.1 is incomplete before its manager task follow-up');
+  assert.equal(classifyPgBaseline(dirs.slice(0, 19), dirs), 'phase-9.1');
+  assert.equal(classifyPgBaseline(dirs.slice(0, 24), dirs), 'wave-a', 'pre-A-FIX-1 baseline remains 24 migrations');
+  assert.equal(classifyPgBaseline(dirs.slice(0, 25), dirs), 'wave-a-fix1', 'A-FIX-1 baseline is exactly 25 migrations');
+  assert.equal(classifyPgBaseline(dirs.slice(0, 26), dirs), 'wave-a-fix1-history', 'history-integrity baseline remains supported at 26 migrations');
+  assert.equal(classifyPgBaseline(dirs, dirs.slice(0, 26)), null, 'the delegation-policy migration is part of the current baseline');
+  assert.equal(classifyPgBaseline(dirs.slice(0, 27), dirs), 'admin-delegation-policy', 'delegation-policy baseline is exactly 27 migrations');
+  assert.equal(dirs[27], '20261213110000_admin_minimal_catalogue');
+  assert.equal(classifyPgBaseline(dirs, dirs), 'admin-minimal-catalogue', 'minimal ADMIN baseline is exactly 28 migrations');
+  assert.equal(classifyPgBaseline([...dirs].reverse(), dirs), 'admin-minimal-catalogue', 'baseline row order does not matter, names do');
+  for (const n of [0, 10, 12, 14, 22]) assert.equal(classifyPgBaseline(dirs.slice(0, n), dirs), null, `${n} migrations`);
   assert.equal(classifyPgBaseline([...dirs.slice(0, 10), dirs[11]], dirs), null, 'a skipped migration');
   assert.equal(classifyPgBaseline([...dirs.slice(0, 10), '20261208100000_other'], dirs), null, 'a foreign migration');
   assert.equal(classifyPgBaseline([...dirs.slice(0, 10), dirs[9]], dirs), null, 'a duplicate row');
@@ -488,8 +496,39 @@ test('baselines: every PostgreSQL suite declares its supported baseline; G3 rema
     return m ? m[1].split(',').map((s) => s.trim().replace(/'/g, '')).sort() : null;
   };
   assert.deepEqual(declared('src/lib/g3-migrations.pg.test.ts'), ['original-11']);
-  assert.deepEqual(declared('src/lib/ops/wave-a.pg.test.ts'), ['wave-a-fix1-history']);
+  assert.deepEqual(declared('src/lib/ops/wave-a.pg.test.ts'), ['admin-delegation-policy', 'wave-a-fix1-history']);
   for (const f of ['src/lib/employee-mutations.pg.test.ts', 'src/lib/ops/core-ops.pg.test.ts', 'src/lib/ops/platform.pg.test.ts']) {
-    assert.deepEqual(declared(f), ['original-11', 'phase-9.1', 'wave-a', 'wave-a-fix1', 'wave-a-fix1-history'], f);
+    assert.deepEqual(declared(f), ['admin-delegation-policy', 'original-11', 'phase-9.1', 'wave-a', 'wave-a-fix1', 'wave-a-fix1-history'], f);
   }
+});
+
+// ADMIN-FINAL: these use the repository's existing recording fakes, not a live database.
+test('ADMIN policy reads are ORG-gated and missing policy never falls back', async () => {
+  const actor = ctxOf([['rbac.view', 'ORG'], ['rbac.roles.assign', 'ORG']], { admin: true });
+  const r = recorder({ $queryRaw: [{ code: 'EMPLOYEE' }] });
+  const response = await handleAdminDelegationPolicy(req('GET', '/api/rbac/admin-delegation-policy'), as(actor, r.db));
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { approvedRoleCodes: ['EMPLOYEE'] });
+  assert.equal((await handleAdminDelegationPolicy(req('GET', '/api/rbac/admin-delegation-policy'), as(ctxOf([['rbac.view', 'ORG'], ['rbac.roles.assign', 'ORG']])))).status, 403);
+  const unavailable = recorder({ $queryRaw: () => { throw new Error('missing policy table'); } });
+  const denied = await handleAdminDelegationPolicy(req('GET', '/api/rbac/admin-delegation-policy'), as(actor, unavailable.db));
+  assert.ok(!denied.ok);
+});
+
+test('department catalogue requires ORG and selects metadata only', async () => {
+  const r = recorder({ 'department.findMany': [{ id: ID, name: 'Example', isActive: true }] });
+  const actor = ctxOf([['departments.catalogue.view', 'ORG']], { admin: true });
+  const response = await handleDepartmentCatalogue(req('GET', '/api/departments/catalogue'), as(actor, r.db));
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), [{ id: ID, name: 'Example', isActive: true }]);
+  assert.deepEqual((r.find('department', 'findMany')[0].args as { select: unknown }).select, { id: true, name: true, isActive: true });
+  for (const held of [[['departments.catalogue.view', 'OWN']], [['departments.view', 'ORG']]] as Held[][]) {
+    assert.equal((await handleDepartmentCatalogue(req('GET', '/api/departments/catalogue'), as(ctxOf(held)))).status, 403);
+  }
+});
+
+test('ADMIN legacy grant capability cannot authorize department mutation, even with another role holding it', async () => {
+  const actor = ctxOf([['rbac.grants.manage', 'ORG']], { admin: true });
+  const response = await handleGrantDepartment(req('POST', `/api/rbac/employees/${ID}/department-grants`, { permissionCode: 'tasks.view', departmentId: ID, reason: 'test denial' }), ID, as(actor));
+  assert.equal(response.status, 403);
 });

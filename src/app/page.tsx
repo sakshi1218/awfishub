@@ -14,6 +14,7 @@ import FacultyDashboard from '@/components/dashboard/FacultyDashboard';
 import StaffDashboard from '@/components/dashboard/StaffDashboard';
 import InternDashboard from '@/components/dashboard/InternDashboard';
 import DashboardModuleLauncher from '@/components/dashboard/DashboardModuleLauncher';
+import AdminWorkspaceOverview from '@/components/admin/AdminWorkspaceOverview';
 
 const AdminDashboard = dynamic(
   () => import('@/components/admin/AdminDashboard'),
@@ -30,6 +31,9 @@ export default function MasterDashboardPage() {
   if (mode === 'real') {
     if (resolution.kind === 'mapped' && resolution.dashboard === 'FOUNDER') {
       return <FounderDashboard />;
+    }
+    if (resolution.kind === 'mapped' && resolution.dashboard === 'ADMIN') {
+      return <AdminWorkspaceOverview />;
     }
     if (resolution.kind === 'mapped') {
       return <DashboardAccessState kind="unsupported" roles={[]} />;

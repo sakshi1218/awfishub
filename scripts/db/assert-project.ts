@@ -166,8 +166,11 @@ const PRISMA_CODE = /^P[0-9]{4}$/;
 export function redactDatabaseError(e: unknown): ReadOnlyQueryError {
   const candidates: unknown[] = [];
   if (e && typeof e === 'object') {
-    const o = e as { code?: unknown; meta?: { code?: unknown } };
+    const o = e as { name?: unknown; code?: unknown; errorCode?: unknown; meta?: { code?: unknown } };
     candidates.push(o.meta?.code, o.code);
+    if (o.name === 'PrismaClientInitializationError' && typeof o.errorCode === 'string' && PRISMA_CODE.test(o.errorCode)) {
+      candidates.push(o.errorCode);
+    }
   }
   const code = (candidates.find((c) => typeof c === 'string' && (SQLSTATE.test(c) || PRISMA_CODE.test(c))) as string | undefined) ?? null;
   let category: ReadOnlyFailureCategory = 'QUERY';

@@ -96,6 +96,8 @@ export async function updateSession(
   }
 
   if (requireAuthenticated && !authenticated) return loginRedirect();
-  if (redirectRootToLogin) return rootRedirect();
+  // `/` is both the public entry point and the signed-in home dashboard. Keep an authenticated
+  // session on the dashboard; send only signed-out or unverifiable sessions to the login page.
+  if (redirectRootToLogin && !authenticated) return rootRedirect();
   return response;
 }

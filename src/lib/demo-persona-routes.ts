@@ -6,11 +6,11 @@
 //
 // Deliberate exceptions (reviewed; they read the persona but present no persona workflow in neutral mode):
 //   /accounts   - already shows its own "no access" screen when the persona is not the Chairperson (hosts real TDS).
+//   /admin      - AdminWorkspaceRoute selects the verified Admin workspace or the explicitly selected mock preview.
 //   /innovation - reads the persona id only to choose the back link.
 //   /settings   - mock permission matrix; its default role no longer comes from the persona outside preview.
 //   /, /dashboard, /overview - the dashboard dispatcher (real identity, verified mapping) in src/app/page.tsx.
 export const DEMO_PERSONA_ROUTES: readonly string[] = [
-  '/admin',
   '/assets',
   '/attendance',
   '/campaigns',

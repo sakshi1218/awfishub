@@ -14,7 +14,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
             <KeyRound className="size-5" aria-hidden="true" />
           </span>
           <span className="leading-tight">
-            <span className="block text-lg font-black tracking-tight text-slate-900 dark:text-white">AWFIS HUB</span>
+            <span className="block text-lg font-black tracking-tight text-slate-900 dark:text-white">AwfisHub</span>
             <span className="block text-xs font-medium text-slate-500 dark:text-slate-400">MindLyft Enterprise Operations</span>
           </span>
         </div>

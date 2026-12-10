@@ -13,7 +13,7 @@ const geist = localFont({
 });
 
 export const metadata: Metadata = {
-  title: 'AWFIS HUB | MindLyft Enterprise Operations Platform',
+  title: 'AwfisHub | MindLyft Enterprise Operations Platform',
   description:
     'Frontend architecture and interactive UI prototype for MindLyft enterprise operations, workforce, CRM, LMS, media, assets, and analytics.',
 };

@@ -711,14 +711,16 @@ export function sharedDependencyProblems(rows: readonly SharedDependencyRow[]): 
 /**
  * The reviewed migration baselines, by the number of migration directories they contain (in name order):
  *   original-11  20261204124326_init .. 20261208100000_hierarchy_manage_permission (the G3/H-series test database)
- *   phase-9.1    + G3 (2), G5 (1) and Phase 9.1 (4) = 18
- *   wave-a       + Wave A (5) = 23 (pre-A-FIX-1)
- *   wave-a-fix1  + 20261212150000_wave_a_fix1 = 24
- *   wave-a-fix1-history + 20261212160000_wave_a_fix1_history_integrity = 25
+ *   phase-9.1    + G3 (2), G5 (1), founder identity follow-up (1) and Phase 9.1 (4) = 19
+ *   wave-a       + Wave A (5) = 24 (pre-A-FIX-1)
+ *   wave-a-fix1  + 20261212150000_wave_a_fix1 = 25
+ *   wave-a-fix1-history + 20261212160000_wave_a_fix1_history_integrity = 26
+ *   admin-delegation-policy + 20261213100000_admin_delegation_policy = 27
+ *   admin-minimal-catalogue + 20261213110000_admin_minimal_catalogue = 28
  * A database counts as a baseline only if its applied, finished, not-rolled-back _prisma_migrations rows are EXACTLY the
  * first N migration directory names: no extra, missing, failed or out-of-order migration.
  */
-export const PG_BASELINES = { 'original-11': 11, 'phase-9.1': 18, 'wave-a': 23, 'wave-a-fix1': 24, 'wave-a-fix1-history': 25 } as const;
+export const PG_BASELINES = { 'original-11': 11, 'phase-9.1': 19, 'wave-a': 24, 'wave-a-fix1': 25, 'wave-a-fix1-history': 26, 'admin-delegation-policy': 27, 'admin-minimal-catalogue': 28 } as const;
 export type PgBaseline = keyof typeof PG_BASELINES;
 export type AppliedMigrationMetadata = { name: string; checksum: string | null; ok: boolean };
 

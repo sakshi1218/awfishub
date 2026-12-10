@@ -8,6 +8,9 @@
 
 # testing
 /coverage
+/playwright-report/
+/test-results/
+/.qa-fixtures/
 
 # next.js
 /.next/
@@ -42,3 +45,4 @@ next-env.d.ts
 
 # nested clone
 /awfishub/
+.auth/

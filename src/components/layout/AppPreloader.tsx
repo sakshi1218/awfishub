@@ -54,7 +54,7 @@ export default function AppPreloader() {
       className={`app-preloader${isLeaving ? ' is-leaving' : ''}`}
       role="status"
       aria-live="polite"
-      aria-label="Loading AWFIS HUB workspace"
+      aria-label="Loading AwfisHub workspace"
     >
       <div className="app-preloader__scene">
         <div className="app-preloader__orbit" aria-hidden="true">

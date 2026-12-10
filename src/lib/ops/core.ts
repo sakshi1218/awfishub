@@ -237,7 +237,7 @@ export function canSee(ctx: ActorContext, permission: string, employeeIds: (stri
 
 export type AuditEntity = 'Attendance' | 'AttendanceCorrection' | 'Leave' | 'Task' | 'DailyReport' | 'Meeting' | 'MeetingActionItem'
   | 'Notification' | 'EmployeeRole' | 'DepartmentAccessGrant' | 'SalesLead' | 'College' | 'CollegeVisit'
-  | 'Asset' | 'AssetCategory' | 'Project' | 'MediaItem' | 'Podcast';
+  | 'Asset' | 'AssetCategory' | 'Project' | 'MediaItem' | 'Podcast' | 'Employee';
 export async function audit(tx: OpsTx, actorId: string, action: string, entity: AuditEntity, entityId: string, details: Record<string, unknown>, ipAddress: string | null) {
   await tx.auditLog.create({ data: { userId: actorId, action, entity, entityId, details: JSON.stringify(details), ipAddress } });
 }

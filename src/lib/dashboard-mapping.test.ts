@@ -25,8 +25,19 @@ test('mapping: only an eligible RBAC Founder maps to the Founder dashboard', () 
   assert.equal(resolveVerifiedDashboard('signed-in', identity({ roles: ['FOUNDER'] })).kind, 'unsupported');
 });
 
-test('mapping: every other backend role is explicitly unsupported (no privileged fallback)', () => {
-  for (const role of ['DIRECTOR', 'OPERATIONS_HEAD', 'ADMIN', 'HR', 'MANAGER', 'EMPLOYEE', 'SALES_DIRECTOR', 'SALES_EMPLOYEE', 'FINANCE', 'MEDIA', 'CHAIRPERSON', 'UNKNOWN_ROLE']) {
+test('mapping: an eligible effective ADMIN role maps to the Administrator dashboard', () => {
+  assert.deepEqual(resolveVerifiedDashboard('signed-in', identity({ roles: ['ADMIN'] })), { kind: 'mapped', dashboard: 'ADMIN' });
+  assert.deepEqual(resolveVerifiedDashboard('signed-in', identity({ roles: ['EMPLOYEE', 'ADMIN'] })), { kind: 'mapped', dashboard: 'ADMIN' });
+  assert.equal(resolveVerifiedDashboard('signed-in', identity({ eligible: false, roles: ['ADMIN'] })).kind, 'ineligible');
+  assert.equal(resolveVerifiedDashboard('signed-in', identity({ employee: { ...identity().employee, status: 'INACTIVE' }, roles: ['ADMIN'] })).kind, 'ineligible');
+});
+
+test('mapping: Founder has deterministic priority over ADMIN and other supported roles', () => {
+  assert.deepEqual(resolveVerifiedDashboard('signed-in', identity({ isFounder: true, roles: ['ADMIN', 'FOUNDER'] })), { kind: 'mapped', dashboard: 'FOUNDER' });
+});
+
+test('mapping: unsupported backend roles stay explicitly unsupported (no privileged fallback)', () => {
+  for (const role of ['DIRECTOR', 'OPERATIONS_HEAD', 'HR', 'MANAGER', 'EMPLOYEE', 'SALES_DIRECTOR', 'SALES_EMPLOYEE', 'FINANCE', 'MEDIA', 'CHAIRPERSON', 'UNKNOWN_ROLE']) {
     assert.deepEqual(resolveVerifiedDashboard('signed-in', identity({ roles: [role] })), { kind: 'unsupported', roles: [role] }, role);
   }
   assert.deepEqual(resolveVerifiedDashboard('signed-in', identity({ roles: [], bundles: ['ELEVATED_DIRECTOR'] })), { kind: 'unsupported', roles: [] });
@@ -56,4 +67,42 @@ test('guard: the dashboard page has no default privileged dashboard', () => {
   const page = code('src/app/page.tsx');
   assert.doesNotMatch(page, /default:\s*return\s*<\w*Dashboard/);
   assert.match(page, /mode === 'real'/);
+});
+
+test('guard: the home dispatcher uses the verified ADMIN mapping', () => {
+  assert.match(code('src/app/page.tsx'), /dashboard === 'ADMIN'/);
+});
+
+test('guard: /admin uses an identity-aware gate and keeps synthetic preview separate', () => {
+  const route = code('src/app/admin/page.tsx');
+  assert.match(route, /AdminWorkspaceRoute/);
+  const gate = code('src/components/admin/AdminWorkspaceRoute.tsx');
+  assert.match(gate, /resolveAdminWorkspaceAccess/);
+  assert.match(gate, /demo-preview/);
+  assert.match(gate, /operational/);
+});
+
+test('guard: the demo-only persona route list no longer blocks the Admin route gate', () => {
+  assert.doesNotMatch(code('src/lib/demo-persona-routes.ts'), /'\/admin'/);
+});
+
+test('guard: real Admin presentation is separate from the legacy Admin console', () => {
+  const presentation = code('src/context/useDashboardPresentation.ts');
+  assert.match(presentation, /adminWorkspace/);
+  const sidebar = code('src/components/layout/Sidebar.tsx');
+  const start = sidebar.indexOf('const realAdminNavSections');
+  const end = sidebar.indexOf('const employeeNavItems', start);
+  const realAdminNav = sidebar.slice(start, end);
+  assert.match(realAdminNav, /href: '\/admin'/);
+  assert.doesNotMatch(realAdminNav, /Employee Access|System Settings|\/accounts|\/settings|\/hr/);
+});
+
+test('guard: Founder still owns the existing real dashboard branch', () => {
+  const page = code('src/app/page.tsx');
+  assert.match(page, /resolution\.kind === 'mapped' && resolution\.dashboard === 'FOUNDER'[\s\S]*?return <FounderDashboard \/>/);
+});
+
+test('guard: operational Admin overview has no mock employee, permission or history source', () => {
+  const overview = code('src/components/admin/AdminWorkspaceOverview.tsx');
+  assert.doesNotMatch(overview, /MOCK_|usePermissionStore|localStorage|AdminDashboard/);
 });

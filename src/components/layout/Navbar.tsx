@@ -31,6 +31,7 @@ import { useDashboardEntrance } from './DashboardEntranceContext';
 
 interface NavbarProps {
   onMenuClick: () => void;
+  mobileOpen?: boolean;
   founderLanding?: boolean;
   showVerticalNav?: boolean;
   hideAppearanceControls?: boolean;
@@ -38,6 +39,7 @@ interface NavbarProps {
 
 export default function Navbar({
   onMenuClick,
+  mobileOpen = false,
   founderLanding = false,
   showVerticalNav = false,
   hideAppearanceControls = false,
@@ -60,7 +62,8 @@ export default function Navbar({
   const router = useRouter();
   // M14: demo persona applies only during an explicit demo preview by a signed-in user.
   const { clearIdentity, identity: realIdentity, status: identityStatus } = useAuth();
-  const { staffWorkspace, notificationOwnerId } = useDashboardPresentation();
+  const { staffWorkspace, notificationOwnerId, adminWorkspace, mode } = useDashboardPresentation();
+  const isOperationalAdmin = adminWorkspace && mode === 'real';
   const playDashboardEntrance = useDashboardEntrance();
   const verticalNavRef = useRef<HTMLElement>(null);
   const lastScrollY = useRef(0);
@@ -69,16 +72,20 @@ export default function Navbar({
   const [signingOut, setSigningOut] = useState(false);
 
   const userNotifications = useMemo(
-    () => notifications.filter(
+    () => isOperationalAdmin ? [] : notifications.filter(
       (notification) =>
         (!notification.userId || notification.userId === notificationOwnerId) &&
         !(staffWorkspace && notification.category === 'Finance')
     ),
-    [notifications, notificationOwnerId, staffWorkspace]
+    [notifications, notificationOwnerId, staffWorkspace, isOperationalAdmin]
   );
 
   const [roleOpen, setRoleOpen] = useState(false);
+  const adminAccountTriggerRef = useRef<HTMLButtonElement>(null);
   const [notifOpen, setNotifOpen] = useState(false);
+  useEffect(() => {
+    if (isOperationalAdmin) setRoleOpen(false);
+  }, [pathname, mobileOpen, isOperationalAdmin]);
   // Use the shared AuthProvider result so the navbar does not issue a second concurrent /api/me query.
   const realAccountLabel =
     identityStatus === 'loading' ? 'Checking sign-in…'
@@ -107,8 +114,8 @@ export default function Navbar({
   const [dockMagnifications, setDockMagnifications] = useState([1, 1, 1, 1, 1, 1]);
 
   useEffect(() => {
-    if (hideAppearanceControls) setNotifOpen(false);
-  }, [hideAppearanceControls]);
+    if (hideAppearanceControls || isOperationalAdmin) setNotifOpen(false);
+  }, [hideAppearanceControls, isOperationalAdmin]);
 
   const getDockMotion = (index: number) => {
     const scale = dockMagnifications[index] ?? 1;
@@ -127,15 +134,25 @@ export default function Navbar({
     '/fdp-sessions': 'FDP & STP',
   };
   const routeTitle = pathname.split('/').filter(Boolean).pop()?.replace(/-/g, ' ');
+  const adminPageTitles: Record<string, string> = {
+    '/': 'Overview',
+    '/dashboard': 'Overview',
+    '/overview': 'Overview',
+    '/admin': 'Overview',
+    '/admin/users': 'User Directory',
+    '/admin/roles': 'Roles & Access',
+    '/admin/audit': 'Audit History',
+  };
+  const adminPageTitle = isOperationalAdmin ? adminPageTitles[pathname.toLowerCase()] : undefined;
   const pageTitle =
-    pageEntry?.label ??
+    adminPageTitle ?? pageEntry?.label ??
     employeePageTitles[pathname] ??
     (pathname === '/' || pathname === '/dashboard'
       ? 'Overview'
       : pathname === '/hr'
         ? 'HR'
         : routeTitle ?? 'Dashboard');
-  const sectionLabel = pageEntry?.section ?? 'AWFIS HUB';
+  const sectionLabel = adminPageTitle ? 'Administrator' : pageEntry?.section ?? 'AwfisHub';
 
   useLayoutEffect(() => {
     const nav = verticalNavRef.current;
@@ -204,6 +221,7 @@ export default function Navbar({
   ];
 
   const showPillarNavigation =
+    !isOperationalAdmin &&
     (showVerticalNav || pathname === '/' || pathname === '/dashboard' || pathname.toLowerCase() === '/overview') &&
     currentRole === 'CHAIRPERSON';
   useEffect(() => {
@@ -308,7 +326,8 @@ export default function Navbar({
         </button>
       )}
 
-      <div className="relative">
+      {/* AppContext notifications are not an authoritative Admin feed. */}
+      {!isOperationalAdmin && <div className="relative">
         <button
           type="button"
           onClick={() => setNotifOpen(!notifOpen)}
@@ -401,7 +420,7 @@ export default function Navbar({
             </div>
           </div>
         )}
-      </div>
+      </div>}
         </>
       )}
 
@@ -444,10 +463,20 @@ export default function Navbar({
   return (
     <header className={founderLanding
       ? 'sticky top-0 z-30 flex h-16 w-full items-start justify-center px-3 pt-10'
-      : 'sticky top-0 z-30 flex h-[88px] items-center justify-between gap-3 border-b border-border/80 bg-card/90 px-4 backdrop-blur-lg sm:px-6 lg:px-8'}
+      : isOperationalAdmin
+        ? 'sticky top-0 z-30 flex h-[68px] items-center justify-between gap-2 border-b border-border/80 bg-card/90 px-3 backdrop-blur-lg sm:px-6 lg:px-8'
+        : 'sticky top-0 z-30 flex h-[88px] items-center justify-between gap-3 border-b border-border/80 bg-card/90 px-4 backdrop-blur-lg sm:px-6 lg:px-8'}
     >
       {founderLanding ? (
         <>
+          <Link
+            href="/"
+            className="absolute left-4 top-10 flex shrink-0 items-center gap-2.5 sm:left-6"
+            aria-label="AwfisHub home"
+          >
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-base font-bold text-primary-foreground">A</span>
+            <span className="text-lg font-bold tracking-tight text-foreground sm:text-xl">AwfisHub</span>
+          </Link>
           {verticalNavigation}
           <div className={`absolute right-3 top-12 sm:right-6${playDashboardEntrance ? ' dashboard-entrance-brand' : ''}`}>
             {headerQuickActions}
@@ -457,21 +486,27 @@ export default function Navbar({
       <>
       <div className={`flex min-w-0 items-center gap-3${playDashboardEntrance ? ' dashboard-entrance-brand' : ''}`}>
         <button
+          type="button"
           onClick={onMenuClick}
-          className="flex h-9 w-9 items-center justify-center rounded-xl text-slate-600 transition-colors hover:bg-accent hover:text-primary lg:hidden"
-          aria-label="Toggle Menu"
+          id={isOperationalAdmin ? 'admin-mobile-menu-trigger' : undefined}
+          aria-controls={isOperationalAdmin ? 'admin-workspace-sidebar' : undefined}
+          aria-expanded={isOperationalAdmin ? mobileOpen : undefined}
+          className={isOperationalAdmin
+            ? 'flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-muted-foreground transition-colors hover:bg-accent hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden'
+            : 'flex h-9 w-9 items-center justify-center rounded-xl text-slate-600 transition-colors hover:bg-accent hover:text-primary lg:hidden'}
+          aria-label={isOperationalAdmin ? (mobileOpen ? 'Close navigation' : 'Open navigation') : 'Toggle Menu'}
         >
           <Menu className="h-5 w-5" />
         </button>
 
-        <Link href="/" className="flex shrink-0 items-center gap-2.5" aria-label="AWFIS HUB home">
+        {!isOperationalAdmin && <><Link href="/" className="flex shrink-0 items-center gap-2.5" aria-label="AwfisHub home">
           <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-base font-bold text-primary-foreground">A</span>
-          <span className="text-lg font-bold tracking-tight text-foreground sm:text-xl">AWFIS HUB</span>
+          <span className="text-lg font-bold tracking-tight text-foreground sm:text-xl">AwfisHub</span>
         </Link>
-        <span className="hidden h-8 w-px bg-border sm:block" aria-hidden="true" />
-        <div className="hidden min-w-0 sm:block">
-          <p className="truncate text-[10px] font-medium uppercase tracking-[0.12em] text-muted-foreground">{sectionLabel}</p>
-          <h1 className="truncate text-sm font-semibold leading-tight tracking-tight text-foreground">{pageTitle}</h1>
+        <span className="hidden h-8 w-px bg-border sm:block" aria-hidden="true" /></>}
+        <div className={isOperationalAdmin ? 'min-w-0' : 'hidden min-w-0 sm:block'}>
+          <p className={isOperationalAdmin ? 'truncate text-xs text-muted-foreground' : 'truncate text-[10px] font-medium uppercase tracking-[0.12em] text-muted-foreground'}>{sectionLabel}</p>
+          {isOperationalAdmin ? <p className="truncate text-sm font-semibold leading-tight text-foreground sm:text-base" title={pageTitle}>{pageTitle}</p> : <h1 className="truncate text-sm font-semibold leading-tight tracking-tight text-foreground">{pageTitle}</h1>}
         </div>
       </div>
 
@@ -481,11 +516,23 @@ export default function Navbar({
       <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
         {headerQuickActions}
 
-        {/* Role Switcher */}
-        <div className="relative">
+        {/* Signed-in account */}
+        <div className="relative" onKeyDown={isOperationalAdmin ? (event) => {
+          if (event.key === 'Escape' && roleOpen) {
+            event.preventDefault();
+            event.stopPropagation();
+            setRoleOpen(false);
+            adminAccountTriggerRef.current?.focus();
+          }
+        } : undefined}>
           <button
+            type="button"
+            ref={isOperationalAdmin ? adminAccountTriggerRef : undefined}
             onClick={() => setRoleOpen(!roleOpen)}
-            className="flex items-center gap-2 rounded-xl border border-border bg-card py-1.5 pl-1.5 pr-2.5 text-xs transition-colors hover:border-primary/40 hover:bg-accent/40"
+            aria-label={isOperationalAdmin ? 'Signed-in account' : undefined}
+            aria-expanded={isOperationalAdmin ? roleOpen : undefined}
+            aria-controls={isOperationalAdmin && roleOpen ? 'admin-account-panel' : undefined}
+            className={`flex items-center gap-2 rounded-xl border border-border bg-card py-1.5 pl-1.5 pr-2.5 text-xs transition-colors hover:border-primary/40 hover:bg-accent/40${isOperationalAdmin ? ' focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring' : ''}`}
           >
             <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary text-[11px] font-bold text-primary-foreground">
               {initials || 'A'}
@@ -502,7 +549,7 @@ export default function Navbar({
           </button>
 
           {roleOpen && (
-            <div className="absolute right-0 mt-2 w-72 overflow-hidden rounded-2xl border border-border bg-card p-3 shadow-xl shadow-slate-900/5">
+            <div id={isOperationalAdmin ? 'admin-account-panel' : undefined} className={`absolute right-0 mt-2 w-72 overflow-hidden rounded-2xl border border-border bg-card p-3 shadow-xl shadow-slate-900/5${isOperationalAdmin ? ' max-w-[calc(100vw-1.5rem)]' : ''}`}>
               <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Signed-in account</p>
               <p className="mt-1 truncate text-xs font-semibold text-foreground" data-testid="real-account">{realAccountLabel}</p>
               {realIdentity && <p className="mt-1 text-[10px] text-muted-foreground">{realIdentity.employee.employeeId}</p>}
@@ -526,7 +573,7 @@ export default function Navbar({
       )}
 
       {/* Live Notification Toast */}
-      {activeToast && (
+      {!isOperationalAdmin && activeToast && (
         <div className="fixed bottom-5 right-5 z-50 flex w-full max-w-sm items-start gap-3 rounded-2xl border border-border bg-card p-4 shadow-xl shadow-slate-900/10">
           <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-accent text-primary">
             <Bell className="h-4 w-4" />

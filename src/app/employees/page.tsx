@@ -1,13 +1,14 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { Search, Users, RotateCcw, UserRound, X, UserPlus, Download, CalendarDays, BarChart3, Package, FileText, ClipboardCheck } from 'lucide-react';
+import { Search, Users, RotateCcw, UserRound, X, UserPlus, Download, CalendarDays, BarChart3, Package, FileText, ClipboardCheck, ShieldCheck } from 'lucide-react';
 import Image from 'next/image';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { StatusBadge } from '@/components/shared/StatusBadge';
 import { MOCK_LEAVE_HISTORY } from '@/data/mock/leave-history';
 import { MOCK_ASSETS } from '@/data/mock/financeAssets';
 import { MOCK_DAILY_REPORTS } from '@/data/mock/tasks';
+import { useAuth } from '@/context/AuthContext';
 
 const DEMO_EMPLOYEES: EmployeeRow[] = [
   { id: 'demo-counselor', employeeId: 'DEMO-C01', name: 'Meera Kulkarni', email: 'meera.kulkarni@mindlyft.in', designation: 'Student Counselor', role: 'EMPLOYEE', status: 'ACTIVE', avatarUrl: null, department: { id: 'demo-counselor-dept', name: 'Counselor' }, reportingManager: null },
@@ -35,6 +36,7 @@ type EmployeeRow = {
 
 type EmployeeDetails = EmployeeRow & {
   joiningDate?: string;
+  identityVerifiedAt?: string | null;
   reportingDirector?: { id: string; name: string; designation: string } | null;
   subordinates?: Array<{ id: string; employeeId: string; name: string; designation: string; status: string }>;
   directorSubordinates?: Array<{ id: string; employeeId: string; name: string; designation: string; status: string }>;
@@ -54,6 +56,7 @@ const EMPLOYEE_GROUPS = [
 ];
 
 export default function EmployeesPage() {
+  const { isFounder } = useAuth();
   const [employees, setEmployees] = useState<EmployeeRow[]>([]);
   const [departments, setDepartments] = useState<{ id: string; name: string }[]>([]);
   const [loading, setLoading] = useState(true);
@@ -69,6 +72,10 @@ export default function EmployeesPage() {
   const [selectedEmployeeDetails, setSelectedEmployeeDetails] = useState<EmployeeDetails | null>(null);
   const [detailsLoading, setDetailsLoading] = useState(false);
   const [taskDateFilter, setTaskDateFilter] = useState('');
+  const [verificationReason, setVerificationReason] = useState('');
+  const [verificationMessage, setVerificationMessage] = useState('');
+  const [verificationBusy, setVerificationBusy] = useState(false);
+  const [verificationStatus, setVerificationStatus] = useState<{ identityVerifiedAt: string | null; eligible: boolean } | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -112,6 +119,17 @@ export default function EmployeesPage() {
     return () => { active = false; };
   }, [selectedEmployee]);
 
+  useEffect(() => {
+    setVerificationStatus(null);
+    if (!isFounder || !selectedEmployee || !/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(selectedEmployee.id)) return;
+    let active = true;
+    fetch(`/api/rbac/employees/${selectedEmployee.id}/verify-identity`)
+      .then(async (response) => response.ok ? response.json() : null)
+      .then((result) => { if (active && result) setVerificationStatus({ identityVerifiedAt: result.identityVerifiedAt, eligible: result.eligible }); })
+      .catch(() => { if (active) setVerificationStatus(null); });
+    return () => { active = false; };
+  }, [isFounder, selectedEmployee]);
+
   const designations = useMemo(() => Array.from(new Set(employees.map((e) => e.designation).filter(Boolean))).sort(), [employees]);
   const filtered = useMemo(() => employees.filter((e) => {
     const q = search.trim().toLowerCase();
@@ -124,6 +142,27 @@ export default function EmployeesPage() {
   }), [employees, search, department, designation, role, status, selectedGroup]);
   const clearFilters = () => { setSearch(''); setDepartment('ALL'); setDesignation('ALL'); setRole('ALL'); setStatus('ALL'); setSelectedGroup(null); };
   const employeeLeaveRecords = selectedEmployee ? MOCK_LEAVE_HISTORY[selectedEmployee.employeeId] || [] : [];
+
+  const verifySelectedEmployee = async () => {
+    if (!selectedEmployeeDetails || verificationReason.trim().length < 3 || verificationBusy) return;
+    setVerificationBusy(true);
+    setVerificationMessage('');
+    try {
+      const response = await fetch(`/api/rbac/employees/${selectedEmployeeDetails.id}/verify-identity`, {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ reason: verificationReason.trim() }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Identity verification failed.');
+      setVerificationStatus({ identityVerifiedAt: result.identityVerifiedAt, eligible: true });
+      setVerificationReason('');
+      setVerificationMessage('Employee identity verified and recorded in the audit log.');
+    } catch (cause) {
+      setVerificationMessage(cause instanceof Error ? cause.message : 'Identity verification failed.');
+    } finally {
+      setVerificationBusy(false);
+    }
+  };
 
   const profile: EmployeeDetails | null = selectedEmployeeDetails || (selectedEmployee ? selectedEmployee : null);
   const employeeTasks = profile?.tasksReceived || [];
@@ -274,6 +313,17 @@ export default function EmployeesPage() {
               ['Status', profile?.status || 'Not specified'],
             ].map(([label, value]) => <div key={label} className="rounded-xl bg-slate-50 dark:bg-slate-800/60 p-3"><dt className="text-[10px] uppercase text-slate-500">{label}</dt><dd className="mt-1 text-sm font-medium text-slate-900 dark:text-white">{value}</dd></div>)}
           </dl>
+          {isFounder && selectedEmployeeDetails && verificationStatus && /^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(selectedEmployeeDetails.id) && (
+            <section className="mt-4 rounded-xl border border-slate-200 p-4 dark:border-slate-700" aria-label="Employee identity verification">
+              <div className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white"><ShieldCheck className="h-4 w-4 text-emerald-700" />Identity verification</div>
+              <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">{verificationStatus.identityVerifiedAt ? `Verified ${new Date(verificationStatus.identityVerifiedAt).toLocaleString()}` : 'Not verified'}{!verificationStatus.eligible ? ' · Employee is not eligible for verification' : ''}</p>
+              {!verificationStatus.identityVerifiedAt && verificationStatus.eligible && <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+                <input value={verificationReason} onChange={(event) => setVerificationReason(event.target.value)} maxLength={500} placeholder="Reason for verification" aria-label="Reason for identity verification" className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-white" />
+                <button type="button" onClick={verifySelectedEmployee} disabled={verificationBusy || verificationReason.trim().length < 3} className="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">{verificationBusy ? 'Verifying…' : 'Verify identity'}</button>
+              </div>}
+              {verificationMessage && <p role="status" className="mt-2 text-xs text-slate-600 dark:text-slate-300">{verificationMessage}</p>}
+            </section>
+          )}
           {profile && <section className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label="Employee summary"><div className="rounded-xl border border-blue-200 bg-blue-50/70 p-3"><BarChart3 className="h-4 w-4 text-blue-700" /><p className="mt-2 text-[10px] uppercase text-slate-500">Workload</p><p className="text-lg font-bold text-slate-900">{workloadPercentage}%</p><p className="text-[10px] text-slate-500">{activeTaskCount} open tasks</p></div><div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3"><ClipboardCheck className="h-4 w-4 text-emerald-700" /><p className="mt-2 text-[10px] uppercase text-slate-500">Attendance</p><p className="text-lg font-bold text-slate-900">{attendancePercentage}%</p><p className="text-[10px] text-slate-500">report days logged</p></div><div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3"><CalendarDays className="h-4 w-4 text-amber-700" /><p className="mt-2 text-[10px] uppercase text-slate-500">Leave balance</p><p className="text-lg font-bold text-slate-900">{leaveBalance} days</p><p className="text-[10px] text-slate-500">of 18 annual days</p></div><div className="rounded-xl border border-violet-200 bg-violet-50/70 p-3"><FileText className="h-4 w-4 text-violet-700" /><p className="mt-2 text-[10px] uppercase text-slate-500">Last report</p><p className="text-sm font-bold text-slate-900">{lastReport?.reportDate ? new Date(lastReport.reportDate).toLocaleDateString() : 'Not submitted'}</p><p className="text-[10px] text-slate-500">{lastReport?.status || 'No report yet'}</p></div></section>}
           {profile && <section className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2"><div className="rounded-2xl border border-slate-200 p-4 dark:border-slate-800"><div className="flex items-center justify-between"><div><h3 className="text-sm font-bold text-slate-900 dark:text-white">Manager approval</h3><p className="mt-1 text-[11px] text-slate-500">Latest daily report review status.</p></div><ClipboardCheck className="h-5 w-5 text-blue-600" /></div><p className="mt-3 text-sm font-semibold text-slate-800 dark:text-slate-200">{lastReport?.status === 'Reviewed' ? 'Approved by manager' : lastReport?.status === 'Submitted' ? 'Waiting for manager review' : 'No report submitted'}</p><p className="mt-1 text-xs text-slate-500">Manager: {profile.reportingManager?.name || 'Not assigned'}</p></div><div className="rounded-2xl border border-slate-200 p-4 dark:border-slate-800"><div className="flex items-center justify-between"><div><h3 className="text-sm font-bold text-slate-900 dark:text-white">Assets assigned</h3><p className="mt-1 text-[11px] text-slate-500">Company property currently in custody.</p></div><Package className="h-5 w-5 text-amber-600" /></div>{assignedAssets.length ? <div className="mt-3 space-y-2">{assignedAssets.map((asset) => <div key={asset.id} className="flex items-center justify-between gap-2 text-xs"><span className="truncate text-slate-700 dark:text-slate-300">{asset.name}</span><span className="shrink-0 rounded-full bg-slate-100 px-2 py-1 text-[10px] font-semibold text-slate-600">{asset.status}</span></div>)}</div> : <p className="mt-3 text-xs text-slate-500">No company assets assigned.</p>}</div></section>}
           {profile && (

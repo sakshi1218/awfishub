@@ -76,7 +76,7 @@ let M = '', E1 = '', E2 = '', HR = '', ADMIN = '', D = '', OH = '', OTHER = '';
 before(async () => {
   if (skip) return;
   owner = await connectPgTest('owner', targets.owner!);
-  await requirePgBaseline(owner, 'core-ops', ['original-11', 'phase-9.1', 'wave-a', 'wave-a-fix1', 'wave-a-fix1-history']);
+  await requirePgBaseline(owner, 'core-ops', ['original-11', 'phase-9.1', 'wave-a', 'wave-a-fix1', 'wave-a-fix1-history', 'admin-delegation-policy']);
   app = await connectPgTest('app', targets.app!);
   founder = await mkEmp();
   await owner.$executeRawUnsafe(

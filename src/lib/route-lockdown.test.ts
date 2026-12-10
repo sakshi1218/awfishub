@@ -57,6 +57,7 @@ const OPS_ROUTES: Record<string, string[]> = {
   'rbac/audit': ['GET'],
   'rbac/employees/[id]': ['GET'],
   'rbac/employees/[id]/roles': ['POST'],
+  'rbac/employees/[id]/verify-identity': ['GET', 'POST'],
   'rbac/employees/[id]/department-grants': ['POST'],
   'rbac/assignments/[id]': ['PATCH'],
   'rbac/department-grants/[id]': ['PATCH'],

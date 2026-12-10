@@ -119,19 +119,28 @@ export async function handleLogout(
 ) {
   if (!isSameOriginRequest(request)) return json({ error: LOGIN_ERRORS.origin }, 403);
 
-  const supabase = safeCreate(deps.createClient);
-  if (supabase) {
-    try {
-      await supabase.auth.signOut({ scope: 'local' });
-    } catch {
-      // Auth server unreachable: the cookies below are still cleared.
-    }
-  }
-
-  // Clear any Supabase auth cookie the client did not remove (e.g. sign-out request failed).
+  // Expire local session cookies before contacting Supabase, so remote latency cannot hold the
+  // browser on the signed-in page. The cookie changes are sent with this response.
   const expire = { ...getSupabaseCookieOptions(), maxAge: 0 };
   for (const { name } of deps.cookies.getAll()) {
     if (isSupabaseAuthCookieName(name)) deps.cookies.set(name, '', expire);
+  }
+
+  // Best-effort server-side sign-out. Bound the wait so an unreachable Auth service cannot
+  // prevent the response (and cookie expiry) from reaching the browser.
+  const supabase = safeCreate(deps.createClient);
+  if (supabase) {
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await Promise.race([
+        supabase.auth.signOut({ scope: 'local' }).then(() => undefined),
+        new Promise<void>((resolve) => { timeout = setTimeout(resolve, 1000); }),
+      ]);
+    } catch {
+      // The local cookies are already expired; remote sign-out is best effort.
+    } finally {
+      if (timeout !== undefined) clearTimeout(timeout);
+    }
   }
 
   return json({ signedOut: true }, 200);

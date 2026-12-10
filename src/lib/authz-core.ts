@@ -28,6 +28,8 @@ export const FOUNDER_ROLE = 'FOUNDER';
 export const ELEVATED_DIRECTOR_BUNDLE = 'ELEVATED_DIRECTOR';
 export const RBAC_ROLES_ASSIGN = 'rbac.roles.assign';
 export const RBAC_GRANTS_MANAGE = 'rbac.grants.manage';
+export const RBAC_DEPARTMENT_GRANTS_MANAGE = 'rbac.department_grants.manage';
+export const DEPARTMENT_CATALOGUE_VIEW = 'departments.catalogue.view';
 const FINANCE_PREFIX = 'finance.';
 
 /** Permission codes look like module.action (e.g. leave.approve.manager). */
@@ -384,6 +386,14 @@ export type GrantItem =
 
 export type GrantAction = 'grant' | 'revoke';
 
+/** Database-backed evidence supplied by the RBAC mutation service for an ADMIN delegation decision. */
+export interface AdminDelegationPolicyEvidence {
+  approvedRoleCode?: string | null;
+  approvedFingerprint?: string | null;
+  currentFingerprint?: string | null;
+  approvedDepartmentPermission?: boolean;
+}
+
 const refuse = (error: string): AuthzFailure => deny(403, error);
 
 /**
@@ -429,7 +439,13 @@ function financeAllowed(ctx: ActorContext, codes: string[]): boolean {
  *   - identity verification is Founder-only; protected roles are never written by the application;
  *   - Finance is delegated only by the Founder or ELEVATED_DIRECTOR; Admin and HR never.
  */
-export function assertCanGrant(ctx: ActorContext, target: GrantTarget, item: GrantItem, action: GrantAction = 'grant'): { ok: true } | AuthzFailure {
+export function assertCanGrant(
+  ctx: ActorContext,
+  target: GrantTarget,
+  item: GrantItem,
+  action: GrantAction = 'grant',
+  adminPolicy?: AdminDelegationPolicyEvidence,
+): { ok: true } | AuthzFailure {
   if (!ctx.eligible) return deny(403, AUTHZ_ERRORS.ineligible);
   if (!target || !isUuid(target.id)) return deny(400, 'A valid target employee is required.');
   if (target.id === ctx.actorId) return refuse('You cannot change your own roles, grants or verification.');
@@ -452,6 +468,19 @@ export function assertCanGrant(ctx: ActorContext, target: GrantTarget, item: Gra
       // Wave A (A0-1): ADMIN and MEDIA are owner-controlled administrative roles. No application actor, the Founder
       // included, assigns or revokes them; the database owner runs awfishub_system_role_change with a Founder approval.
       if (role.systemAssignOnly === true || SYSTEM_ASSIGNED_ROLES.has(role.code)) return refuse(SYSTEM_ROLE_REFUSAL);
+      // ADMIN actors always use the migration-managed policy path, including mixed-role identities. There is no
+      // fallback to permission-coverage delegation. The service supplies evidence read inside the write transaction.
+      if (ctx.roles.has('ADMIN')) {
+        if (!holdsAtOrg(ctx, RBAC_ROLES_ASSIGN)) return refuse('Assigning roles requires rbac.roles.assign organization-wide.');
+        if (role.code === FINANCE_ROLE) return refuse('Only the Founder or ELEVATED_DIRECTOR may assign or revoke the Finance role.');
+        if (action === 'grant' && !role.isActive) return refuse('This role is not active.');
+        const approved = adminPolicy?.approvedRoleCode === role.code
+          && typeof adminPolicy.approvedFingerprint === 'string'
+          && adminPolicy.approvedFingerprint.length > 0
+          && adminPolicy.currentFingerprint === adminPolicy.approvedFingerprint;
+        if (!approved) return refuse('This role is not approved for ADMIN delegation or its approved definition has changed.');
+        return { ok: true };
+      }
       // Approved: only the Founder or the ELEVATED_DIRECTOR holder may assign or revoke FINANCE (Admin and HR never).
       if (role.code === FINANCE_ROLE && !(ctx.isFounder || ctx.hasElevatedDirector)) {
         return refuse('Only the Founder can assign or revoke the Finance role.');
@@ -467,6 +496,7 @@ export function assertCanGrant(ctx: ActorContext, target: GrantTarget, item: Gra
       return { ok: true };
     }
     case 'permission': {
+      if (ctx.roles.has('ADMIN')) return refuse('ADMIN may not delegate or revoke individual permissions or bundles.');
       const { permission, scope } = item;
       if (!isPermissionCode(permission?.code) || !isScope(scope)) return deny(400, 'Invalid permission or scope.');
       if (!holdsAtOrg(ctx, RBAC_GRANTS_MANAGE)) return refuse('Granting permissions requires rbac.grants.manage organization-wide.');
@@ -479,6 +509,7 @@ export function assertCanGrant(ctx: ActorContext, target: GrantTarget, item: Gra
       return { ok: true };
     }
     case 'bundle': {
+      if (ctx.roles.has('ADMIN')) return refuse('ADMIN may not delegate or revoke individual permissions or bundles.');
       const { bundle } = item;
       if (!ROLE_OR_BUNDLE_CODE.test(bundle?.code ?? '') || !Array.isArray(bundle.permissions)) return deny(400, 'Invalid bundle.');
       if (bundle.isProtected) return ctx.isFounder ? { ok: true } : refuse('Only the Founder can grant or revoke a protected bundle.');
@@ -494,7 +525,17 @@ export function assertCanGrant(ctx: ActorContext, target: GrantTarget, item: Gra
     case 'department': {
       const { permission, departmentId } = item;
       if (!isPermissionCode(permission?.code) || !isUuid(departmentId)) return deny(400, 'Invalid permission or department.');
-      if (!holdsAtOrg(ctx, RBAC_GRANTS_MANAGE)) return refuse('Granting permissions requires rbac.grants.manage organization-wide.');
+      const capability = ctx.roles.has('ADMIN') ? RBAC_DEPARTMENT_GRANTS_MANAGE : RBAC_GRANTS_MANAGE;
+      if (!holdsAtOrg(ctx, capability)) return refuse(`Department access requires ${capability} organization-wide.`);
+      // The ADMIN department allowlist is deliberately empty at launch. Policy data must be supplied by the
+      // transactional service; an ADMIN actor cannot fall through to ordinary permission-coverage rules.
+      if (ctx.roles.has('ADMIN') && (permission.code.startsWith('rbac.') || permission.code.startsWith(FINANCE_PREFIX)
+        || permission.code === 'accounts.link.manage' || permission.code === 'audit.view' || permission.isSensitive)) {
+        return refuse('Sensitive permissions cannot be delegated by department.');
+      }
+      if (ctx.roles.has('ADMIN') && adminPolicy?.approvedDepartmentPermission !== true) {
+        return refuse('This department permission is not approved for ADMIN delegation.');
+      }
       if (action === 'revoke') return { ok: true };
       // Department grants are not delegable, and DEPARTMENT is covered only by ORG.
       if (!coversScope(ctx, permission.code, 'DEPARTMENT')) return refuse('You cannot grant a permission beyond your own scope.');

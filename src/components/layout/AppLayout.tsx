@@ -14,6 +14,8 @@ import { WorkspaceHeaderProvider } from './WorkspaceHeaderContext';
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const [collapsed, setCollapsed] = useState(true);
+  const [adminCollapsed, setAdminCollapsed] = useState(false);
+  const contentRef = useRef<HTMLDivElement>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [sidebarHovered, setSidebarHovered] = useState(false);
   const [playDashboardEntrance, setPlayDashboardEntrance] = useState(false);
@@ -26,11 +28,13 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     founderDashboard: isChairperson,
     founderExperience,
     adminConsole,
+    adminWorkspace,
     accountsSidebar: canAccessAccountsSidebar,
     mode,
     resolution,
   } = useDashboardPresentation();
   const { refresh, isFounder } = useAuth();
+  const isOperationalAdmin = adminWorkspace && mode === 'real';
   // M14: persona workflow routes render only inside an active, eligible demo preview (see demo-persona-routes).
   const personaRouteBlocked = mode !== 'demo' && !isFounder && requiresDemoPersona(pathname);
   const blockedStateKind =
@@ -40,9 +44,9 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const isFounderLanding =
     isChairperson &&
     (pathname === '/' || pathname === '/dashboard' || pathname.toLowerCase() === '/overview');
-  // M2: the immersive landing hides the sidebar and relies on the Chairperson pillar dock in the Navbar, which M14
-  // shows only in the demo preview. A real Founder therefore keeps the sidebar (no landing without navigation).
-  const isImmersiveFounderLanding = mode === 'demo' && isFounderLanding && founderExperience && !adminConsole;
+  // The Founder home is a focused landing page without the Education workspace sidebar. Module routes such as
+  // /education/overview keep the sidebar so navigation remains available after leaving the home page.
+  const isImmersiveFounderLanding = isFounderLanding && !adminConsole && (mode !== 'demo' || founderExperience);
 
   const isDashboardEntry =
     isChairperson &&
@@ -87,14 +91,69 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     setPlayDashboardEntrance(true);
   }, [isDashboardEntry]);
 
+  // Close the Admin mobile drawer on navigation, or when returning to desktop.
+  useEffect(() => {
+    if (!isOperationalAdmin) return;
+    setMobileOpen(false);
+  }, [pathname, isOperationalAdmin]);
+
+  useEffect(() => {
+    if (!isOperationalAdmin) return;
+    const desktop = window.matchMedia('(min-width: 1024px)');
+    const onResize = () => { if (desktop.matches) setMobileOpen(false); };
+    desktop.addEventListener('change', onResize);
+    return () => desktop.removeEventListener('change', onResize);
+  }, [isOperationalAdmin]);
+
+  // Admin-only mobile drawer: remove background controls from the tab order,
+  // trap focus inside the drawer, and restore the menu trigger on close.
+  useEffect(() => {
+    if (!isOperationalAdmin || !mobileOpen || window.matchMedia('(min-width: 1024px)').matches) return;
+    const drawer = document.getElementById('admin-workspace-sidebar');
+    const content = contentRef.current;
+    const trigger = document.getElementById('admin-mobile-menu-trigger');
+    if (!drawer || !content) return;
+    const wasInert = content.hasAttribute('inert');
+    const previousOverflow = document.body.style.overflow;
+    content.setAttribute('inert', '');
+    document.body.style.overflow = 'hidden';
+    const focusable = () => Array.from(drawer.querySelectorAll<HTMLElement>(
+      'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+    )).filter((element) => element.getClientRects().length > 0 && getComputedStyle(element).visibility !== 'hidden');
+    (drawer.querySelector<HTMLElement>('[data-admin-drawer-close]') ?? focusable()[0] ?? drawer).focus();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setMobileOpen(false);
+      } else if (event.key === 'Tab') {
+        const items = focusable();
+        const first = items[0];
+        const last = items[items.length - 1];
+        if (!first || !last) { event.preventDefault(); drawer.focus(); return; }
+        const current = document.activeElement;
+        if (!drawer.contains(current) || current === drawer || (event.shiftKey && current === first) || (!event.shiftKey && current === last)) {
+          event.preventDefault();
+          (event.shiftKey ? last : first).focus();
+        }
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      if (!wasInert) content.removeAttribute('inert');
+      document.body.style.overflow = previousOverflow;
+      if (!window.matchMedia('(min-width: 1024px)').matches && trigger?.isConnected) trigger.focus();
+    };
+  }, [isOperationalAdmin, mobileOpen]);
+
   return (
       <MotionConfig reducedMotion="user">
         <DashboardEntranceProvider value={playDashboardEntrance}>
         <div className={`relative z-10 min-h-screen flex${isImmersiveFounderLanding ? ' founder-immersive-layout' : ''}`}>
           {!isImmersiveFounderLanding && (
             <Sidebar
-              collapsed={collapsed}
-              setCollapsed={setCollapsed}
+              collapsed={isOperationalAdmin ? adminCollapsed : collapsed}
+              setCollapsed={isOperationalAdmin ? setAdminCollapsed : setCollapsed}
               hovered={sidebarHovered}
               setHovered={setSidebarHovered}
               mobileOpen={mobileOpen}
@@ -112,12 +171,14 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             }}
           >
             <div
+              ref={contentRef}
               className={`flex-1 flex flex-col min-w-0 transition-[margin-left] duration-[420ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                isImmersiveFounderLanding ? '' : collapsed && !sidebarHovered ? 'lg:ml-[72px]' : 'lg:ml-[248px]'
+                isImmersiveFounderLanding ? '' : (isOperationalAdmin ? adminCollapsed : collapsed && !sidebarHovered) ? 'lg:ml-[72px]' : 'lg:ml-[248px]'
               }`}
             >
               <Navbar
-                onMenuClick={() => setMobileOpen(!mobileOpen)}
+                onMenuClick={() => setMobileOpen((open) => !open)}
+                mobileOpen={mobileOpen}
                 founderLanding={isImmersiveFounderLanding}
                 showVerticalNav={founderExperience && isEducationView}
                 hideAppearanceControls={hideAppearanceControls}
@@ -127,7 +188,9 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                 className={`flex-1 w-full ${
                   isFounderLanding
                     ? 'max-w-none mx-0 px-0 py-0'
-                  : 'max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-12'
+                    : isOperationalAdmin
+                      ? 'max-w-[1280px] mx-auto min-w-0 px-3 sm:px-6 lg:px-8 py-6 lg:py-8'
+                    : 'max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-12'
                 }`}
               >
                 {personaRouteBlocked ? (

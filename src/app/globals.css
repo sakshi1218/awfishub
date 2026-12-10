@@ -888,6 +888,15 @@ html:not(.dark) .founder-header-actions .founder-header-action[aria-expanded="tr
   transform: translateY(0);
 }
 
+/* Keep the verified Admin collapse control reachable even when the sidebar is narrow. */
+.sidebar-shell[data-admin-workspace='true'] .sidebar-footer {
+  max-height: none;
+  overflow: visible;
+  padding: 8px;
+  opacity: 1;
+  transform: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .dashboard-liquid-glass,
   .dashboard-header-glass-nav button,

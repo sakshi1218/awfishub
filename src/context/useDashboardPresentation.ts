@@ -24,6 +24,8 @@ export interface DashboardPresentation {
   directorExperience: boolean;
   operationHeadExperience: boolean;
   adminConsole: boolean;
+  /** Minimal workspace selected from the verified real role, or the separately selected demo Admin persona. */
+  adminWorkspace: boolean;
   staffWorkspace: boolean;
   accountsSidebar: boolean;
   /** Whose mock notifications are listed: the demo persona in demo mode, the real employee otherwise. */
@@ -44,6 +46,7 @@ export function useDashboardPresentation(): DashboardPresentation {
       directorExperience: app.isDirector,
       operationHeadExperience: app.isOperationHead,
       adminConsole: app.currentEmployee.id === 'ADMIN-001',
+      adminWorkspace: app.currentEmployee.id === 'ADMIN-001',
       staffWorkspace: app.currentEmployee.role === 'STAFF',
       accountsSidebar: app.isChairperson || app.currentEmployee.id === 'AWF-EMP-004',
       notificationOwnerId: app.currentEmployee.id,
@@ -61,6 +64,7 @@ export function useDashboardPresentation(): DashboardPresentation {
     directorExperience: false,
     operationHeadExperience: false,
     adminConsole: false,
+    adminWorkspace: resolution.kind === 'mapped' && resolution.dashboard === 'ADMIN',
     staffWorkspace: false,
     accountsSidebar: false,
     notificationOwnerId: auth.identity?.employee.id ?? null,

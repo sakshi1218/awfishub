@@ -812,6 +812,7 @@ model Role {
 
   permissions RolePermission[]
   assignments EmployeeRole[]
+  adminDelegationPolicy AdminRoleDelegationPolicy?
 }
 
 model Permission {
@@ -827,8 +828,24 @@ model Permission {
   bundles          BundlePermission[]
   grants           EmployeePermissionGrant[]
   departmentGrants DepartmentAccessGrant[]
+  adminDepartmentDelegationPolicy AdminDepartmentPermissionPolicy?
 
   @@unique([module, action])
+}
+
+// Migration-managed ADMIN delegation allowlists. Application roles may read these rows for enforcement,
+// but only the migration owner may change them. The role row is bound to a permission/scope fingerprint.
+model AdminRoleDelegationPolicy {
+  roleCode       String   @id
+  role           Role     @relation(fields: [roleCode], references: [code], onDelete: Restrict, onUpdate: Restrict)
+  definitionHash String   @db.Char(64)
+  createdAt      DateTime @default(now()) @db.Timestamptz(3)
+}
+
+model AdminDepartmentPermissionPolicy {
+  permissionCode String     @id
+  permission     Permission @relation(fields: [permissionCode], references: [code], onDelete: Restrict, onUpdate: Restrict)
+  createdAt      DateTime   @default(now()) @db.Timestamptz(3)
 }
 
 model RolePermission {
