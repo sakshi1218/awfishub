@@ -126,9 +126,11 @@ test('Batch 3 APIs keep assigned-batch filters, releases and Founder corrections
   assert.match(lifecycle, /Only draft assessments can be edited/);
   const results = source('src/app/api/academic/assessments/[id]/results/route.ts');
   assert.match(results, /assessment\.batch\.enrollments\.map/);
-  assert.match(results, /assessment\.status!=='PUBLISHED'/);
-  assert.match(results, /old\?\.releasedAt/);
-  assert.match(results, /isolationLevel:'Serializable'/);
+  const gradeApi = source('src/lib/academic-results-api.ts');
+  assert.match(gradeApi, /assessment\.status !== 'PUBLISHED'/);
+  assert.match(gradeApi, /assertResultNotReleased\(old\?\.releasedAt \?\? null\)/);
+  assert.match(gradeApi, /isolationLevel: 'Serializable'/);
+  assert.match(results, /return postGradeResults\(request, context\)/);
   const release = source('src/app/api/academic/assessments/[id]/release/route.ts');
   assert.match(release, /assessmentReadyForRelease/);
   assert.match(release, /enrollment:\s*\{\s*status:\s*'ENROLLED'/);
@@ -145,6 +147,12 @@ test('Batch 3 APIs keep assigned-batch filters, releases and Founder corrections
   const reports = source('src/app/api/academic/reports/route.ts');
   assert.match(reports, /narrowAcademicBatchIds\(ids, requested\)/);
   assert.doesNotMatch(reports, /email|phone/);
+});
+
+test('Migration 41 deployment verifier checks outcome policies separately from all academic policies', () => {
+  const deploy = source('scripts/qa/deploy-trainer-batch3.ps1');
+  assert.match(deploy, /\$policies = \[int\].*tablename IN \('CourseProgress','Assessment','AssessmentResult'\).*\n\s*if \(\$policies -ne 3\)/);
+  assert.match(deploy, /\$allAcademicPolicies = \[int\].*'Course','CourseModule'.*'CourseProgress','Assessment','AssessmentResult'.*\n\s*if \(\$allAcademicPolicies -ne 12\)/);
 });
 
 test('Trainer write authorization locks only rows the restricted runtime can update', () => {

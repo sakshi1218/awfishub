@@ -20,3 +20,7 @@ export function assessmentReadyForRelease(enrolledCount: number, marks: Pick<Ass
 export function isValidAssessmentTransition(current: string, next: string): boolean {
   return (current === 'DRAFT' && next === 'PUBLISHED') || (current === 'PUBLISHED' && next === 'CLOSED') || (current === 'CLOSED' && next === 'ARCHIVED');
 }
+
+export function assertResultNotReleased(releasedAt: Date | string | null): void {
+  if (releasedAt) throw new Error('RELEASED');
+}

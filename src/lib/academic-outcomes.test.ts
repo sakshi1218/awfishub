@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { assessmentReadyForRelease, calculateTopicProgress, countPendingMarks, isValidAssessmentTransition } from './academic-outcomes';
+import { assertResultNotReleased, assessmentReadyForRelease, calculateTopicProgress, countPendingMarks, isValidAssessmentTransition } from './academic-outcomes';
 
 test('progress weights active topics equally and counts missing rows as zero', () => {
   assert.equal(calculateTopicProgress([{ id: 'a' }, { id: 'b' }, { id: 'c' }], [{ topicId: 'a', progressPercent: 100 }, { topicId: 'b', progressPercent: 50 }]), 50);
@@ -30,4 +30,9 @@ test('assessment lifecycle only moves forward through approved transitions', () 
   assert.equal(isValidAssessmentTransition('CLOSED', 'ARCHIVED'), true);
   assert.equal(isValidAssessmentTransition('DRAFT', 'CLOSED'), false);
   assert.equal(isValidAssessmentTransition('ARCHIVED', 'PUBLISHED'), false);
+});
+
+test('released results reject Trainer grading while unreleased results remain editable', () => {
+  assert.doesNotThrow(() => assertResultNotReleased(null));
+  assert.throws(() => assertResultNotReleased(new Date('2026-12-14T00:00:00Z')), { message: 'RELEASED' });
 });
