@@ -1,7 +1,7 @@
 // Milestones 8.1g/8.1h: employee transfers and lifecycle on the 7C authorization core.
-//   PATCH /api/employees/[id]/department   transfer        body { departmentId: uuid }
-//   POST  /api/employees/[id]/deactivate    deactivation    body empty or {}
-//   POST  /api/employees/[id]/reactivate    reactivation    body empty or {}
+//   PATCH /api/employees/[id]/department   transfer        body { departmentId: uuid, reason: string }
+//   POST  /api/employees/[id]/deactivate    deactivation    body { reason: string }
+//   POST  /api/employees/[id]/reactivate    reactivation    body { reason: string }
 //   PATCH /api/employees/[id]               profile update  body: subset of name, designation, phone, avatarUrl, joiningDate (8.1i)
 //
 // Still LOCKED: employee creation (no approved employee-number scheme; the approved rule forbids employeeId in a request
@@ -34,6 +34,7 @@ import { isSameOriginRequest, NO_STORE_HEADERS } from './request-security';
 
 export const EMPLOYEE_MANAGE_PERMISSION = 'employees.manage';
 export const TRANSFER_FIELDS = ['departmentId'] as const;
+const REASON_LIMITS = { min: 3, max: 500 } as const;
 export const EMPLOYEE_MUTATION_LIMITS = { maxBodyBytes: 2048 } as const;
 
 export const EMPLOYEE_MUTATION_ERRORS = {
@@ -51,6 +52,7 @@ export const EMPLOYEE_MUTATION_ERRORS = {
   hasActiveAccess: 'Revoke every active role and grant of this employee before deactivating them.',
   selfDeactivation: 'You cannot deactivate your own account.',
   invalidTransition: 'Only an inactive employee can be reactivated.',
+  reasonRequired: 'Provide a reason between 3 and 500 characters.',
   emptyProfile: 'Provide at least one of: name, designation, phone, avatarUrl, joiningDate.',
   conflict: 'The request conflicted with a concurrent change. Please retry.',
   unavailable: 'Employee records are temporarily unavailable.',
@@ -145,7 +147,7 @@ const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((
 
 // ---------- transfer ----------
 
-export type TransferCommand = Command & { employeeId: string; destinationId: string; check: TargetCheck };
+export type TransferCommand = Command & { employeeId: string; destinationId: string; reason: string; check: TargetCheck };
 export type TransferOutcome = Outcome<'NOT_FOUND' | 'FORBIDDEN' | 'DESTINATION_NOT_FOUND' | 'DESTINATION_INACTIVE' | 'CONFLICT'>;
 
 /**
@@ -171,7 +173,7 @@ export async function transferEmployee(db: EmployeeDb, command: TransferCommand)
     await tx.employee.update({ where: { id: target.id }, data: { departmentId: command.destinationId }, select: { id: true } });
     await writeAudit(tx, {
       action: 'EMPLOYEE_TRANSFER', entity: 'Employee', entityId: target.id, actorId: command.actorId, ipAddress: command.ipAddress,
-      details: { before: { departmentId: target.departmentId }, after: { departmentId: command.destinationId } },
+      details: { before: { departmentId: target.departmentId }, after: { departmentId: command.destinationId }, reason: command.reason },
     });
     // A head must be a member of the department it heads: clear every head assignment outside the destination.
     await clearHeads(tx, target.id, first.headed, 'EMPLOYEE_TRANSFER', command, command.destinationId);
@@ -181,7 +183,7 @@ export async function transferEmployee(db: EmployeeDb, command: TransferCommand)
 
 // ---------- deactivation ----------
 
-export type LifecycleCommand = Command & { employeeId: string; check: TargetCheck };
+export type LifecycleCommand = Command & { employeeId: string; reason: string; check: TargetCheck };
 export type DeactivateOutcome = Outcome<'NOT_FOUND' | 'FORBIDDEN' | 'SELF' | 'HAS_ACTIVE_ACCESS' | 'CONFLICT'>;
 
 /**
@@ -214,7 +216,7 @@ export async function deactivateEmployee(db: EmployeeDb, command: LifecycleComma
     await tx.employee.update({ where: { id: target.id }, data: { status: 'INACTIVE' }, select: { id: true } });
     await writeAudit(tx, {
       action: 'EMPLOYEE_DEACTIVATE', entity: 'Employee', entityId: target.id, actorId: command.actorId, ipAddress: command.ipAddress,
-      details: { before: { status: target.status }, after: { status: 'INACTIVE' } },
+      details: { before: { status: target.status }, after: { status: 'INACTIVE' }, reason: command.reason },
     });
     // A head must be ACTIVE (8.1f): clear every head assignment of this employee. No replacement is appointed.
     await clearHeads(tx, target.id, first.headed, 'EMPLOYEE_DEACTIVATE', command);
@@ -248,7 +250,7 @@ export async function reactivateEmployee(db: EmployeeDb, command: LifecycleComma
     await tx.employee.update({ where: { id: target.id }, data: { status: 'ACTIVE' }, select: { id: true } });
     await writeAudit(tx, {
       action: 'EMPLOYEE_REACTIVATE', entity: 'Employee', entityId: target.id, actorId: command.actorId, ipAddress: command.ipAddress,
-      details: { before: { status: target.status }, after: { status: 'ACTIVE' } },
+      details: { before: { status: target.status }, after: { status: 'ACTIVE' }, reason: command.reason },
     });
     return { ok: true as const, employee: await reread(tx, target.id), changed: true };
   });
@@ -410,17 +412,20 @@ export function parseJsonObject(raw: string, request: Request): { ok: true; body
   }
 }
 
-/** Lifecycle actions take no fields: an empty body or exactly {} (anything else is a 400). */
-async function readEmptyBody(request: Request): Promise<NextResponse | null> {
+/** Lifecycle actions require an explicit reason. */
+async function readReason(request: Request): Promise<{ reason: string } | NextResponse> {
   const r = await readRaw(request);
   if (!r.ok) return r.response;
-  if (r.raw.trim() === '') return null;
+  if (r.raw.trim() === '') return fail(400, EMPLOYEE_MUTATION_ERRORS.reasonRequired);
   const parsed = parseJsonObject(r.raw, request);
   if (!parsed.ok) return parsed.response;
   const body = parsed.body;
   if (body === null || typeof body !== 'object' || Array.isArray(body)) return fail(400, EMPLOYEE_MUTATION_ERRORS.invalidBody);
   const keys = Object.keys(body);
-  return keys.length ? json({ error: EMPLOYEE_MUTATION_ERRORS.invalidFields }, 400, { fields: keys.sort() }) : null;
+  if (keys.length !== 1 || keys[0] !== 'reason') return json({ error: EMPLOYEE_MUTATION_ERRORS.invalidFields }, 400, { fields: keys.sort() });
+  const reason = (body as { reason?: unknown }).reason;
+  if (typeof reason !== 'string' || reason.trim().length < REASON_LIMITS.min || reason.trim().length > REASON_LIMITS.max) return fail(400, EMPLOYEE_MUTATION_ERRORS.reasonRequired);
+  return { reason: reason.trim() };
 }
 
 export function respond(ctx: ActorContext, row: DetailRow) {
@@ -436,7 +441,7 @@ export interface TransferDeps extends EmployeeAuthorityDeps {
   transfer: (command: TransferCommand) => Promise<TransferOutcome>;
 }
 
-/** PATCH /api/employees/[id]/department — body { departmentId: uuid }. */
+/** PATCH /api/employees/[id]/department — body { departmentId: uuid, reason: string }. */
 export async function handleTransferEmployee(request: Request, employeeId: string, deps: TransferDeps): Promise<NextResponse> {
   const authority = await checkAuthority(request, employeeId, deps);
   if (!authority.ok) return authority.response;
@@ -445,7 +450,7 @@ export async function handleTransferEmployee(request: Request, employeeId: strin
   if (!r.ok) return r.response;
   const parsed = parseJsonObject(r.raw, request);
   if (!parsed.ok) return parsed.response;
-  const picked = pickWritable(parsed.body, TRANSFER_FIELDS);
+  const picked = pickWritable(parsed.body, [...TRANSFER_FIELDS, 'reason']);
   if (!picked.ok) {
     return picked.fields ? json({ error: EMPLOYEE_MUTATION_ERRORS.invalidFields }, 400, { fields: picked.fields }) : fail(400, EMPLOYEE_MUTATION_ERRORS.invalidBody);
   }
@@ -453,13 +458,15 @@ export async function handleTransferEmployee(request: Request, employeeId: strin
   if (!isUuid(destinationId)) {
     return json({ error: EMPLOYEE_MUTATION_ERRORS.invalid }, 400, { fields: { departmentId: 'departmentId is required and must be a department UUID.' } });
   }
+  const reason = picked.data.reason;
+  if (typeof reason !== 'string' || reason.trim().length < REASON_LIMITS.min || reason.trim().length > REASON_LIMITS.max) return fail(400, EMPLOYEE_MUTATION_ERRORS.reasonRequired);
   // Authority over the destination is decided from the actor's own grants (no database read): a department-scoped
   // employees.manage grant can never move someone into a department outside it.
   if (canAccessRecord(ctx, EMPLOYEE_MANAGE_PERMISSION, { employeeIds: [], departmentIds: [destinationId] }) !== 'allow') {
     return fail(403, EMPLOYEE_MUTATION_ERRORS.destinationForbidden);
   }
   try {
-    const o = await deps.transfer({ employeeId, destinationId, check: targetCheck(ctx, 'transfer'), actorId: ctx.actorId, ipAddress: getClientIp(request) });
+    const o = await deps.transfer({ employeeId, destinationId, reason: reason.trim(), check: targetCheck(ctx, 'transfer'), actorId: ctx.actorId, ipAddress: getClientIp(request) });
     if (o.ok) return respond(ctx, o.employee);
     switch (o.code) {
       case 'NOT_FOUND': return fail(404, EMPLOYEE_MUTATION_ERRORS.employeeNotFound);
@@ -481,11 +488,11 @@ export interface DeactivateDeps extends EmployeeAuthorityDeps {
 export async function handleDeactivateEmployee(request: Request, employeeId: string, deps: DeactivateDeps): Promise<NextResponse> {
   const authority = await checkAuthority(request, employeeId, deps);
   if (!authority.ok) return authority.response;
-  const bad = await readEmptyBody(request);
-  if (bad) return bad;
+  const parsedReason = await readReason(request);
+  if (parsedReason instanceof NextResponse) return parsedReason;
   const { ctx } = authority;
   try {
-    const o = await deps.deactivate({ employeeId, check: targetCheck(ctx, 'deactivate'), actorId: ctx.actorId, ipAddress: getClientIp(request) });
+    const o = await deps.deactivate({ employeeId, ...parsedReason, check: targetCheck(ctx, 'deactivate'), actorId: ctx.actorId, ipAddress: getClientIp(request) });
     if (o.ok) return respond(ctx, o.employee);
     switch (o.code) {
       case 'NOT_FOUND': return fail(404, EMPLOYEE_MUTATION_ERRORS.employeeNotFound);
@@ -538,11 +545,11 @@ export interface ReactivateDeps extends EmployeeAuthorityDeps {
 export async function handleReactivateEmployee(request: Request, employeeId: string, deps: ReactivateDeps): Promise<NextResponse> {
   const authority = await checkAuthority(request, employeeId, deps);
   if (!authority.ok) return authority.response;
-  const bad = await readEmptyBody(request);
-  if (bad) return bad;
+  const parsedReason = await readReason(request);
+  if (parsedReason instanceof NextResponse) return parsedReason;
   const { ctx } = authority;
   try {
-    const o = await deps.reactivate({ employeeId, check: targetCheck(ctx, 'reactivate'), actorId: ctx.actorId, ipAddress: getClientIp(request) });
+    const o = await deps.reactivate({ employeeId, ...parsedReason, check: targetCheck(ctx, 'reactivate'), actorId: ctx.actorId, ipAddress: getClientIp(request) });
     if (o.ok) return respond(ctx, o.employee);
     switch (o.code) {
       case 'NOT_FOUND': return fail(404, EMPLOYEE_MUTATION_ERRORS.employeeNotFound);

@@ -323,32 +323,24 @@ test('pg: eight unsynchronised redemptions of one token — exactly one links', 
   assert.equal(await prisma.auditLog.count({ where: { action: 'ACCOUNT_LINK', entityId: staff.id } }), 1);
 });
 
-test('pg: one Auth user racing two tokens for two employees — unique index lets only one link', { skip }, async () => {
-  const founder = await linkedFounder();
-  // The employee email column is case-sensitive unique; redemption compares case-insensitively,
-  // so one Auth user can legitimately match both rows. This is the race the unique index must stop.
-  const lower = `race-${tag()}@example.test`;
-  const a = await makeEmployee({ email: lower });
-  const b = await makeEmployee({ email: lower.toUpperCase() });
-  const ta = await issueInvite(a.id, founder.id);
-  const tb = await issueInvite(b.id, founder.id);
-  const authUser = confirmedUser(lower);
-  const wait = barrier(2);
-  // Both have consumed their own token and are about to set authUserId.
-  const raced = interleaved({ model: 'employee', method: 'updateMany', wait });
-  const results = await Promise.all([
-    redeemLinkToken(raced, { token: ta.token, authUser, ipAddress: null }),
-    redeemLinkToken(raced, { token: tb.token, authUser, ipAddress: null }),
-  ]);
+test('pg: normalized employee email uniqueness rejects case-insensitive duplicates', { skip }, async (t) => {
+  const [index] = await prisma.$queryRaw<{ present: boolean }[]>`
+    SELECT EXISTS (
+      SELECT 1 FROM pg_indexes
+      WHERE schemaname = 'public' AND tablename = 'Employee'
+        AND indexname = 'Employee_email_lower_btrim_key'
+    ) AS present`;
+  if (!index?.present) {
+    t.skip('requires migration 33 normalized employee email index');
+    return;
+  }
 
-  assert.equal(results.filter((r) => r.ok).length, 1, JSON.stringify(results));
-  assert.deepEqual(results.find((r) => !r.ok), { ok: false, code: 'CALLER_ALREADY_LINKED' });
-  assert.equal(await prisma.employee.count({ where: { authUserId: authUser.id } }), 1);
-  const loserId = results[0].ok ? b.id : a.id;
-  const loserToken = await prisma.accountLinkToken.findFirst({ where: { employeeId: loserId }, select: { usedAt: true, usedByAuthUserId: true } });
-  assert.equal(loserToken?.usedAt, null, 'loser token consumption must be rolled back');
-  assert.equal(loserToken?.usedByAuthUserId, null);
-  assert.equal(await prisma.auditLog.count({ where: { action: 'ACCOUNT_LINK', entityId: loserId } }), 0);
+  const lower = `race-${tag()}@example.test`;
+  await makeEmployee({ email: lower });
+  await assert.rejects(
+    makeEmployee({ email: lower.toUpperCase() }),
+    (error: unknown) => error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002',
+  );
 });
 
 async function founderPair() {

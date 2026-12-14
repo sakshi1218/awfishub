@@ -42,6 +42,8 @@ import {
 } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
 import { useDashboardPresentation } from '@/context/useDashboardPresentation';
+import { useAuth } from '@/context/AuthContext';
+import { EMPLOYEE_DASHBOARD_REFRESH_EVENT } from '@/lib/employee-dashboard';
 
 interface SidebarProps {
   collapsed: boolean;
@@ -68,23 +70,48 @@ export default function Sidebar({
   const pathname = usePathname();
   const router = useRouter();
   const { notifications } = useApp();
+  const { identity, status: authStatus } = useAuth();
   // M14: navigation variant comes from the real identity (verified mapping) unless a demo preview is active.
   // Unmapped real roles get the least-privileged variant. Visibility is not authorization: APIs check every request.
   const {
+    founderDashboard: isFounderDashboard,
     founderExperience: isChairperson,
     directorExperience: isDirector,
     operationHeadExperience: isOperationHead,
     adminConsole: isAdmin,
     adminWorkspace,
+    hrWorkspace,
+    trainerWorkspace,
+    employeeWorkspace,
     mode,
     staffWorkspace: isEmployee,
     notificationOwnerId,
   } = useDashboardPresentation();
-  const unreadCount = notifications.filter(
-    (n) => (!n.userId || n.userId === notificationOwnerId) && !n.isRead
-  ).length;
   const useAdminConsoleSidebar = isAdmin && pathname !== '/tasks';
   const useVerifiedAdminSidebar = adminWorkspace && mode === 'real';
+  const useVerifiedEmployeeSidebar = employeeWorkspace && mode === 'real';
+  const canSeeAcademicSetup = mode === 'real' && authStatus === 'signed-in' && identity?.eligible === true && identity.roles.includes('FOUNDER');
+  const [employeeUnreadCount, setEmployeeUnreadCount] = React.useState(0);
+  React.useEffect(() => {
+    if (!useVerifiedEmployeeSidebar || authStatus !== 'signed-in' || identity?.eligible !== true || identity.capabilities['notifications.view_own']?.includes('OWN') !== true) {
+      setEmployeeUnreadCount(0);
+      return;
+    }
+    let active = true;
+    const refreshUnread = async () => {
+      try {
+        const response = await fetch('/api/notifications?unread=true&page=1&pageSize=1', { credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' } });
+        const body = await response.json().catch(() => null);
+        if (active) setEmployeeUnreadCount(response.ok && Number.isInteger(body?.unread) ? body.unread : 0);
+      } catch { if (active) setEmployeeUnreadCount(0); }
+    };
+    void refreshUnread();
+    window.addEventListener(EMPLOYEE_DASHBOARD_REFRESH_EVENT, refreshUnread);
+    return () => { active = false; window.removeEventListener(EMPLOYEE_DASHBOARD_REFRESH_EVENT, refreshUnread); };
+  }, [authStatus, identity, useVerifiedEmployeeSidebar]);
+  const unreadCount = useVerifiedEmployeeSidebar ? employeeUnreadCount : notifications.filter(
+    (n) => (!n.userId || n.userId === notificationOwnerId) && !n.isRead
+  ).length;
   const expanded = !collapsed || (!useVerifiedAdminSidebar && hovered) || mobileOpen;
   const accountsNavItems = [
     { label: 'Executive Overview', section: 'OVERVIEW', icon: Building2 },
@@ -109,10 +136,12 @@ export default function Sidebar({
     { label: 'Education Overview', href: '/education/overview', icon: GraduationCap, visible: true },
     { label: 'Task Management', href: '/tasks', icon: CheckSquare, visible: isChairperson || isDirector || isOperationHead },
     { label: 'Employees', href: '/employees', icon: Users, visible: true },
+    { label: 'HR', href: '/hr', icon: Users, visible: isChairperson },
     { label: 'Organization Chart', href: '/organization', icon: GitFork, visible: true },
     { label: 'Department Dashboard', href: '/departments', icon: Building2, visible: true },
+    { label: 'Academic Setup', href: '/education/academic-setup', icon: BookOpen, visible: canSeeAcademicSetup },
     { label: 'LMS Dashboard', href: '/learning/dashboard', icon: BookOpen, visible: true },
-    { label: 'FDP & STP', href: '/fdp-sessions', icon: GraduationCap, visible: isChairperson },
+    { label: 'FDP & STP', href: '/fdp-sessions', icon: GraduationCap, visible: isFounderDashboard },
     { label: 'Workshops', href: '/campaigns', icon: Megaphone, visible: true },
     { label: 'Placement Drives', href: '/placement-drives', icon: BriefcaseBusiness, visible: isChairperson },
     { label: 'Events & Expos', href: '/events', icon: CalendarDays, visible: true },
@@ -135,9 +164,9 @@ export default function Sidebar({
   const navSections: { title: string; items: typeof navItems }[] = [
     { title: 'Home', items: navItems.filter((item) => item.label === 'Home') },
     { title: 'Work Management', items: navItems.filter((item) => ['Education Overview', 'Task Management'].includes(item.label)) },
-    { title: 'People & Organization', items: navItems.filter((item) => ['Employees', 'Organization Chart', 'Department Dashboard'].includes(item.label)) },
-    { title: 'Learning & Development', items: navItems.filter((item) => ['LMS Dashboard', 'Workshops'].includes(item.label)) },
-    { title: 'Programs & Opportunities', items: navItems.filter((item) => ['Placement Drives', 'FDP & STP', 'Events & Expos'].includes(item.label)) },
+    { title: 'People & Organization', items: navItems.filter((item) => ['Employees', 'HR', 'Organization Chart', 'Department Dashboard'].includes(item.label)) },
+    { title: 'Learning & Development', items: navItems.filter((item) => ['Academic Setup', 'LMS Dashboard', 'Workshops'].includes(item.label)) },
+    { title: 'Programs & Opportunities', items: navItems.filter((item) => ['FDP & STP', 'Placement Drives', 'Events & Expos'].includes(item.label)) },
     { title: 'Resources', items: navItems.filter((item) => item.label === 'Assets') },
     { title: 'System', items: navItems.filter((item) => ['Notifications', 'Settings & Roles'].includes(item.label)) },
   ];
@@ -176,6 +205,7 @@ export default function Sidebar({
       items: [
         { label: 'Overview', href: '/admin', icon: LayoutDashboard, visible: true },
         { label: 'User Directory', href: '/admin/users', icon: Users, visible: true },
+        { label: 'Departments', href: '/admin/departments', icon: Building2, visible: true },
         { label: 'Roles & Access', href: '/admin/roles', icon: ShieldCheck, visible: true },
         { label: 'Audit History', href: '/admin/audit', icon: FileText, visible: true },
       ],
@@ -194,6 +224,31 @@ export default function Sidebar({
     { label: 'My Reports', href: '/my-reports', icon: FileBarChart, visible: true },
     { label: 'Notifications', href: '/notifications', icon: Bell, visible: true },
   ];
+  const verifiedEmployeeNavItems: typeof navItems = [
+    { label: 'Dashboard', href: '/employee/workspace', icon: LayoutDashboard, visible: true },
+    { label: 'My Profile', href: '/employee/workspace/profile', icon: UserRound, visible: true },
+    { label: 'Attendance', href: '/employee/workspace/attendance', icon: Clock3, visible: true },
+    { label: 'Leave Management', href: '/employee/workspace/leave', icon: CalendarDays, visible: true },
+    { label: 'Daily Work Reports', href: '/employee/workspace/reports', icon: FileBarChart, visible: true },
+    { label: 'My Tasks', href: '/employee/workspace/tasks', icon: ListTodo, visible: true },
+    { label: 'Meetings', href: '/employee/workspace/meetings', icon: CalendarDays, visible: true },
+    { label: 'Notifications', href: '/employee/workspace/notifications', icon: Bell, visible: true, badge: unreadCount > 0 ? String(unreadCount) : undefined },
+  ];
+  const hrNavItems: typeof navItems = [
+    { label: 'HR Dashboard', href: '/hr/workspace', icon: LayoutDashboard, visible: true },
+    { label: 'Reports', href: '/hr/workspace/reports', icon: FileBarChart, visible: true },
+    { label: 'Employees', href: '/hr/workspace/employees', icon: Users, visible: true },
+    { label: 'Onboarding', href: '/hr/workspace/onboarding', icon: UserRound, visible: true },
+    { label: 'Attendance', href: '/hr/workspace/attendance', icon: Clock3, visible: true },
+    { label: 'Leave Management', href: '/hr/workspace/leave', icon: CalendarDays, visible: true },
+    { label: 'Documents', href: '/hr/workspace/documents', icon: FileText, visible: true },
+  ];
+  const trainerNavItems: typeof navItems = [
+    { label: 'Trainer Overview', href: '/', icon: GraduationCap, visible: true },
+    { label: 'My Tasks', href: '/my-tasks', icon: ListTodo, visible: true },
+    { label: 'My Attendance', href: '/attendance', icon: Clock3, visible: true },
+    { label: 'My Leave', href: '/leave', icon: CalendarDays, visible: true },
+  ];
   const overviewNavItems: typeof navItems = [
     { label: 'Home', href: '/overview', icon: House, visible: true },
     { label: 'MindLyft Employee', href: '/overall-employees', icon: Users, visible: isChairperson },
@@ -205,6 +260,12 @@ export default function Sidebar({
   const useWorkspaceSidebar = showBusinessPillarsSidebar || isPodcastWorkspace;
   const displayedNavItems = useAdminConsoleSidebar || useVerifiedAdminSidebar
     ? []
+    : hrWorkspace
+    ? hrNavItems
+    : trainerWorkspace
+    ? trainerNavItems
+    : useVerifiedEmployeeSidebar
+    ? verifiedEmployeeNavItems
     : isEmployee
     ? employeeNavItems
     : useWorkspaceSidebar
@@ -216,6 +277,8 @@ export default function Sidebar({
     const isActive =
       useVerifiedAdminSidebar && item.href === '/admin'
         ? pathname === '/admin' || pathname === '/' || pathname === '/dashboard' || pathname === '/overview'
+        : useVerifiedEmployeeSidebar && item.href === '/employee/workspace'
+        ? pathname === '/employee/workspace'
         : item.href === '/'
         ? pathname === '/' || pathname === '/dashboard' || pathname === '/overview'
         : item.href === '/overview'
@@ -408,7 +471,7 @@ export default function Sidebar({
                 <span className="sidebar-label truncate">{item.label}</span>
               </button>
             );
-          }) : useWorkspaceSidebar || isEmployee ? displayedNavItems.filter((item) => item.visible).map(renderNavItem) : navSections.map((section) => {
+          }) : useWorkspaceSidebar || isEmployee || hrWorkspace ? displayedNavItems.filter((item) => item.visible).map(renderNavItem) : navSections.map((section) => {
             const visibleItems = section.items.filter((item) => item.visible && (!isAdmin || item.href !== '/overview'));
             if (!visibleItems.length) return null;
             return (

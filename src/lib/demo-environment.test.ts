@@ -30,12 +30,12 @@ test('markers: demo markers stay restricted except the exact Pooja founder emplo
   assert.equal(isDemoIdentity({ employeeId: 'ML-E07', email: 'ravi@mindlyft.example' }), false);
 });
 
-test('decision: non-demo always allowed; demo only with both markers AND development === true', () => {
+test('decision: non-demo always allowed; DEMO-* identities require development; test-domain-only identities remain denied', () => {
   const demo = { employeeId: 'DEMO-F01', email: 'founder@awfishub.test' };
   assert.equal(demoIdentityAllowed({ employeeId: 'ML-F01', email: 'f@mindlyft.example' }, false), true);
   assert.equal(demoIdentityAllowed(demo, true), true);
   for (const dev of [false, undefined, null, 'true', 1, {}]) assert.equal(demoIdentityAllowed(demo, dev), false, String(dev));
-  assert.equal(demoIdentityAllowed({ employeeId: 'DEMO-F01', email: 'f@mindlyft.example' }, true), false, 'code without test email');
+  assert.equal(demoIdentityAllowed({ employeeId: 'DEMO-F01', email: 'f@mindlyft.example' }, true), true, 'a Founder-corrected DEMO email remains development-only');
   assert.equal(demoIdentityAllowed({ employeeId: 'ML-F09', email: 'f@awfishub.test' }, true), false, 'test email without code');
   assert.equal(demoIdentityAllowed({ employeeId: 'ML-F01', email: 'founder@awfishub.test' }, false), true, 'real founder identity works outside development');
 });

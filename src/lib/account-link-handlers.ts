@@ -51,6 +51,7 @@ const CODE_RESPONSES: Record<LinkingErrorCode, { status: number; error: string }
   FORBIDDEN: { status: 403, error: AUTHZ_ERRORS.forbidden },
   NOT_FOUND: { status: 404, error: 'Employee not found.' },
   EMPLOYEE_INACTIVE: { status: 409, error: 'The employee is not active.' },
+  IDENTITY_NOT_VERIFIED: { status: 409, error: 'A Founder must verify the employee identity before an invitation can be issued.' },
   ALREADY_LINKED: { status: 409, error: 'The employee is already linked to an account.' },
   NOT_LINKED: { status: 409, error: 'The employee is not linked to an account.' },
   NOT_FOUNDER: { status: 400, error: LINK_ERRORS.invalidInput },

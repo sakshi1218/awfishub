@@ -109,6 +109,9 @@ model Employee {
   leaveApprovals       LeaveRequest[] @relation("LeaveApprover")
   notifications        Notification[]
   auditLogs            AuditLog[]
+  documents            EmployeeDocument[] @relation("EmployeeDocumentEmployee")
+  documentsUploaded    EmployeeDocument[] @relation("EmployeeDocumentUploader")
+  documentsReviewed    EmployeeDocument[] @relation("EmployeeDocumentReviewer")
   accountLinkTokens    AccountLinkToken[] @relation("LinkTokenEmployee")
   accountLinkTokensIssued AccountLinkToken[] @relation("LinkTokenIssuer")
   tdsCredential        TdsCredential?
@@ -143,6 +146,11 @@ model Employee {
   attendanceCorrectionsCreated   AttendanceCorrectionRequest[] @relation("CorrectionCreator")
   attendanceCorrectionsReviewed  AttendanceCorrectionRequest[] @relation("CorrectionReviewer")
   attendanceCorrectionsEscalated AttendanceCorrectionRequest[] @relation("CorrectionEscalatedTo")
+  academicProgressUpdated CourseProgress[] @relation("ProgressUpdater")
+  academicAssessmentsCreated Assessment[] @relation("AssessmentCreator")
+  academicResultsGraded AssessmentResult[] @relation("ResultGrader")
+  academicResultsReleased AssessmentResult[] @relation("ResultReleaser")
+  academicResultsCorrected AssessmentResult[] @relation("ResultCorrector")
 
   // Wave A relations (assets, projects, media)
   assetsHeld                Asset[]            @relation("AssetHolder")
@@ -160,6 +168,14 @@ model Employee {
   mediaPublished            MediaItem[]        @relation("MediaPublisher")
   podcastsHosted            Podcast[]          @relation("PodcastHost")
   podcastsPublished         Podcast[]          @relation("PodcastPublisher")
+  batchAssignments          BatchAssignment[]
+  academicAttendanceMarked  StudentAttendance[] @relation("AttendanceMarker")
+  academicAttendanceFixed   StudentAttendance[] @relation("AttendanceCorrector")
+  academicBatchesCreated    TrainingBatch[] @relation("AcademicBatchCreator")
+  academicEnrollmentsMade   BatchEnrollment[] @relation("EnrollmentCreator")
+  academicAssignmentsMade   BatchAssignment[] @relation("BatchAssignmentActor")
+  academicAssignmentsRevoked BatchAssignment[] @relation("BatchAssignmentRevoker")
+  academicSessionsCreated   TrainingSession[] @relation("TrainingSessionCreator")
 
   @@index([departmentId])
   @@index([reportingManagerId])
@@ -726,6 +742,19 @@ model LeaveRequest {
   @@index([cancelledById])
 }
 
+model Holiday {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String
+  date        DateTime @db.Date
+  type        String?
+  description String?
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+
+  @@unique([date, name])
+  @@index([date])
+}
+
 model Notification {
   id          String      @id @default(uuid()) @db.Uuid
   recipientId String      @db.Uuid
@@ -743,7 +772,8 @@ model Notification {
 }
 
 // One-time token that links a Supabase Auth user to an Employee (sets Employee.authUserId).
-// Only the SHA-256 hash of the token is stored. INVITE tokens are issued by a linked Founder;
+// Only the SHA-256 hash of the token is stored. INVITE tokens are issued by existing account-link administrators
+// or the dedicated HR invitation permission; boundEmail snapshots the recipient at issue time.
 // BOOTSTRAP tokens (first Founder only) are issued by a local CLI and have no issuer.
 model AccountLinkToken {
   id                 String    @id @default(uuid()) @db.Uuid
@@ -751,6 +781,7 @@ model AccountLinkToken {
   employee           Employee  @relation("LinkTokenEmployee", fields: [employeeId], references: [id], onDelete: Restrict) // H3: an Employee with link tokens cannot be deleted (employees are never hard-deleted)
   tokenHash          String    @unique @db.Char(64) // sha256 hex of the plaintext token
   purpose            String    // INVITE or BOOTSTRAP
+  boundEmail         String?   // normalized target email captured when an INVITE is issued
   expectedAuthUserId String?   @db.Uuid             // when set, only this Auth user may redeem
   issuedById         String?   @db.Uuid             // null for BOOTSTRAP
   issuedBy           Employee? @relation("LinkTokenIssuer", fields: [issuedById], references: [id], onDelete: SetNull)
@@ -759,10 +790,30 @@ model AccountLinkToken {
   usedByAuthUserId   String?   @db.Uuid
   revokedAt          DateTime? @db.Timestamptz(3)
   createdAt          DateTime  @default(now()) @db.Timestamptz(3)
+  delivery           EmployeeInvitationDelivery?
 
   @@index([employeeId, usedAt])
   @@index([issuedById])
   @@index([expiresAt])
+}
+
+// Durable server-side delivery record for HR invitations. The bearer token is encrypted with an
+// application secret so a failed/ambiguous SMTP attempt can retry the same single-use link.
+// The ciphertext is never selected by HR-facing read paths.
+model EmployeeInvitationDelivery {
+  tokenId          String          @id @db.Uuid
+  token            AccountLinkToken @relation(fields: [tokenId], references: [id], onDelete: Restrict)
+  recipientEmail   String
+  encryptedToken   String?
+  status           String          @default("PENDING") // PENDING, SENDING, ACCEPTED, UNKNOWN, FAILED
+  attemptCount     Int             @default(0)
+  lastAttemptAt    DateTime?       @db.Timestamptz(3)
+  acceptedAt       DateTime?       @db.Timestamptz(3)
+  lastFailureCode  String?
+  createdAt        DateTime        @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime        @updatedAt @db.Timestamptz(3)
+
+  @@index([status, updatedAt])
 }
 
 model AuditLog {
@@ -778,6 +829,30 @@ model AuditLog {
 
   @@index([userId, createdAt])
   @@index([entity, entityId])
+}
+
+model EmployeeDocument {
+  id                 String    @id @default(uuid()) @db.Uuid
+  employeeId         String    @db.Uuid
+  employee           Employee  @relation("EmployeeDocumentEmployee", fields: [employeeId], references: [id], onDelete: Restrict)
+  name               String
+  category           String
+  storageObjectKey   String    @unique
+  mimeType           String
+  fileSize           BigInt
+  uploadedAt         DateTime  @default(now()) @db.Timestamptz(3)
+  uploadedById       String    @db.Uuid
+  uploadedBy         Employee  @relation("EmployeeDocumentUploader", fields: [uploadedById], references: [id], onDelete: Restrict)
+  verificationStatus String    @default("PENDING")
+  reviewedById       String?   @db.Uuid
+  reviewedBy         Employee? @relation("EmployeeDocumentReviewer", fields: [reviewedById], references: [id], onDelete: Restrict)
+  reviewedAt         DateTime? @db.Timestamptz(3)
+  reviewReason       String?
+
+  @@index([employeeId, uploadedAt(sort: Desc)], map: "EmployeeDocument_employee_uploaded_idx")
+  @@index([verificationStatus, uploadedAt(sort: Desc)], map: "EmployeeDocument_status_uploaded_idx")
+  @@index([category, uploadedAt(sort: Desc)], map: "EmployeeDocument_category_uploaded_idx")
+  @@index([uploadedById, uploadedAt(sort: Desc)], map: "EmployeeDocument_uploader_uploaded_idx")
 }
 
 // =====================================================================================================
@@ -1285,4 +1360,232 @@ model Podcast {
   @@index([hostId])
   @@index([status, publishedAt])
   @@index([publishedById])
+}
+
+// Shared academic records. Actor scope is enforced in server-side academic services and backed by
+// relational constraints in the forward-only migrations; the models are not role-specific copies.
+model Course {
+  id          String   @id @default(uuid()) @db.Uuid
+  code        String
+  version     Int
+  title       String
+  provider    String
+  programme   String
+  description String?
+  status      String   @default("DRAFT")
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+  modules     CourseModule[]
+  batches     TrainingBatch[]
+  @@unique([code, version])
+  @@index([status, title])
+}
+
+model CourseModule {
+  id        String   @id @default(uuid()) @db.Uuid
+  courseId  String   @db.Uuid
+  course    Course   @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  code      String
+  title     String
+  sortOrder Int
+  status    String   @default("ACTIVE")
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  topics    CourseTopic[]
+  @@unique([courseId, code])
+  @@index([courseId, sortOrder])
+}
+
+model CourseTopic {
+  id        String      @id @default(uuid()) @db.Uuid
+  moduleId  String      @db.Uuid
+  module    CourseModule @relation(fields: [moduleId], references: [id], onDelete: Restrict)
+  code      String
+  title     String
+  sortOrder Int
+  status    String      @default("ACTIVE")
+  createdAt DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime    @updatedAt @db.Timestamptz(3)
+  sessions  TrainingSession[]
+  progress CourseProgress[]
+  assessments Assessment[]
+  @@unique([moduleId, code])
+  @@index([moduleId, sortOrder])
+}
+
+model TrainingBatch {
+  id          String   @id @default(uuid()) @db.Uuid
+  courseId    String   @db.Uuid
+  course      Course   @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  code        String   @unique
+  name        String
+  startsAt    DateTime @db.Timestamptz(3)
+  endsAt      DateTime @db.Timestamptz(3)
+  status      String   @default("DRAFT")
+  createdById String   @db.Uuid
+  createdBy   Employee @relation("AcademicBatchCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+  enrollments BatchEnrollment[]
+  assessments Assessment[]
+  assignments BatchAssignment[]
+  sessions    TrainingSession[]
+  @@index([courseId, status, startsAt])
+}
+
+model Student {
+  id         String   @id @default(uuid()) @db.Uuid
+  studentCode String  @unique
+  fullName   String
+  email      String?
+  phone      String?
+  status     String   @default("ACTIVE")
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt  DateTime @updatedAt @db.Timestamptz(3)
+  enrollments BatchEnrollment[]
+  @@index([status, fullName])
+}
+
+model BatchEnrollment {
+  id          String        @id @default(uuid()) @db.Uuid
+  batchId     String        @db.Uuid
+  batch       TrainingBatch @relation(fields: [batchId], references: [id], onDelete: Restrict)
+  studentId   String        @db.Uuid
+  student     Student       @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  status      String        @default("ENROLLED")
+  enrolledAt  DateTime      @default(now()) @db.Timestamptz(3)
+  completedAt DateTime?     @db.Timestamptz(3)
+  createdById String        @db.Uuid
+  createdBy   Employee      @relation("EnrollmentCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  attendance  StudentAttendance[]
+  progress CourseProgress[]
+  results AssessmentResult[]
+  @@unique([batchId, studentId])
+  @@unique([batchId, id])
+  @@index([studentId, status])
+  @@index([batchId, status])
+}
+
+model BatchAssignment {
+  id             String    @id @default(uuid()) @db.Uuid
+  batchId        String    @db.Uuid
+  batch          TrainingBatch @relation(fields: [batchId], references: [id], onDelete: Restrict)
+  employeeId     String    @db.Uuid
+  employee       Employee  @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  assignmentType String    @default("TRAINER")
+  activeSlot     Boolean?  @default(true)
+  assignedById   String    @db.Uuid
+  assignedBy     Employee  @relation("BatchAssignmentActor", fields: [assignedById], references: [id], onDelete: Restrict)
+  assignedAt     DateTime  @default(now()) @db.Timestamptz(3)
+  revokedAt      DateTime? @db.Timestamptz(3)
+  revokedById    String?   @db.Uuid
+  revokedBy      Employee? @relation("BatchAssignmentRevoker", fields: [revokedById], references: [id], onDelete: Restrict)
+  revokeReason   String?
+  @@unique([batchId, employeeId, assignmentType, activeSlot])
+  @@index([employeeId, activeSlot])
+  @@index([batchId, activeSlot])
+}
+
+model TrainingSession {
+  id              String    @id @default(uuid()) @db.Uuid
+  batchId         String    @db.Uuid
+  batch           TrainingBatch @relation(fields: [batchId], references: [id], onDelete: Restrict)
+  topicId         String?   @db.Uuid
+  topic           CourseTopic? @relation(fields: [topicId], references: [id], onDelete: Restrict)
+  title           String
+  startsAt        DateTime  @db.Timestamptz(3)
+  endsAt          DateTime  @db.Timestamptz(3)
+  locationOrLink  String?
+  deliveryMode    String
+  status          String    @default("SCHEDULED")
+  createdById     String    @db.Uuid
+  createdBy       Employee  @relation("TrainingSessionCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt       DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime  @updatedAt @db.Timestamptz(3)
+  attendance      StudentAttendance[]
+  @@unique([batchId, id])
+  @@index([batchId, startsAt, status])
+  @@index([topicId, startsAt])
+}
+
+model StudentAttendance {
+  id           String         @id @default(uuid()) @db.Uuid
+  sessionId    String         @db.Uuid
+  session      TrainingSession @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+  enrollmentId String         @db.Uuid
+  enrollment   BatchEnrollment @relation(fields: [enrollmentId], references: [id], onDelete: Restrict)
+  status       String
+  markedAt     DateTime       @default(now()) @db.Timestamptz(3)
+  markedById   String         @db.Uuid
+  markedBy     Employee       @relation("AttendanceMarker", fields: [markedById], references: [id], onDelete: Restrict)
+  correctedAt  DateTime?      @db.Timestamptz(3)
+  correctedById String?       @db.Uuid
+  correctedBy  Employee?      @relation("AttendanceCorrector", fields: [correctedById], references: [id], onDelete: Restrict)
+  correctionReason String?
+  @@unique([sessionId, enrollmentId])
+  @@index([sessionId, status])
+  @@index([enrollmentId, markedAt])
+}
+
+model CourseProgress {
+  id String @id @default(uuid()) @db.Uuid
+  enrollmentId String @db.Uuid
+  enrollment BatchEnrollment @relation(fields: [enrollmentId], references: [id], onDelete: Restrict)
+  topicId String @db.Uuid
+  topic CourseTopic @relation(fields: [topicId], references: [id], onDelete: Restrict)
+  status String @default("NOT_STARTED")
+  progressPercent Int @default(0)
+  remarks String?
+  updatedById String @db.Uuid
+  updatedBy Employee @relation("ProgressUpdater", fields: [updatedById], references: [id], onDelete: Restrict)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  @@unique([enrollmentId, topicId])
+  @@index([enrollmentId, status])
+  @@index([topicId, status])
+}
+
+model Assessment {
+  id String @id @default(uuid()) @db.Uuid
+  batchId String @db.Uuid
+  batch TrainingBatch @relation(fields: [batchId], references: [id], onDelete: Restrict)
+  topicId String? @db.Uuid
+  topic CourseTopic? @relation(fields: [topicId], references: [id], onDelete: Restrict)
+  title String
+  description String?
+  maxMarks Decimal @db.Decimal(10,2)
+  assessmentAt DateTime @db.Timestamptz(3)
+  status String @default("DRAFT")
+  createdById String @db.Uuid
+  createdBy Employee @relation("AssessmentCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  results AssessmentResult[]
+  @@index([batchId, status, assessmentAt])
+}
+
+model AssessmentResult {
+  id String @id @default(uuid()) @db.Uuid
+  assessmentId String @db.Uuid
+  assessment Assessment @relation(fields: [assessmentId], references: [id], onDelete: Restrict)
+  enrollmentId String @db.Uuid
+  enrollment BatchEnrollment @relation(fields: [enrollmentId], references: [id], onDelete: Restrict)
+  marksObtained Decimal? @db.Decimal(10,2)
+  feedback String?
+  status String @default("PENDING_REVIEW")
+  gradedById String? @db.Uuid
+  gradedBy Employee? @relation("ResultGrader", fields: [gradedById], references: [id], onDelete: Restrict)
+  gradedAt DateTime? @db.Timestamptz(3)
+  releasedAt DateTime? @db.Timestamptz(3)
+  releasedById String? @db.Uuid
+  releasedBy Employee? @relation("ResultReleaser", fields: [releasedById], references: [id], onDelete: Restrict)
+  correctedAt DateTime? @db.Timestamptz(3)
+  correctedById String? @db.Uuid
+  correctedBy Employee? @relation("ResultCorrector", fields: [correctedById], references: [id], onDelete: Restrict)
+  correctionReason String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  @@unique([assessmentId, enrollmentId])
+  @@index([assessmentId, status])
+  @@index([enrollmentId, gradedAt])
 }

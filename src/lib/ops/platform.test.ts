@@ -197,6 +197,20 @@ test('RBAC: an Admin assigns a role it fully covers; the row records the assigne
   assert.equal(r.find('auditLog', 'create').length, 1);
 });
 
+test('RBAC: Founder may assign the active HR catalogue role to a verified active employee before Auth linking', async () => {
+  const founder = ctxOf([
+    ['rbac.view', 'ORG'], ['rbac.roles.assign', 'ORG'], ['employees.view', 'ORG'],
+    ['employees.manage', 'ORG'], ['employees.invite', 'ORG'],
+  ], { founder: true });
+  const rolePermissions = ['employees.view', 'employees.manage', 'employees.invite'].map((code) => ({ scope: 'ORG', permission: { code, isSensitive: code === 'employees.invite' } }));
+  const r = rbacDb({ role: { code: 'HR', name: 'Human Resources', permissions: rolePermissions }, target: { status: 'ACTIVE', isDemo: false, identityVerified: true } });
+  await assignRole(r.db, founder, ID, 'HR', 'Approved HR development access', null);
+  const created = r.find('employeeRole', 'create')[0].args as { data: { employeeId: string; roleId: string; assignedById: string; reason: string; validFrom: Date } };
+  assert.deepEqual({ ...created.data, validFrom: undefined }, { employeeId: ID, roleId: 'r1', assignedById: founder.actorId, reason: 'Approved HR development access', validFrom: undefined });
+  assert.ok(created.data.validFrom instanceof Date);
+  assert.equal(r.find('auditLog', 'create').length, 1);
+});
+
 test('RBAC: privilege escalation is refused (self, protected FOUNDER, Finance by Admin, uncovered permissions, Founder target, inactive target, duplicate)', async () => {
   const ctx = ctxOf(ADMIN_HELD);
   assert.equal(await status(assignRole(rbacDb({ target: { id: ctx.actorId } }).db, ctx, ctx.actorId, 'SALES_EMPLOYEE', 'self', null)), 403, 'own roles');

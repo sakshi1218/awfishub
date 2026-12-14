@@ -223,8 +223,8 @@ export async function reviewCorrection(db: OpsDb, ctx: ActorContext, id: string,
       }
     } else {
       if (c.status !== 'ESCALATED') throw new OpsError(409, 'This correction is not awaiting HR review.');
+      if (!comment) throw new OpsError(400, 'A decision reason is required for HR review.', { comment: 'Required.' });
       if (action === 'HR_REJECT') {
-        if (!comment) throw new OpsError(400, 'A comment is required to reject.', { comment: 'Required.' });
         await tx.attendanceCorrectionRequest.update({ where: { id }, data: { status: 'REJECTED', escalatedToId: ctx.actorId } });
         await audit(tx, ctx.actorId, 'ATTENDANCE_CORRECTION_HR_REJECT', 'AttendanceCorrection', id, { workDate: c.workDate, comment }, ip);
       } else {
@@ -369,7 +369,8 @@ export async function handleReviewCorrection(request: Request, id: string, deps:
   if (!b.ok) return b.response;
   const e: Errors = {};
   const action = oneOf(e, b.body, 'action', ['APPROVE', 'REJECT', 'HR_APPROVE', 'HR_REJECT'] as const, true);
-  const comment = text(e, b.body, 'comment', { max: CORRECTION_LIMITS.comment }) || null;
+  const hrDecision = action === 'HR_APPROVE' || action === 'HR_REJECT';
+  const comment = text(e, b.body, 'comment', { max: CORRECTION_LIMITS.comment, required: hrDecision }) || null;
   if (Object.keys(e).length) return invalid(e);
   if (!isUuid(id)) return fail(404, 'Not found.');
   try {

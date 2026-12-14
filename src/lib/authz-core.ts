@@ -21,7 +21,7 @@ import { isUuid } from './ids';
 // Vocabulary
 // ---------------------------------------------------------------------------------------------------
 
-export const SCOPES = ['OWN', 'DIRECT_REPORTS', 'REPORTING_TREE', 'DEPARTMENT', 'ORG'] as const;
+export const SCOPES = ['OWN', 'DIRECT_REPORTS', 'REPORTING_TREE', 'DEPARTMENT', 'ORG', 'ASSIGNED_BATCHES'] as const;
 export type Scope = (typeof SCOPES)[number];
 
 export const FOUNDER_ROLE = 'FOUNDER';
@@ -31,6 +31,28 @@ export const RBAC_GRANTS_MANAGE = 'rbac.grants.manage';
 export const RBAC_DEPARTMENT_GRANTS_MANAGE = 'rbac.department_grants.manage';
 export const DEPARTMENT_CATALOGUE_VIEW = 'departments.catalogue.view';
 const FINANCE_PREFIX = 'finance.';
+const APPROVED_TRAINER_PERMISSIONS = [
+  'academic.attendance.record:ASSIGNED_BATCHES',
+  'academic.attendance.view:ASSIGNED_BATCHES',
+  'academic.batches.view:ASSIGNED_BATCHES',
+  'academic.sessions.schedule:ASSIGNED_BATCHES',
+  'academic.sessions.view:ASSIGNED_BATCHES',
+  'academic.students.view:ASSIGNED_BATCHES',
+  'academic.progress.view:ASSIGNED_BATCHES',
+  'academic.progress.update:ASSIGNED_BATCHES',
+  'academic.assessments.view:ASSIGNED_BATCHES',
+  'academic.assessments.manage:ASSIGNED_BATCHES',
+  'academic.results.view:ASSIGNED_BATCHES',
+  'academic.results.grade:ASSIGNED_BATCHES',
+  'academic.results.release:ASSIGNED_BATCHES',
+  'academic.reports.view:ASSIGNED_BATCHES',
+] as const;
+
+function isApprovedTrainerRoleDefinition(permissions: readonly ScopedPermissionRef[]): boolean {
+  const actual = permissions.map((p) => `${p.code}:${p.scope}`).sort();
+  return actual.length === APPROVED_TRAINER_PERMISSIONS.length
+    && actual.every((entry, index) => entry === [...APPROVED_TRAINER_PERMISSIONS].sort()[index]);
+}
 
 /** Permission codes look like module.action (e.g. leave.approve.manager). */
 const PERMISSION_CODE = /^[a-z][a-z_]*(\.[a-z][a-z_]*)+$/;
@@ -216,6 +238,8 @@ export function holdsAtOrg(ctx: ActorContext, permission: string): boolean {
 /** 403 unless the actor holds the permission. Use canAccessRecord / scopeWhere for record-level checks. */
 export function requirePermission(ctx: ActorContext, permission: string): { ok: true } | AuthzFailure {
   if (!ctx.eligible) return deny(403, AUTHZ_ERRORS.ineligible);
+  const heldScopes = ctx.holdings.get(permission);
+  if (heldScopes?.has('ASSIGNED_BATCHES') && !heldScopes.has('ORG')) return deny(403, AUTHZ_ERRORS.forbidden);
   return hasPermission(ctx, permission) ? { ok: true } : deny(403, AUTHZ_ERRORS.forbidden);
 }
 
@@ -229,6 +253,9 @@ export function accessScope(ctx: ActorContext, permission: string): AccessScope 
   if (!hasPermission(ctx, permission)) return { kind: 'none' };
   const scopes = ctx.holdings.get(permission) ?? new Set<Scope>();
   if (scopes.has('ORG')) return { kind: 'org' };
+  // Academic assignment scopes are intentionally not interpreted as employee IDs. Academic services
+  // must resolve active BatchAssignment rows through their dedicated authorization helper.
+  if (scopes.has('ASSIGNED_BATCHES')) return { kind: 'none' };
   const employeeIds = new Set<string>();
   for (const scope of Array.from(scopes)) {
     employeeIds.add(ctx.actorId); // every scope includes the actor's own records
@@ -351,10 +378,12 @@ const COVERED_BY: Record<Scope, readonly Scope[]> = {
   REPORTING_TREE: ['REPORTING_TREE', 'ORG'],
   DEPARTMENT: ['ORG'],
   ORG: ['ORG'],
+  ASSIGNED_BATCHES: [],
 };
 
 /** The actor holds `permission` (organization-level) at a scope at least as wide as `requested`. */
 export function coversScope(ctx: ActorContext, permission: string, requested: Scope): boolean {
+  if (requested === 'ASSIGNED_BATCHES') return false;
   const held = ctx.holdings.get(permission);
   return ctx.eligible && !!held && COVERED_BY[requested].some((s) => held.has(s));
 }
@@ -489,6 +518,13 @@ export function assertCanGrant(
       if (action === 'revoke') return { ok: true };
       if (!role.isActive) return refuse('This role is not active.');
       if (!role.permissions.every((p) => isPermissionCode(p?.code) && isScope(p.scope))) return deny(400, 'Invalid role definition.');
+      // Founder may delegate only this exact reviewed academic role catalogue. ASSIGNED_BATCHES is not
+      // interpreted as a generally delegable scope; all other roles retain normal scope containment.
+      if (ctx.isFounder && role.code === 'TRAINER' && holdsAtOrg(ctx, RBAC_ROLES_ASSIGN)) {
+        return isApprovedTrainerRoleDefinition(role.permissions)
+          ? { ok: true }
+          : refuse('The TRAINER role definition is not the approved academic permission catalogue.');
+      }
       if (!role.permissions.every((p) => coversScope(ctx, p.code, p.scope as Scope))) {
         return refuse('You can assign a role only if you hold every one of its permissions at its scope.');
       }
@@ -633,11 +669,23 @@ export function safeErrorName(error: unknown): string {
 
   const prismaError = error as { code?: unknown; meta?: unknown };
   const prismaCode = typeof prismaError.code === 'string' && /^P\d{4}$/.test(prismaError.code) ? prismaError.code : null;
-  const dbCode = typeof prismaError.meta === 'object' && prismaError.meta !== null
-    ? (prismaError.meta as { code?: unknown }).code
+  const meta = typeof prismaError.meta === 'object' && prismaError.meta !== null
+    ? prismaError.meta as { code?: unknown; error?: unknown }
     : null;
+  const dbCode = meta?.code;
   const sqlState = typeof dbCode === 'string' && /^\d{5}$/.test(dbCode) ? dbCode : null;
-  return [name, prismaCode, sqlState].filter(Boolean).join('_');
+  // P2028 commonly carries useful transaction timing in meta.error. Extract only fixed labels and
+  // numeric durations; never log the database message, SQL, connection details or actor data.
+  let transactionDetail: string | null = null;
+  if (prismaCode === 'P2028' && typeof meta?.error === 'string') {
+    const expired = meta.error.match(/timeout for this transaction was (\d+)\s*ms, however (\d+)\s*ms passed/i);
+    if (expired) transactionDetail = `transaction_timeout_${expired[1]}ms_elapsed_${expired[2]}ms`;
+    else if (/unable to start a transaction in the given time|timed out fetching a new connection from the connection pool/i.test(meta.error)) {
+      transactionDetail = 'transaction_acquire_timeout';
+    } else if (/transaction already closed/i.test(meta.error)) transactionDetail = 'transaction_closed';
+    else transactionDetail = 'transaction_error';
+  } else if (prismaCode === 'P2028') transactionDetail = 'transaction_metadata_missing';
+  return [name, prismaCode, sqlState, transactionDetail].filter(Boolean).join('_');
 }
 
 function report(deps: AuthorizeDeps, label: AuthzLogLabel, errorName: string) {

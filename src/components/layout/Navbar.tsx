@@ -62,7 +62,7 @@ export default function Navbar({
   const router = useRouter();
   // M14: demo persona applies only during an explicit demo preview by a signed-in user.
   const { clearIdentity, identity: realIdentity, status: identityStatus } = useAuth();
-  const { staffWorkspace, notificationOwnerId, adminWorkspace, mode } = useDashboardPresentation();
+  const { staffWorkspace, notificationOwnerId, adminWorkspace, hrWorkspace, mode } = useDashboardPresentation();
   const isOperationalAdmin = adminWorkspace && mode === 'real';
   const playDashboardEntrance = useDashboardEntrance();
   const verticalNavRef = useRef<HTMLElement>(null);
@@ -144,15 +144,24 @@ export default function Navbar({
     '/admin/audit': 'Audit History',
   };
   const adminPageTitle = isOperationalAdmin ? adminPageTitles[pathname.toLowerCase()] : undefined;
+  const hrPageTitles: Record<string, string> = {
+    '/hr/workspace': 'Dashboard',
+    '/hr/workspace/employees': 'Employees',
+    '/hr/workspace/employees/new': 'Add Employee',
+    '/hr/workspace/onboarding': 'Onboarding',
+  };
+  const hrPageTitle = hrWorkspace
+    ? hrPageTitles[pathname] ?? (pathname.startsWith('/hr/workspace/employees/') ? 'Employee Profile' : undefined)
+    : undefined;
   const pageTitle =
-    adminPageTitle ?? pageEntry?.label ??
+    adminPageTitle ?? hrPageTitle ?? pageEntry?.label ??
     employeePageTitles[pathname] ??
     (pathname === '/' || pathname === '/dashboard'
       ? 'Overview'
       : pathname === '/hr'
         ? 'HR'
         : routeTitle ?? 'Dashboard');
-  const sectionLabel = adminPageTitle ? 'Administrator' : pageEntry?.section ?? 'AwfisHub';
+  const sectionLabel = adminPageTitle ? 'Administrator' : hrPageTitle ? 'Human Resources' : pageEntry?.section ?? 'AwfisHub';
 
   useLayoutEffect(() => {
     const nav = verticalNavRef.current;

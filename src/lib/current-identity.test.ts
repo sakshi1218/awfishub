@@ -23,12 +23,17 @@ const ok = (e = employee()): AuthResolution => ({ ok: true, user: { id: '4444444
 
 async function me(resolution: AuthResolution | Error, actorData: RawActorData | Error = data()) {
   const loads: string[] = [];
+  const profileLoads: string[] = [];
   const response = await handleCurrentIdentity({
     resolve: async () => { if (resolution instanceof Error) throw resolution; return resolution; },
     loadActorData: async (id) => { loads.push(id); if (actorData instanceof Error) throw actorData; return actorData; },
+    loadProfile: async (id) => {
+      profileLoads.push(id);
+      return { email: 'asha@example.test', phone: '555-0100', joiningDate: new Date('2020-01-15T00:00:00.000Z'), identityVerifiedAt: new Date('2020-01-15T00:00:00.000Z'), reportingManager: { name: 'Manager' } };
+    },
     log: () => {},
   });
-  return { status: response.status, cache: response.headers.get('cache-control'), body: await response.json(), loads };
+  return { status: response.status, cache: response.headers.get('cache-control'), body: await response.json(), loads, profileLoads };
 }
 
 // ---------- roles ----------
@@ -53,9 +58,45 @@ for (const [name, over, expected] of ROLE_CASES) {
     if (expected.capability) assert.deepEqual(r.body.capabilities[expected.capability[0]], expected.capability[1]);
     else assert.deepEqual(r.body.capabilities, {});
     assert.deepEqual(r.loads, [ID], 'RBAC data is loaded for the session employee only');
-    assert.deepEqual(Object.keys(r.body.employee).sort(), ['departmentId', 'designation', 'employeeId', 'id', 'name', 'status']);
+    assert.deepEqual(r.profileLoads, [ID], 'self-profile data is loaded for the session employee only');
+    assert.deepEqual(Object.keys(r.body.employee).sort(), ['accountLinked', 'departmentId', 'departmentName', 'designation', 'email', 'employeeId', 'id', 'identityVerified', 'joiningDate', 'leaveBalances', 'name', 'phone', 'reportingManagerName', 'status']);
   });
 }
+
+test('/api/me: dashboard profile fields come only from the verified employee row', async () => {
+  const r = await me(ok(employee({
+    department: { name: 'Engineering' },
+    leaveBalanceCasual: 12,
+    leaveBalanceSick: 10,
+    leaveBalancePrivilege: 15,
+  })));
+  assert.deepEqual(r.body.employee.departmentName, 'Engineering');
+  assert.deepEqual(r.body.employee.leaveBalances, { casual: 12, sick: 10, privilege: 15 });
+  assert.deepEqual(r.loads, [ID]);
+});
+
+test('/api/me: profile data is self-only and does not expose authentication identifiers', async () => {
+  const r = await me(ok());
+  assert.equal(r.body.employee.email, 'asha@example.test');
+  assert.equal(r.body.employee.phone, '555-0100');
+  assert.equal(r.body.employee.joiningDate, '2020-01-15T00:00:00.000Z');
+  assert.equal(r.body.employee.reportingManagerName, 'Manager');
+  assert.equal(r.body.employee.identityVerified, true);
+  assert.equal(r.body.employee.accountLinked, true);
+  assert.equal('authUserId' in r.body.employee, false);
+  assert.deepEqual(r.profileLoads, [ID]);
+});
+
+test('/api/me: self-profile lookup failure returns no partial identity', async () => {
+  const response = await handleCurrentIdentity({
+    resolve: async () => ok(),
+    loadActorData: async () => data(),
+    loadProfile: async () => { throw new Error('database unavailable'); },
+    log: () => {},
+  });
+  assert.equal(response.status, 503);
+  assert.deepEqual(await response.json(), { authenticated: false, error: AUTH_ERRORS.unavailable });
+});
 
 test('/api/me: legacy Employee.role = FOUNDER with no RBAC role is NOT a Founder and holds nothing; role is not returned', async () => {
   const r = await me(ok(employee({ role: 'FOUNDER' })), data());
@@ -116,4 +157,6 @@ test('/api/me route: takes no request input at all (no params, query, headers or
   assert.match(src, /export async function GET\(\)/);
   assert.doesNotMatch(src, /request|searchParams|headers\(|cookies\(/);
   assert.match(src, /resolve: resolveCurrentEmployee/);
+  assert.match(src, /loadProfile:\s*\(employeeId\)\s*=>\s*prisma\.employee\.findUnique\(\{\s*where:\s*\{\s*id:\s*employeeId\s*\}/);
+  assert.doesNotMatch(src, /authUserId/);
 });

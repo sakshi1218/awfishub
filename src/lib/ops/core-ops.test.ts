@@ -110,9 +110,18 @@ const state = (over: Partial<LeaveState> = {}): LeaveState => ({ employeeId: req
 test('D1 sequence: reporting manager -> HR -> Operations Head -> APPROVED, each only at its own stage', () => {
   assert.deepEqual(decideTransition(manager, state(), 'APPROVE', null), { ok: true, record: 'APPROVED', nextStage: 'HR', finalStatus: null });
   const afterMgr = state({ currentStage: 'HR', approvals: [{ stage: 'MANAGER', actorId: mgrId, decision: 'APPROVED' }] });
-  assert.deepEqual(decideTransition(hr, afterMgr, 'APPROVE', null), { ok: true, record: 'APPROVED', nextStage: 'OPERATIONS_HEAD', finalStatus: null });
+  assert.deepEqual(decideTransition(hr, afterMgr, 'APPROVE', 'Reviewed by HR'), { ok: true, record: 'APPROVED', nextStage: 'OPERATIONS_HEAD', finalStatus: null });
   const afterHr = state({ currentStage: 'OPERATIONS_HEAD', approvals: [...afterMgr.approvals, { stage: 'HR', actorId: hr.actorId, decision: 'APPROVED' }] });
   assert.deepEqual(decideTransition(ops, afterHr, 'APPROVE', null), { ok: true, record: 'APPROVED', nextStage: null, finalStatus: 'APPROVED' });
+});
+
+test('HR approval and rejection both require a decision reason', () => {
+  const afterManager = state({ currentStage: 'HR', approvals: [{ stage: 'MANAGER', actorId: mgrId, decision: 'APPROVED' }] });
+  for (const action of ['APPROVE', 'REJECT'] as const) {
+    const result = decideTransition(hr, afterManager, action, null);
+    assert.ok(!result.ok && result.status === 400);
+    assert.equal(result.error, 'A decision reason is required for HR leave review.');
+  }
 });
 
 test('D1 invalid stage: HR cannot decide the manager stage; the manager cannot decide HR or Operations; Operations cannot decide HR', () => {
@@ -372,6 +381,15 @@ test('list filters are validated, never ignored: a bad employeeId or date is a 4
     assert.equal((await handleListLeave(req('GET', url), as(emp))).status, 400, url);
   }
   assert.equal((await handleListAttendance(req('GET', '/api/attendance?to=yesterday'), as(emp))).status, 400);
+});
+
+test('HR correction approve and reject require a decision reason before reaching the database', async () => {
+  const hr = ctxOf([...BASE, ['attendance.correction.admin', 'ORG']]);
+  for (const action of ['HR_APPROVE', 'HR_REJECT']) {
+    const response = await handleReviewCorrection(req('PATCH', `/api/attendance/corrections/${ID}`, { action }), ID, as(hr));
+    assert.equal(response.status, 400);
+    assert.deepEqual(await response.json(), { error: 'The request is invalid.', fields: { comment: 'comment is required.' } });
+  }
 });
 
 test('an ordinary employee cannot create tasks or meetings, review corrections or approve leave (catalogue baseline)', async () => {

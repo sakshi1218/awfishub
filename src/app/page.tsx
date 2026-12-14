@@ -15,6 +15,9 @@ import StaffDashboard from '@/components/dashboard/StaffDashboard';
 import InternDashboard from '@/components/dashboard/InternDashboard';
 import DashboardModuleLauncher from '@/components/dashboard/DashboardModuleLauncher';
 import AdminWorkspaceOverview from '@/components/admin/AdminWorkspaceOverview';
+import HRWorkspaceEntry from '@/components/hr/HRWorkspaceEntry';
+import TrainerWorkspaceRedirect from '@/components/trainer/TrainerWorkspaceRedirect';
+import EmployeeWorkspaceRedirect from '@/components/employee/EmployeeWorkspaceRedirect';
 
 const AdminDashboard = dynamic(
   () => import('@/components/admin/AdminDashboard'),
@@ -34,6 +37,15 @@ export default function MasterDashboardPage() {
     }
     if (resolution.kind === 'mapped' && resolution.dashboard === 'ADMIN') {
       return <AdminWorkspaceOverview />;
+    }
+    if (resolution.kind === 'mapped' && resolution.dashboard === 'HR') {
+      return <HRWorkspaceEntry />;
+    }
+    if (resolution.kind === 'mapped' && resolution.dashboard === 'TRAINER') {
+      return <TrainerWorkspaceRedirect />;
+    }
+    if (resolution.kind === 'mapped' && resolution.dashboard === 'EMPLOYEE') {
+      return <EmployeeWorkspaceRedirect />;
     }
     if (resolution.kind === 'mapped') {
       return <DashboardAccessState kind="unsupported" roles={[]} />;

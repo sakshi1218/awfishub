@@ -15,6 +15,10 @@ export const AUTH_EMPLOYEE_SELECT = {
   role: true,
   status: true,
   departmentId: true,
+  department: { select: { name: true } },
+  leaveBalanceCasual: true,
+  leaveBalanceSick: true,
+  leaveBalancePrivilege: true,
 } as const;
 
 export interface AuthEmployee {
@@ -25,6 +29,10 @@ export interface AuthEmployee {
   role: string;
   status: string;
   departmentId: string | null;
+  department?: { name: string } | null;
+  leaveBalanceCasual?: number;
+  leaveBalanceSick?: number;
+  leaveBalancePrivilege?: number;
 }
 
 export interface AuthUser {

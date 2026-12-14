@@ -12,86 +12,107 @@ type Executor = Pick<Prisma.TransactionClient, '$queryRaw'>;
 export const MAX_REPORTING_DEPTH = 32;
 
 export async function loadActorData(db: Executor, employeeId: string): Promise<RawActorData> {
-  const actorRows = await db.$queryRaw<{ id: string; status: string; isDemo: boolean; verified: boolean; demoIdentity: boolean }[]>`
-    SELECT e."id"::text AS id, e."status" AS status, e."isDemo" AS "isDemo", e."identityVerifiedAt" IS NOT NULL AS verified,
-           (upper(e."employeeId") LIKE 'DEMO-%' OR (lower(e."email") LIKE '%@awfishub.test'
-             AND NOT (upper(e."employeeId") = 'ML-F01' AND lower(e."email") = 'founder@awfishub.test'))) AS "demoIdentity"
-    FROM public."Employee" e WHERE e."id" = ${employeeId}::uuid`;
-  if (actorRows.length !== 1) throw new Error('authz: employee not found');
-  const a = actorRows[0];
-  // Phase 8.3 G5: only for a demo identity, ask the database whether it is marked development. If the function is
-  // missing or fails, the query throws and the caller fails closed (503); non-demo identities never run it.
-  let developmentEnvironment = false;
-  if (a.demoIdentity !== false) {
-    const env = await db.$queryRaw<{ development: boolean }[]>`SELECT public.awfishub_is_development() AS development`;
-    developmentEnvironment = env[0]?.development === true;
-  }
+  type SnapshotRow = {
+    id: string;
+    status: string;
+    isDemo: boolean;
+    verified: boolean;
+    demoIdentity: boolean;
+    developmentEnvironment: boolean;
+    roles: RawActorData['roles'];
+    bundles: RawActorData['bundles'];
+    holdings: RawHolding[];
+    departmentGrants: RawActorData['departmentGrants'];
+    directReportIds: string[];
+    reportingTreeIds: string[];
+  };
 
-  const roles = await db.$queryRaw<{ code: string; isProtected: boolean }[]>`
-    SELECT DISTINCT r."code" AS code, r."isProtected" AS "isProtected"
-    FROM public."EmployeeRole" er JOIN public."Role" r ON r."id" = er."roleId"
-    WHERE er."employeeId" = ${employeeId}::uuid AND r."isActive"
-      AND public.rbac_is_active(er."revokedAt", er."validFrom", er."validTo")`;
-
-  const bundles = await db.$queryRaw<{ code: string; isProtected: boolean }[]>`
-    SELECT DISTINCT b."code" AS code, b."isProtected" AS "isProtected"
-    FROM public."EmployeeBundleGrant" g JOIN public."PermissionBundle" b ON b."id" = g."bundleId"
-    WHERE g."employeeId" = ${employeeId}::uuid
-      AND public.rbac_is_active(g."revokedAt", g."validFrom", g."validTo")`;
-
-  const holdings = await db.$queryRaw<RawHolding[]>`
-    SELECT 'role'::text AS source, r."code" AS "sourceCode", p."code" AS permission, rp."scope" AS scope, p."isSensitive" AS "isSensitive"
-    FROM public."EmployeeRole" er
-    JOIN public."Role" r ON r."id" = er."roleId" AND r."isActive"
-    JOIN public."RolePermission" rp ON rp."roleId" = er."roleId"
-    JOIN public."Permission" p ON p."id" = rp."permissionId"
-    WHERE er."employeeId" = ${employeeId}::uuid AND public.rbac_is_active(er."revokedAt", er."validFrom", er."validTo")
-    UNION ALL
-    SELECT 'grant'::text, NULL::text, p."code", g."scope", p."isSensitive"
-    FROM public."EmployeePermissionGrant" g JOIN public."Permission" p ON p."id" = g."permissionId"
-    WHERE g."employeeId" = ${employeeId}::uuid AND public.rbac_is_active(g."revokedAt", g."validFrom", g."validTo")
-    UNION ALL
-    SELECT 'bundle'::text, b."code", p."code", bp."scope", p."isSensitive"
-    FROM public."EmployeeBundleGrant" g
-    JOIN public."PermissionBundle" b ON b."id" = g."bundleId"
-    JOIN public."BundlePermission" bp ON bp."bundleId" = g."bundleId"
-    JOIN public."Permission" p ON p."id" = bp."permissionId"
-    WHERE g."employeeId" = ${employeeId}::uuid AND public.rbac_is_active(g."revokedAt", g."validFrom", g."validTo")`;
-
-  const departmentGrants = await db.$queryRaw<{ permission: string; departmentId: string }[]>`
-    SELECT p."code" AS permission, d."departmentId"::text AS "departmentId"
-    FROM public."DepartmentAccessGrant" d JOIN public."Permission" p ON p."id" = d."permissionId"
-    WHERE d."employeeId" = ${employeeId}::uuid AND public.rbac_is_active(d."revokedAt", d."validFrom", d."validTo")`;
-
-  const direct = await db.$queryRaw<{ id: string }[]>`
-    SELECT e."id"::text AS id FROM public."Employee" e
-    WHERE e."reportingManagerId" = ${employeeId}::uuid AND e."id" <> ${employeeId}::uuid`;
-
-  // Approved Director scope (register 1.7): direct and indirect reports through the reporting-manager chain
-  // (recursive, loop-protected) plus employees whose reportingDirectorId is the actor. The subordinates of a
-  // reportingDirectorId assignee are NOT added (not approved; fail closed).
-  const tree = await db.$queryRaw<{ id: string }[]>`
-    WITH RECURSIVE chain(id, path, depth) AS (
-      SELECT e."id", ARRAY[${employeeId}::uuid, e."id"], 1
-      FROM public."Employee" e WHERE e."reportingManagerId" = ${employeeId}::uuid AND e."id" <> ${employeeId}::uuid
+  // One statement reduces interactive-transaction occupancy while keeping every authorization input in the
+  // same REPEATABLE READ snapshot. All nested selects execute through this supplied transaction client.
+  const rows = await db.$queryRaw<SnapshotRow[]>`
+    WITH RECURSIVE actor AS (
+      SELECT e."id", e."status", e."isDemo", e."identityVerifiedAt" IS NOT NULL AS verified,
+             (upper(e."employeeId") LIKE 'DEMO-%' OR (lower(e."email") LIKE '%@awfishub.test'
+               AND NOT (upper(e."employeeId") = 'ML-F01' AND lower(e."email") = 'founder@awfishub.test'))) AS "demoIdentity"
+      FROM public."Employee" e WHERE e."id" = ${employeeId}::uuid
+    ), reporting_chain(id, path, depth) AS (
+      SELECT e."id", ARRAY[a."id", e."id"], 1
+      FROM public."Employee" e CROSS JOIN actor a
+      WHERE e."reportingManagerId" = a."id" AND e."id" <> a."id"
       UNION ALL
       SELECT e."id", c.path || e."id", c.depth + 1
-      FROM public."Employee" e JOIN chain c ON e."reportingManagerId" = c.id
+      FROM public."Employee" e JOIN reporting_chain c ON e."reportingManagerId" = c.id
       WHERE NOT (e."id" = ANY (c.path)) AND c.depth < ${MAX_REPORTING_DEPTH}
-    )
-    SELECT DISTINCT id::text AS id FROM (
-      SELECT id FROM chain
+    ), reporting_tree(id) AS (
+      SELECT id FROM reporting_chain
       UNION
-      SELECT e."id" FROM public."Employee" e WHERE e."reportingDirectorId" = ${employeeId}::uuid AND e."id" <> ${employeeId}::uuid
-    ) t`;
+      SELECT e."id" FROM public."Employee" e CROSS JOIN actor a
+      WHERE e."reportingDirectorId" = a."id" AND e."id" <> a."id"
+    )
+    SELECT a."id"::text AS id, a."status", a."isDemo", a.verified, a."demoIdentity",
+           CASE WHEN a."demoIdentity" THEN public.awfishub_is_development() ELSE false END AS "developmentEnvironment",
+           COALESCE((
+             SELECT jsonb_agg(jsonb_build_object('code', r.code, 'isProtected', r."isProtected") ORDER BY r.code)
+             FROM (SELECT DISTINCT role."code", role."isProtected"
+                   FROM public."EmployeeRole" er JOIN public."Role" role ON role."id" = er."roleId"
+                   WHERE er."employeeId" = a."id" AND role."isActive"
+                     AND public.rbac_is_active(er."revokedAt", er."validFrom", er."validTo")) r
+           ), '[]'::jsonb) AS roles,
+           COALESCE((
+             SELECT jsonb_agg(jsonb_build_object('code', b.code, 'isProtected', b."isProtected") ORDER BY b.code)
+             FROM (SELECT DISTINCT bundle."code", bundle."isProtected"
+                   FROM public."EmployeeBundleGrant" g JOIN public."PermissionBundle" bundle ON bundle."id" = g."bundleId"
+                   WHERE g."employeeId" = a."id" AND public.rbac_is_active(g."revokedAt", g."validFrom", g."validTo")) b
+           ), '[]'::jsonb) AS bundles,
+           COALESCE((
+             SELECT jsonb_agg(jsonb_build_object('source', h.source, 'sourceCode', h."sourceCode", 'permission', h.permission,
+                                                'scope', h.scope, 'isSensitive', h."isSensitive"))
+             FROM (
+               SELECT 'role'::text AS source, r."code" AS "sourceCode", p."code" AS permission, rp."scope" AS scope, p."isSensitive"
+               FROM public."EmployeeRole" er JOIN public."Role" r ON r."id" = er."roleId" AND r."isActive"
+               JOIN public."RolePermission" rp ON rp."roleId" = er."roleId"
+               JOIN public."Permission" p ON p."id" = rp."permissionId"
+               WHERE er."employeeId" = a."id" AND public.rbac_is_active(er."revokedAt", er."validFrom", er."validTo")
+               UNION ALL
+               SELECT 'grant'::text, NULL::text, p."code", g."scope", p."isSensitive"
+               FROM public."EmployeePermissionGrant" g JOIN public."Permission" p ON p."id" = g."permissionId"
+               WHERE g."employeeId" = a."id" AND public.rbac_is_active(g."revokedAt", g."validFrom", g."validTo")
+               UNION ALL
+               SELECT 'bundle'::text, b."code", p."code", bp."scope", p."isSensitive"
+               FROM public."EmployeeBundleGrant" g JOIN public."PermissionBundle" b ON b."id" = g."bundleId"
+               JOIN public."BundlePermission" bp ON bp."bundleId" = g."bundleId"
+               JOIN public."Permission" p ON p."id" = bp."permissionId"
+               WHERE g."employeeId" = a."id" AND public.rbac_is_active(g."revokedAt", g."validFrom", g."validTo")
+             ) h
+           ), '[]'::jsonb) AS holdings,
+           COALESCE((
+             SELECT jsonb_agg(jsonb_build_object('permission', p."code", 'departmentId', d."departmentId"::text))
+             FROM public."DepartmentAccessGrant" d JOIN public."Permission" p ON p."id" = d."permissionId"
+             WHERE d."employeeId" = a."id" AND public.rbac_is_active(d."revokedAt", d."validFrom", d."validTo")
+           ), '[]'::jsonb) AS "departmentGrants",
+           COALESCE((
+             SELECT jsonb_agg(e."id"::text ORDER BY e."id") FROM public."Employee" e
+             WHERE e."reportingManagerId" = a."id" AND e."id" <> a."id"
+           ), '[]'::jsonb) AS "directReportIds",
+           COALESCE((SELECT jsonb_agg(t.id::text ORDER BY t.id) FROM reporting_tree t), '[]'::jsonb) AS "reportingTreeIds"
+    FROM actor a`;
 
+  const row = rows[0];
+  if (!row) throw new Error('authz: employee not found');
   return {
-    actor: { id: a.id, status: a.status, isDemo: a.isDemo, identityVerified: a.verified, demoIdentity: a.demoIdentity !== false, developmentEnvironment },
-    roles,
-    bundles,
-    holdings,
-    departmentGrants,
-    relations: { directReportIds: direct.map((r) => r.id), reportingTreeIds: tree.map((r) => r.id) },
+    actor: {
+      id: row.id,
+      status: row.status,
+      isDemo: row.isDemo,
+      identityVerified: row.verified,
+      demoIdentity: row.demoIdentity,
+      developmentEnvironment: row.developmentEnvironment,
+    },
+    roles: row.roles,
+    bundles: row.bundles,
+    holdings: row.holdings,
+    departmentGrants: row.departmentGrants,
+    relations: { directReportIds: row.directReportIds, reportingTreeIds: row.reportingTreeIds },
   };
 }
 

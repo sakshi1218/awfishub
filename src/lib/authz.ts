@@ -10,7 +10,6 @@
 // The actor always comes from resolveCurrentEmployee() (Employee.authUserId of the verified session). No request
 // header, parameter or body field is read here, so nothing a client sends can choose or change the actor.
 import { NextResponse } from 'next/server';
-import { Prisma } from '@prisma/client';
 import prisma from '@/lib/prisma';
 import { resolveCurrentEmployee } from '@/lib/auth';
 import { loadActorData, loadEmployeeTarget } from '@/lib/authz-data';
@@ -40,12 +39,10 @@ const deps: AuthorizeDeps = {
     const r = await resolveCurrentEmployee();
     return r.ok ? { ok: true, employee: { id: r.employee.id } } : { ok: false, status: r.status, error: r.error };
   },
-  // One consistent snapshot of roles, grants, bundles and reporting relations.
-  loadActorData: (employeeId: string) =>
-    prisma.$transaction((tx) => loadActorData(tx, employeeId), {
-      isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead,
-    }),
-  // Fixed label and error class name only: no message, SQL, parameters, ids or personal data.
+  // loadActorData is a single SELECT, so PostgreSQL supplies one statement snapshot without an interactive
+  // transaction. This avoids transaction acquisition/expiry failures under concurrent authorization traffic.
+  loadActorData: (employeeId: string) => loadActorData(prisma, employeeId),
+  // Fixed label and sanitized error details only: no message, SQL, parameters, ids or personal data.
   log: (label, errorName) => console.error(`[AWFIS HUB] authorization ${label}: ${errorName}`),
 };
 

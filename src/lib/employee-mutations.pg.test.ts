@@ -405,7 +405,7 @@ test('8.1g/h pg: transfer clears the source head assignment; deactivation refuse
   const ctx = await ctxOf(founder);
   const head = await setDepartmentHead(appDb(), { departmentId: d1, headId: e, canView: () => true, actorId: founder, ipAddress: null });
   assert.ok(head.ok);
-  const t = await transferEmployee(appDb(), { employeeId: e, destinationId: d2, check: targetCheck(ctx, 'transfer'), actorId: founder, ipAddress: null });
+  const t = await transferEmployee(appDb(), { employeeId: e, destinationId: d2, reason: 'Approved department change', check: targetCheck(ctx, 'transfer'), actorId: founder, ipAddress: null });
   assert.ok(t.ok && t.changed);
   assert.equal((await row(e)).departmentId, d2);
   assert.equal((await deptRow(d1)).headOfDepartmentId, null);
@@ -415,19 +415,19 @@ test('8.1g/h pg: transfer clears the source head assignment; deactivation refuse
   // Deactivation: refused while a role is active (pre-check), then succeeds and clears the head of d2.
   await setDepartmentHead(appDb(), { departmentId: d2, headId: e, canView: () => true, actorId: founder, ipAddress: null });
   const asg = await assign(e, 'MANAGER');
-  const refused = await deactivateEmployee(appDb(), { employeeId: e, check: targetCheck(ctx, 'deactivate'), actorId: founder, ipAddress: null });
+  const refused = await deactivateEmployee(appDb(), { employeeId: e, reason: 'Approved separation', check: targetCheck(ctx, 'deactivate'), actorId: founder, ipAddress: null });
   assert.deepEqual(refused, { ok: false, code: 'HAS_ACTIVE_ACCESS' });
   await owner.$executeRawUnsafe(revokeSql, asg, founder);
-  const off = await deactivateEmployee(appDb(), { employeeId: e, check: targetCheck(ctx, 'deactivate'), actorId: founder, ipAddress: null });
+  const off = await deactivateEmployee(appDb(), { employeeId: e, reason: 'Approved separation', check: targetCheck(ctx, 'deactivate'), actorId: founder, ipAddress: null });
   assert.ok(off.ok && off.changed);
   assert.equal((await row(e)).status, 'INACTIVE');
   assert.equal((await deptRow(d2)).headOfDepartmentId, null);
 
   // Reactivation into an inactive department is refused; into an active one it succeeds.
   await owner.$executeRawUnsafe(`UPDATE public."Department" SET "isActive" = false WHERE "id" = $1::uuid`, d2);
-  assert.deepEqual(await reactivateEmployee(appDb(), { employeeId: e, check: targetCheck(ctx, 'reactivate'), actorId: founder, ipAddress: null }), { ok: false, code: 'DEPARTMENT_INACTIVE' });
+  assert.deepEqual(await reactivateEmployee(appDb(), { employeeId: e, reason: 'Approved return', check: targetCheck(ctx, 'reactivate'), actorId: founder, ipAddress: null }), { ok: false, code: 'DEPARTMENT_INACTIVE' });
   await owner.$executeRawUnsafe(`UPDATE public."Department" SET "isActive" = true WHERE "id" = $1::uuid`, d2);
-  const on = await reactivateEmployee(appDb(), { employeeId: e, check: targetCheck(ctx, 'reactivate'), actorId: founder, ipAddress: null });
+  const on = await reactivateEmployee(appDb(), { employeeId: e, reason: 'Approved return', check: targetCheck(ctx, 'reactivate'), actorId: founder, ipAddress: null });
   assert.ok(on.ok && on.changed);
   assert.deepEqual((await audits(e)).map((a) => a.action), ['EMPLOYEE_TRANSFER', 'EMPLOYEE_DEACTIVATE', 'EMPLOYEE_REACTIVATE']);
 });
@@ -446,7 +446,7 @@ test('8.1g pg: a failing audit insert rolls back the transfer AND its head clear
   const e = await mkEmp({ dept: d1 });
   await setDepartmentHead(appDb(), { departmentId: d1, headId: e, canView: () => true, actorId: founder, ipAddress: null });
   const ctx = await ctxOf(founder);
-  await assert.rejects(transferEmployee(appDb({ failAudit: true }), { employeeId: e, destinationId: d2, check: targetCheck(ctx, 'transfer'), actorId: founder, ipAddress: null }));
+  await assert.rejects(transferEmployee(appDb({ failAudit: true }), { employeeId: e, destinationId: d2, reason: 'Approved department change', check: targetCheck(ctx, 'transfer'), actorId: founder, ipAddress: null }));
   assert.equal((await row(e)).departmentId, d1);
   assert.equal((await deptRow(d1)).headOfDepartmentId, e);
   assert.deepEqual((await audits(e)).map((a) => a.action), []);
@@ -460,7 +460,7 @@ test('8.1g pg concurrency: a head assignment committed between the transfer pre-
   const paused = latch();
   const reached = latch();
   const transfer = tracked(transferEmployee(appDb({ gate: { tag: 'department:lock', wait: async () => { reached.open(); await paused.wait(); } } }),
-    { employeeId: e, destinationId: d2, check: targetCheck(ctx, 'transfer'), actorId: founder, ipAddress: null })).promise;
+    { employeeId: e, destinationId: d2, reason: 'Approved department change', check: targetCheck(ctx, 'transfer'), actorId: founder, ipAddress: null })).promise;
   await reached.wait();
   assert.ok((await setDepartmentHead(appDb(), { departmentId: d1, headId: e, canView: () => true, actorId: founder, ipAddress: null })).ok);
   paused.open();
@@ -478,7 +478,7 @@ test('8.1f/8.1h pg concurrency: department deactivation racing an employee react
   const reached = latch();
   // Reactivation locks the department row FOR UPDATE, then pauses before locking the employee.
   const reactivation = tracked(reactivateEmployee(appDb({ gate: { tag: 'employee:lock', wait: async () => { reached.open(); await paused.wait(); } } }),
-    { employeeId: e, check: targetCheck(ctx, 'reactivate'), actorId: founder, ipAddress: null })).promise;
+    { employeeId: e, reason: 'Approved return', check: targetCheck(ctx, 'reactivate'), actorId: founder, ipAddress: null })).promise;
   await reached.wait();
   const deactivation = tracked(setDepartmentStatus(appDb(), { departmentId: d, isActive: false, actorId: founder, ipAddress: null }).then(
     (v) => ({ kind: 'result' as const, v }), (err: unknown) => ({ kind: 'error' as const, code: (err as { code?: string; meta?: { code?: string } }).meta?.code ?? (err as { code?: string }).code })));
@@ -503,7 +503,7 @@ test('8.1f/8.1h pg concurrency: a department deactivation in flight makes a reac
     await hold.wait();
   }, { timeout: 30_000 }));
   await sleep(300);
-  const reactivation = tracked(reactivateEmployee(appDb(), { employeeId: e, check: targetCheck(ctx, 'reactivate'), actorId: founder, ipAddress: null }));
+  const reactivation = tracked(reactivateEmployee(appDb(), { employeeId: e, reason: 'Approved return', check: targetCheck(ctx, 'reactivate'), actorId: founder, ipAddress: null }));
   await sleep(1500);
   assert.equal(reactivation.done, false, 'the reactivation waits for the department row');
   hold.open();

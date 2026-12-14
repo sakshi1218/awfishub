@@ -288,7 +288,7 @@ test('D1 leave: manager -> HR -> Operations Head, no self-approval, no stage ski
   assert.equal(await status(decideLeave(db(), await ctxOf(E1), lr.id, 'APPROVE', null, null)), 403, 'self');
   await decideLeave(db(), await ctxOf(M), lr.id, 'APPROVE', null, null);
   assert.equal(await status(decideLeave(db(), await ctxOf(OH), lr.id, 'APPROVE', null, null)), 403, 'Operations cannot skip HR');
-  await decideLeave(db(), await ctxOf(HR), lr.id, 'APPROVE', null, null);
+  await decideLeave(db(), await ctxOf(HR), lr.id, 'APPROVE', 'Reviewed by HR', null);
   const done = await decideLeave(db(), await ctxOf(OH), lr.id, 'APPROVE', null, null);
   assert.equal(done.status, 'APPROVED');
   assert.equal(done.approvals.length, 3);

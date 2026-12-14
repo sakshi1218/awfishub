@@ -1,4 +1,3 @@
-import { Prisma } from '@prisma/client';
 import prisma from '@/lib/prisma';
 import { resolveCurrentEmployee } from '@/lib/auth';
 import { loadActorData } from '@/lib/authz-data';
@@ -11,8 +10,17 @@ export const dynamic = 'force-dynamic';
 export async function GET() {
   return handleCurrentIdentity({
     resolve: resolveCurrentEmployee,
-    loadActorData: (employeeId) =>
-      prisma.$transaction((tx) => loadActorData(tx, employeeId), { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead }),
+    loadActorData: (employeeId) => loadActorData(prisma, employeeId),
+    loadProfile: (employeeId) => prisma.employee.findUnique({
+      where: { id: employeeId },
+      select: {
+        email: true,
+        phone: true,
+        joiningDate: true,
+        identityVerifiedAt: true,
+        reportingManager: { select: { name: true } },
+      },
+    }),
     log: (label, errorName) => console.error(`[AWFIS HUB] /api/me ${label}: ${errorName}`),
   });
 }

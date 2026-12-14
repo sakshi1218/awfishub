@@ -25,6 +25,7 @@ export const DIRECTORY_SELECT = {
   designation: true,
   role: true, // legacy display label only (never used for authorization)
   status: true,
+  joiningDate: true,
   departmentId: true,
   department: { select: { id: true, name: true } },
   // departmentId is read only to decide whether the manager is independently visible; it is never returned.
@@ -33,7 +34,7 @@ export const DIRECTORY_SELECT = {
 
 export type DirectoryRow = Prisma.EmployeeGetPayload<{ select: typeof DIRECTORY_SELECT }>;
 
-/** The response item: the existing UI contract, with email present only when permitted. */
+/** Email and joining date are present only where the actor holds employees.manage for that record. */
 export type DirectoryEntry = {
   id: string;
   employeeId: string;
@@ -43,6 +44,7 @@ export type DirectoryEntry = {
   designation: string;
   role: string;
   status: string;
+  joiningDate?: string;
   department: { id: string; name: string } | null;
   reportingManager: { id: string; name: string; designation: string } | null;
 };
@@ -90,7 +92,10 @@ export function toDirectoryEntry(row: DirectoryRow, includeEmail: boolean, manag
     department: row.department ? { id: row.department.id, name: row.department.name } : null,
     reportingManager: manager,
   };
-  if (includeEmail) entry.email = row.email;
+  if (includeEmail) {
+    entry.email = row.email;
+    entry.joiningDate = row.joiningDate.toISOString();
+  }
   return entry;
 }
 

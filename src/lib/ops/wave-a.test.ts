@@ -455,7 +455,7 @@ test('A3: employees see published content only; publishers see the queue but nev
 test('baselines: historical 11/19/24/25/26 27-migration delegation-policy and 28-migration minimal-admin baselines are distinct', async () => {
   const { classifyPgBaseline, migrationDirectories, PG_BASELINES } = await import('../pg-test-harness');
   const dirs = migrationDirectories();
-  assert.equal(dirs.length, 28);
+  assert.ok(dirs.length >= PG_BASELINES['admin-delegation-policy'], 'later forward migrations extend the directory without changing pinned historical baselines');
   assert.equal(dirs[PG_BASELINES['original-11'] - 1], '20261208100000_hierarchy_manage_permission');
   assert.equal(dirs[PG_BASELINES['phase-9.1'] - 1], '20261211130000_manager_tasks_manage');
   assert.equal(dirs[PG_BASELINES['wave-a'] - 1], '20261212140000_wave_a_catalog');
@@ -471,8 +471,9 @@ test('baselines: historical 11/19/24/25/26 27-migration delegation-policy and 28
   assert.equal(classifyPgBaseline(dirs, dirs.slice(0, 26)), null, 'the delegation-policy migration is part of the current baseline');
   assert.equal(classifyPgBaseline(dirs.slice(0, 27), dirs), 'admin-delegation-policy', 'delegation-policy baseline is exactly 27 migrations');
   assert.equal(dirs[27], '20261213110000_admin_minimal_catalogue');
-  assert.equal(classifyPgBaseline(dirs, dirs), 'admin-minimal-catalogue', 'minimal ADMIN baseline is exactly 28 migrations');
-  assert.equal(classifyPgBaseline([...dirs].reverse(), dirs), 'admin-minimal-catalogue', 'baseline row order does not matter, names do');
+  const adminMinimalBaseline = dirs.slice(0, PG_BASELINES['admin-minimal-catalogue']);
+  assert.equal(classifyPgBaseline(adminMinimalBaseline, dirs), 'admin-minimal-catalogue', 'minimal ADMIN baseline is exactly 28 migrations');
+  assert.equal(classifyPgBaseline([...adminMinimalBaseline].reverse(), dirs), 'admin-minimal-catalogue', 'baseline row order does not matter, names do');
   for (const n of [0, 10, 12, 14, 22]) assert.equal(classifyPgBaseline(dirs.slice(0, n), dirs), null, `${n} migrations`);
   assert.equal(classifyPgBaseline([...dirs.slice(0, 10), dirs[11]], dirs), null, 'a skipped migration');
   assert.equal(classifyPgBaseline([...dirs.slice(0, 10), '20261208100000_other'], dirs), null, 'a foreign migration');

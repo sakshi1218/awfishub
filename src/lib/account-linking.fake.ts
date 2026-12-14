@@ -12,12 +12,14 @@ export type Emp = {
   // RBAC as the database functions see it (8.0). The legacy role text never grants anything.
   rbacFounder?: boolean; // active RBAC FOUNDER role (rbac_is_founder; also holds accounts.link.manage)
   linkManage?: boolean; // holds accounts.link.manage another way (e.g. the ELEVATED_DIRECTOR bundle)
+  inviteEmployees?: boolean; // holds ORG employees.invite
+  privileged?: boolean; // protected/system-assigned role or sensitive permission
   isDemo?: boolean; // default false
   verified?: boolean; // identityVerifiedAt set; default true
 };
 export type Tok = {
   id: string; employeeId: string; tokenHash: string; purpose: string; expectedAuthUserId: string | null;
-  issuedById: string | null; expiresAt: Date; usedAt: Date | null; usedByAuthUserId: string | null;
+  issuedById: string | null; boundEmail: string | null; expiresAt: Date; usedAt: Date | null; usedByAuthUserId: string | null;
   revokedAt: Date | null; createdAt: Date;
 };
 export type Audit = { userId: string | null; action: string; entity: string; entityId: string; details: string; ipAddress: string | null };
@@ -35,7 +37,7 @@ const matches = (row: Record<string, unknown>, where: Where) =>
     return value === cond;
   });
 const pick = <T extends Record<string, unknown>>(row: T, select?: Record<string, boolean>) =>
-  select ? Object.fromEntries(Object.keys(select).map((k) => [k, row[k]])) : { ...row };
+  select ? Object.fromEntries(Object.keys(select).map((k) => [k, k === 'identityVerifiedAt' ? (row.verified === false ? null : row.identityVerifiedAt ?? new Date('2020-01-01T00:00:00.000Z')) : row[k]])) : { ...row };
 const p2002 = () => Object.assign(new Error('Unique constraint failed'), { code: 'P2002' });
 
 export function createFakeDb(employees: Emp[]) {
@@ -57,6 +59,30 @@ export function createFakeDb(employees: Emp[]) {
         const sql = strings.join('?');
         rawCalls.push({ sql, values });
         const isFounder = (e?: Emp) => !!e && e.rbacFounder === true;
+        if (sql.includes('INSERT INTO public."AccountLinkToken"')) {
+          const [employeeId, tokenHash, purpose, expectedAuthUserId, issuedById, boundEmail, expiresAt, createdAt] = values as [string, string, string, string | null, string | null, string | null, Date, Date];
+          if (state.tokens.some((t) => t.tokenHash === tokenHash)) throw p2002();
+          const row: Tok = { id: randomUUID(), employeeId, tokenHash, purpose, expectedAuthUserId, issuedById, boundEmail, expiresAt, createdAt, usedAt: null, usedByAuthUserId: null, revokedAt: null };
+          state.tokens.push(row);
+          undo.push(() => state.tokens.splice(state.tokens.indexOf(row), 1));
+          return [{ id: row.id }];
+        }
+        if (sql.includes('FROM public."AccountLinkToken" WHERE "tokenHash"')) {
+          const [tokenHash] = values as [string];
+          const token = state.tokens.find((candidate) => candidate.tokenHash === tokenHash);
+          return token ? [{ id: token.id, employeeId: token.employeeId, purpose: token.purpose, expectedAuthUserId: token.expectedAuthUserId, boundEmail: token.boundEmail, expiresAt: token.expiresAt, usedAt: token.usedAt, revokedAt: token.revokedAt }] : [];
+        }
+        if (sql.includes('awfishub_admin_holds_org_code')) {
+          if (hooks.beforeAuthority) { const hook = hooks.beforeAuthority; hooks.beforeAuthority = undefined; hook(); }
+          const targetId = values[values.length - 2] as string;
+          const actorId = values[values.length - 1] as string;
+          const actor = state.employees.find((e) => e.id === actorId);
+          const target = state.employees.find((e) => e.id === targetId);
+          if (!actor) return [];
+          const broadLinkAdmin = actor.rbacFounder === true || actor.linkManage === true;
+          const eligible = actor.status === 'ACTIVE' && actor.authUserId !== null && actor.isDemo !== true && actor.verified !== false;
+          return [{ allowed: eligible && (broadLinkAdmin || actor.inviteEmployees === true), broadLinkAdmin, actorFounder: isFounder(actor), targetFounder: isFounder(target), targetPrivileged: target?.privileged === true || target?.isDemo === true }];
+        }
         if (sql.includes('rbac_holds_code')) {
           if (hooks.beforeAuthority) { const hook = hooks.beforeAuthority; hooks.beforeAuthority = undefined; hook(); }
           const [, targetId, actorId] = values as string[]; // interpolation order: permission, target, actor

@@ -22,7 +22,7 @@ export type LinkTokenPurpose = 'INVITE' | 'BOOTSTRAP';
 export type AuditAction = 'LINK_TOKEN_ISSUE' | 'LINK_TOKEN_REVOKE' | 'ACCOUNT_LINK' | 'ACCOUNT_UNLINK';
 
 /** Transaction client surface used here (a subset of Prisma.TransactionClient). */
-export type LinkingTx = Pick<Prisma.TransactionClient, 'employee' | 'accountLinkToken' | 'auditLog' | '$queryRaw'>;
+export type LinkingTx = Pick<Prisma.TransactionClient, 'employee' | 'accountLinkToken' | 'employeeInvitationDelivery' | 'auditLog' | '$queryRaw' | '$executeRaw'>;
 
 export interface LinkingDb {
   $transaction<R>(
@@ -55,6 +55,7 @@ export type LinkingErrorCode =
   | 'FORBIDDEN'
   | 'NOT_FOUND'
   | 'EMPLOYEE_INACTIVE'
+  | 'IDENTITY_NOT_VERIFIED'
   | 'ALREADY_LINKED'
   | 'NOT_LINKED'
   | 'NOT_FOUNDER'
@@ -130,6 +131,7 @@ async function lockEmployeesInIdOrder(tx: LinkingTx, ids: string[]) {
 const ACTIVE = 'ACTIVE';
 /** RBAC permission for account-link administration (FOUNDER and the ELEVATED_DIRECTOR bundle; never ADMIN). */
 export const LINK_ADMIN_PERMISSION = 'accounts.link.manage';
+export const HR_INVITE_PERMISSION = 'employees.invite';
 
 /**
  * Milestone 8.0: authority re-check INSIDE the mutating transaction (closes the gap between the route-level 7C check
@@ -149,6 +151,45 @@ async function assertLinkAuthority(tx: LinkingTx, actorId: string, targetId: str
   const r = rows[0];
   if (!r || r.allowed !== true) throw new LinkingError('FORBIDDEN');
   if (r.targetFounder === true && r.actorFounder !== true) throw new LinkingError('FORBIDDEN');
+}
+
+/** Invitation issue permits broad account-link admins or employees.invite held at ORG scope. */
+async function assertInviteAuthority(tx: LinkingTx, actorId: string, targetId: string) {
+  const rows = await tx.$queryRaw<{ allowed: boolean; broadLinkAdmin: boolean; actorFounder: boolean; targetFounder: boolean; targetPrivileged: boolean }[]>`
+    SELECT (a."status"='ACTIVE' AND a."authUserId" IS NOT NULL AND NOT a."isDemo" AND a."identityVerifiedAt" IS NOT NULL
+            AND (public.rbac_holds_code(a."id", ${LINK_ADMIN_PERMISSION})
+                 OR public.awfishub_admin_holds_org_code(a."id", ${HR_INVITE_PERMISSION}))) AS "allowed",
+           public.rbac_holds_code(a."id", ${LINK_ADMIN_PERMISSION}) AS "broadLinkAdmin",
+           public.rbac_is_founder(a."id") AS "actorFounder",
+           public.rbac_is_founder(${targetId}::uuid) AS "targetFounder",
+           EXISTS (
+             SELECT 1 FROM public."Employee" e WHERE e."id"=${targetId}::uuid AND e."isDemo"
+             UNION ALL
+             SELECT 1 FROM public."EmployeeRole" er JOIN public."Role" r ON r."id"=er."roleId"
+             WHERE er."employeeId"=${targetId}::uuid AND r."isActive"
+               AND public.rbac_is_active(er."revokedAt",er."validFrom",er."validTo")
+               AND (r."isProtected" OR r."systemAssignOnly")
+             UNION ALL
+             SELECT 1 FROM public."EmployeeRole" er JOIN public."RolePermission" rp ON rp."roleId"=er."roleId"
+               JOIN public."Permission" p ON p."id"=rp."permissionId"
+             WHERE er."employeeId"=${targetId}::uuid AND p."isSensitive"
+               AND public.rbac_is_active(er."revokedAt",er."validFrom",er."validTo")
+             UNION ALL
+             SELECT 1 FROM public."EmployeePermissionGrant" g JOIN public."Permission" p ON p."id"=g."permissionId"
+             WHERE g."employeeId"=${targetId}::uuid AND p."isSensitive"
+               AND public.rbac_is_active(g."revokedAt",g."validFrom",g."validTo")
+             UNION ALL
+             SELECT 1 FROM public."EmployeeBundleGrant" g JOIN public."BundlePermission" bp ON bp."bundleId"=g."bundleId"
+               JOIN public."Permission" p ON p."id"=bp."permissionId"
+             WHERE g."employeeId"=${targetId}::uuid AND p."isSensitive"
+               AND public.rbac_is_active(g."revokedAt",g."validFrom",g."validTo")
+           ) AS "targetPrivileged"
+    FROM public."Employee" a WHERE a."id"=${actorId}::uuid`;
+  const row = rows[0];
+  if (!row || row.allowed !== true) throw new LinkingError('FORBIDDEN');
+  if (row.targetFounder === true && row.actorFounder !== true) throw new LinkingError('FORBIDDEN');
+  if (row.broadLinkAdmin !== true && row.targetPrivileged === true) throw new LinkingError('FORBIDDEN');
+  return { broadLinkAdmin: row.broadLinkAdmin === true };
 }
 
 /** ACTIVE, linked employees who hold an active RBAC FOUNDER role (rbac_is_founder). Legacy role text is not counted. */
@@ -211,16 +252,17 @@ async function revokeOutstanding(tx: LinkingTx, employeeId: string, now: Date, e
 // ---------- issue ----------
 
 export type IssueInput =
-  | { purpose: 'INVITE'; employeeId: string; issuedById: string; expectedAuthUserId?: string | null; ipAddress: string | null; now?: Date }
+  | { purpose: 'INVITE'; employeeId: string; issuedById: string; expectedAuthUserId?: string | null; ipAddress: string | null; now?: Date;
+      onIssued?: (tx: LinkingTx, invitation: { tokenId: string; token: string; expiresAt: Date; employee: { id: string; email: string } }) => Promise<void> }
   | { purpose: 'BOOTSTRAP'; employeeId: string; expectedAuthUserId: string; ipAddress: string | null; now?: Date };
 
 export type IssueResult =
   | { ok: true; token: string; tokenId: string; expiresAt: Date }
-  | Failure<Exclude<LinkingErrorCode, 'NOT_LINKED' | 'SELF_UNLINK' | 'LAST_FOUNDER' | 'CONFLICT'>>;
+  | Failure<Exclude<LinkingErrorCode, 'NOT_LINKED' | 'SELF_UNLINK' | 'LAST_FOUNDER'>>;
 
 /**
  * Issues a single-use link token for one employee, revoking that employee's outstanding tokens.
- * INVITE: the issuer must pass assertLinkAuthority (accounts.link.manage; Founder targets need a Founder). BOOTSTRAP (local CLI): target must be the
+ * INVITE: issuer needs accounts.link.manage or ORG employees.invite (Founder targets need a Founder). BOOTSTRAP (local CLI): target must be the
  * Founder, no Founder may be linked yet, and expectedAuthUserId is mandatory.
  * The plaintext token is returned once and is never stored or logged.
  */
@@ -242,16 +284,26 @@ export async function issueLinkToken(db: LinkingDb, input: IssueInput): Promise<
 
   try {
     return await db.$transaction(async (tx) => {
-      if (issuedById) await assertLinkAuthority(tx, issuedById, input.employeeId);
+      let broadLinkAdmin = false;
+      if (issuedById) {
+        await lockEmployeesInIdOrder(tx, [input.employeeId]);
+        broadLinkAdmin = (await assertInviteAuthority(tx, issuedById, input.employeeId)).broadLinkAdmin;
+      }
 
       const employee = await tx.employee.findUnique({
         where: { id: input.employeeId },
-        select: { id: true, employeeId: true, email: true, status: true, authUserId: true },
+        select: { id: true, employeeId: true, email: true, status: true, authUserId: true, identityVerifiedAt: true },
       });
       if (!employee) throw new LinkingError('NOT_FOUND');
+      if (issuedById === employee.id) throw new LinkingError('FORBIDDEN');
       if (employee.status !== ACTIVE) throw new LinkingError('EMPLOYEE_INACTIVE');
       if (employee.authUserId !== null) throw new LinkingError('ALREADY_LINKED');
+      // Migration 31 enforces identity verification for every INVITE, including Founder-issued manual links.
+      // Mirror that guard here so callers get a useful eligibility result instead of a generic DB 503.
+      if (input.purpose === 'INVITE' && !employee.identityVerifiedAt) throw new LinkingError('IDENTITY_NOT_VERIFIED');
       if (!(await demoLinkAllowed(tx, employee))) throw new LinkingError('FORBIDDEN');
+      if (issuedById && !broadLinkAdmin && !employee.identityVerifiedAt) throw new LinkingError('FORBIDDEN');
+      if (issuedById && !broadLinkAdmin && expectedAuthUserId !== null) throw new LinkingError('INVALID_INPUT');
 
       if (input.purpose === 'BOOTSTRAP') {
         const state = await bootstrapFounderState(tx, employee.id);
@@ -264,11 +316,19 @@ export async function issueLinkToken(db: LinkingDb, input: IssueInput): Promise<
         if (holder) throw new LinkingError('AUTH_USER_ALREADY_LINKED');
       }
 
-      const revokedPrevious = await revokeOutstanding(tx, employee.id, now);
-      const created = await tx.accountLinkToken.create({
-        data: { employeeId: employee.id, tokenHash, purpose: input.purpose, expectedAuthUserId, issuedById, expiresAt, createdAt: now },
+      const activeInvitations = issuedById && !broadLinkAdmin ? await tx.accountLinkToken.findMany({
+        where: { employeeId: employee.id, purpose: 'INVITE', usedAt: null, revokedAt: null, expiresAt: { gt: now } },
         select: { id: true },
-      });
+      }) : [];
+      if (activeInvitations.length) throw new LinkingError('CONFLICT');
+      const revokedPrevious = broadLinkAdmin ? await revokeOutstanding(tx, employee.id, now) : 0;
+      const createdRows = await tx.$queryRaw<{ id: string }[]>`
+        INSERT INTO public."AccountLinkToken" ("id","employeeId","tokenHash","purpose","expectedAuthUserId","issuedById","boundEmail","expiresAt","createdAt")
+        VALUES (gen_random_uuid(),${employee.id}::uuid,${tokenHash},${input.purpose},${expectedAuthUserId}::uuid,${issuedById}::uuid,
+          ${input.purpose === 'INVITE' ? normalizeEmail(employee.email) : null},${expiresAt},${now})
+        RETURNING "id"::text AS id`;
+      const created = createdRows[0];
+      if (!created) throw new Error('Invitation token insert returned no id.');
       await writeAudit(tx, {
         action: 'LINK_TOKEN_ISSUE',
         actorId: issuedById,
@@ -276,6 +336,9 @@ export async function issueLinkToken(db: LinkingDb, input: IssueInput): Promise<
         details: { tokenId: created.id, purpose: input.purpose, expiresAt: expiresAt.toISOString(), boundToAuthUser: expectedAuthUserId !== null, revokedPrevious },
         ipAddress: input.ipAddress,
       });
+      if (input.purpose === 'INVITE' && input.onIssued) {
+        await input.onIssued(tx, { tokenId: created.id, token, expiresAt, employee: { id: employee.id, email: normalizeEmail(employee.email) } });
+      }
       return { ok: true as const, token, tokenId: created.id, expiresAt };
     });
   } catch (error) {
@@ -321,10 +384,14 @@ export async function redeemLinkToken(
       const existing = await tx.employee.findUnique({ where: { authUserId: authUser.id }, select: { id: true } });
       if (existing) throw new LinkingError('AUTH_USER_ALREADY_LINKED');
 
-      const token = await tx.accountLinkToken.findUnique({
-        where: { tokenHash },
-        select: { id: true, employeeId: true, purpose: true, expectedAuthUserId: true, expiresAt: true, usedAt: true, revokedAt: true },
-      });
+      const tokenRows = await tx.$queryRaw<{
+        id: string; employeeId: string; purpose: string; expectedAuthUserId: string | null; boundEmail: string | null;
+        expiresAt: Date; usedAt: Date | null; revokedAt: Date | null;
+      }[]>`
+        SELECT "id"::text AS id,"employeeId"::text AS "employeeId","purpose","expectedAuthUserId"::text AS "expectedAuthUserId",
+          "boundEmail","expiresAt","usedAt","revokedAt"
+        FROM public."AccountLinkToken" WHERE "tokenHash"=${tokenHash}`;
+      const token = tokenRows[0] ?? null;
       if (!token) throw new RedeemRejection('UNKNOWN_TOKEN');
       if (token.usedAt) throw new RedeemRejection('USED');
       if (token.revokedAt) throw new RedeemRejection('REVOKED');
@@ -340,7 +407,8 @@ export async function redeemLinkToken(
       if (!employee) throw new RedeemRejection('UNKNOWN_TOKEN');
       if (employee.status !== ACTIVE) throw new RedeemRejection('EMPLOYEE_INACTIVE');
       if (employee.authUserId !== null) throw new RedeemRejection('EMPLOYEE_ALREADY_LINKED');
-      if (!authUser.email || normalizeEmail(authUser.email) !== normalizeEmail(employee.email)) {
+      if (!authUser.email || normalizeEmail(authUser.email) !== normalizeEmail(employee.email)
+          || (token.purpose === 'INVITE' && (!token.boundEmail || normalizeEmail(authUser.email) !== token.boundEmail))) {
         throw new RedeemRejection('EMAIL_MISMATCH');
       }
       if (!(await demoLinkAllowed(tx, employee))) throw new RedeemRejection('DEMO_OUTSIDE_DEVELOPMENT');

@@ -12,6 +12,7 @@ import {
   handleDeactivateEmployee,
   handleReactivateEmployee,
   handleTransferEmployee,
+  handleUpdateEmployeeProfile,
   reactivateEmployee,
   transferEmployee,
   type EmployeeDb,
@@ -169,7 +170,10 @@ const req = (path: string, method: string, { body, headers = {} }: Init = {}) =>
   new Request(`${ORIGIN}${path}`, { method, body, headers: { origin: ORIGIN, 'sec-fetch-site': 'same-origin', 'content-type': 'application/json', ...headers } });
 
 async function call(op: Op, who: Who, id: string, payload: unknown = undefined, fake = createFakeDb(), init: Init = {}) {
-  const body = init.body ?? (payload === undefined ? undefined : JSON.stringify(payload));
+  const body = init.body ?? JSON.stringify(payload === undefined
+    ? { reason: 'Approved lifecycle change' }
+    : op === 'transfer' && payload !== null && typeof payload === 'object' && !Array.isArray(payload) && !('reason' in payload)
+      ? { ...(payload as Record<string, unknown>), reason: 'Approved department move' } : payload);
   const authorize = authorizeAs(who);
   const response =
     op === 'transfer' ? await handleTransferEmployee(req(`/api/employees/${id}/department`, 'PATCH', { ...init, body }), id, { authorize, transfer: (c) => transferEmployee(fake.db, c) })
@@ -252,7 +256,7 @@ test('8.1g transfer: a member moves to an active destination; reporting lines, g
   assert.deepEqual(fake.state.grants, [{ employeeId: E.member, departmentId: D.b }], 'grants untouched');
   assert.equal(dept(fake, D.a).headOfDepartmentId, E.head, 'a non-head transfer leaves the source head alone');
   assert.equal(dept(fake, D.b).headOfDepartmentId, null, 'the destination head is never assigned automatically');
-  assert.deepEqual(actions(fake), [['EMPLOYEE_TRANSFER', 'Employee', E.member, { before: { departmentId: D.a }, after: { departmentId: D.b } }]]);
+  assert.deepEqual(actions(fake), [['EMPLOYEE_TRANSFER', 'Employee', E.member, { before: { departmentId: D.a }, after: { departmentId: D.b }, reason: 'Approved department move' }]]);
   assert.deepEqual(Object.keys(r.body).sort(), ['avatarUrl', 'department', 'designation', 'email', 'employeeId', 'id', 'joiningDate', 'name', 'reportingManager', 'role', 'status']);
   assert.ok(!JSON.stringify(r.body).includes(person(fake, E.member).authUserId!));
 });
@@ -264,7 +268,7 @@ test('8.1g transfer: moving the source head clears that head in the same transac
   assert.equal(dept(fake, D.a).headOfDepartmentId, null);
   assert.equal(dept(fake, D.b).headOfDepartmentId, null);
   assert.deepEqual(actions(fake), [
-    ['EMPLOYEE_TRANSFER', 'Employee', E.head, { before: { departmentId: D.a }, after: { departmentId: D.b } }],
+    ['EMPLOYEE_TRANSFER', 'Employee', E.head, { before: { departmentId: D.a }, after: { departmentId: D.b }, reason: 'Approved department move' }],
     ['DEPARTMENT_HEAD_CLEAR', 'Department', D.a, { previousHeadId: E.head, newHeadId: null, reason: 'EMPLOYEE_TRANSFER' }],
   ]);
   const order = fake.log.raw.filter((t) => t === 'department:lock' || t === 'employee:lock');
@@ -334,7 +338,7 @@ test('8.1h deactivate: status INACTIVE only (no delete, Auth link kept); a non-h
   assert.equal(fake.state.employees.length, 8, 'nothing deleted');
   assert.equal(person(fake, E.member).authUserId, before, 'Auth link untouched');
   assert.equal(dept(fake, D.a).headOfDepartmentId, E.head);
-  assert.deepEqual(actions(fake), [['EMPLOYEE_DEACTIVATE', 'Employee', E.member, { before: { status: 'ACTIVE' }, after: { status: 'INACTIVE' } }]]);
+  assert.deepEqual(actions(fake), [['EMPLOYEE_DEACTIVATE', 'Employee', E.member, { before: { status: 'ACTIVE' }, after: { status: 'INACTIVE' }, reason: 'Approved lifecycle change' }]]);
 });
 
 test('8.1h deactivate: a department head is cleared in the same transaction (audited); no replacement', async () => {
@@ -390,7 +394,7 @@ test('8.1h reactivate: INACTIVE -> ACTIVE only; head, grants, reporting lines an
   assert.equal(person(fake, E.gone).status, 'ACTIVE');
   assert.ok(fake.state.departments.every((d) => d.headOfDepartmentId !== E.gone), 'no head restored');
   assert.deepEqual(fake.state.grants, [{ employeeId: E.member, departmentId: D.b }]);
-  assert.deepEqual(actions(fake), [['EMPLOYEE_REACTIVATE', 'Employee', E.gone, { before: { status: 'INACTIVE' }, after: { status: 'ACTIVE' } }]]);
+  assert.deepEqual(actions(fake), [['EMPLOYEE_REACTIVATE', 'Employee', E.gone, { before: { status: 'INACTIVE' }, after: { status: 'ACTIVE' }, reason: 'Approved lifecycle change' }]]);
 });
 
 test('8.1h reactivate: already active no-op; ON_LEAVE 409; inactive department 409 (never reactivated); audit failure rolls back', async () => {
@@ -421,21 +425,22 @@ test('8.1h reactivate: a department deactivated just before our department lock 
 
 // ========================= request hygiene and leaks =========================
 
-test('8.1g/h: lifecycle bodies must be empty or {}; transfer body hygiene: 415, 413, bad JSON; never leaks database text', async () => {
+test('8.1g/h: lifecycle bodies require reasons; transfer body hygiene: 415, 413, bad JSON; never leaks database text', async () => {
   for (const op of ['deactivate', 'reactivate'] as Op[]) {
     const id = VALID[op][0];
-    assert.equal((await call(op, ACTORS.founder, id, {})).status, 200);
-    for (const payload of [{ status: 'INACTIVE' }, { reason: 'x' }, [], 'x']) assert.equal((await call(op, ACTORS.founder, id, payload)).status, 400, `${op} ${JSON.stringify(payload)}`);
+    assert.equal((await call(op, ACTORS.founder, id, { reason: 'Approved lifecycle action' })).status, 200);
+    for (const payload of [{ status: 'INACTIVE' }, { reason: 'x' }, {}, [], 'x']) assert.equal((await call(op, ACTORS.founder, id, payload)).status, 400, `${op} ${JSON.stringify(payload)}`);
     assert.equal((await call(op, ACTORS.founder, id, undefined, undefined, { body: '{"a":' })).status, 400);
   }
-  assert.equal((await call('transfer', ACTORS.founder, E.member, { departmentId: D.b }, undefined, { headers: { 'content-type': 'text/plain' } })).status, 415);
-  assert.equal((await call('transfer', ACTORS.founder, E.member, { departmentId: D.b, pad: 'x'.repeat(3000) })).status, 413);
+  assert.equal((await call('transfer', ACTORS.founder, E.member, { departmentId: D.b, reason: 'Approved move' }, undefined, { headers: { 'content-type': 'text/plain' } })).status, 415);
+  assert.equal((await call('transfer', ACTORS.founder, E.member, { departmentId: D.b, reason: 'Approved move', pad: 'x'.repeat(3000) })).status, 413);
+  assert.equal((await call('transfer', ACTORS.founder, E.member, { departmentId: D.b, reason: ' ' })).status, 400, 'a transfer needs a meaningful reason');
   const leaky = new Error('relation "Employee" password authentication failed\n    at x (/srv/a.ts:1:1)');
   const throwing: EmployeeDb = { $transaction: async () => { throw leaky; } };
   for (const [op, run] of [
-    ['transfer', () => handleTransferEmployee(req('/x', 'PATCH', { body: JSON.stringify({ departmentId: D.b }) }), E.member, { authorize: authorizeAs(ACTORS.founder), transfer: (c) => transferEmployee(throwing, c) })],
-    ['deactivate', () => handleDeactivateEmployee(req('/x', 'POST'), E.member, { authorize: authorizeAs(ACTORS.founder), deactivate: (c) => deactivateEmployee(throwing, c) })],
-    ['reactivate', () => handleReactivateEmployee(req('/x', 'POST'), E.gone, { authorize: authorizeAs(ACTORS.founder), reactivate: (c) => reactivateEmployee(throwing, c) })],
+    ['transfer', () => handleTransferEmployee(req('/x', 'PATCH', { body: JSON.stringify({ departmentId: D.b, reason: 'Approved move' }) }), E.member, { authorize: authorizeAs(ACTORS.founder), transfer: (c) => transferEmployee(throwing, c) })],
+    ['deactivate', () => handleDeactivateEmployee(req('/x', 'POST', { body: JSON.stringify({ reason: 'Approved change' }) }), E.member, { authorize: authorizeAs(ACTORS.founder), deactivate: (c) => deactivateEmployee(throwing, c) })],
+    ['reactivate', () => handleReactivateEmployee(req('/x', 'POST', { body: JSON.stringify({ reason: 'Approved change' }) }), E.gone, { authorize: authorizeAs(ACTORS.founder), reactivate: (c) => reactivateEmployee(throwing, c) })],
   ] as const) {
     const response = await run();
     assert.equal(response.status, 503, op);
@@ -470,4 +475,17 @@ test('8.1i: transfer is authorized with the dedicated transfer operation (not pr
     assert.equal(person(r.fake, E.founder).departmentId, null);
   }
   assert.equal((await call('transfer', ACTORS.founder, E.founder, { departmentId: D.b })).status, 200);
+});
+
+test('ordinary employee profile editing rejects email changes for every employees.manage holder', async () => {
+  let updateCalled = false;
+  const response = await handleUpdateEmployeeProfile(req(`/api/employees/${E.member}`, 'PATCH', {
+    body: JSON.stringify({ email: 'new-address@example.test' }),
+  }), E.member, {
+    authorize: authorizeAs(ACTORS.founder),
+    update: async () => { updateCalled = true; return { ok: true, employee: {} as never, changed: true }; },
+  });
+  assert.equal(response.status, 400);
+  assert.deepEqual(await response.json(), { error: EMPLOYEE_MUTATION_ERRORS.invalidFields, fields: ['email'] });
+  assert.equal(updateCalled, false);
 });

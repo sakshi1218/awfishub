@@ -8,12 +8,12 @@
 //   FOUNDER (RBAC role; /api/me isFounder, which the server derives from an active FOUNDER role on an eligible
 //            account) -> the Founder dashboard (src/modules/founder-dashboard).
 //   ADMIN (active effective role on an eligible account) -> the read-only Administrator overview.
-// Deliberately NOT mapped (no authoritative evidence; see the M14 report): DIRECTOR, OPERATIONS_HEAD, HR,
-// MANAGER, EMPLOYEE, SALES_DIRECTOR, SALES_EMPLOYEE, FINANCE, MEDIA and the ELEVATED_DIRECTOR bundle.
+// HR maps only with an effective employees.view capability, alongside its effective HR role. Other unmapped roles:
+// DIRECTOR, OPERATIONS_HEAD, MANAGER, EMPLOYEE, SALES_DIRECTOR, SALES_EMPLOYEE, FINANCE, MEDIA and ELEVATED_DIRECTOR.
 // The demo persona (AppContext) is never an input here.
 import type { SessionIdentity, SessionIdentityState } from './session-identity-client';
 
-export type VerifiedDashboard = 'FOUNDER' | 'ADMIN';
+export type VerifiedDashboard = 'FOUNDER' | 'ADMIN' | 'HR' | 'TRAINER' | 'EMPLOYEE';
 
 export type DashboardResolution =
   | { kind: 'loading' }
@@ -26,9 +26,11 @@ export type DashboardResolution =
 
 const ROLE_WORKSPACES = {
   ADMIN: 'ADMIN',
+  HR: 'HR',
+  TRAINER: 'TRAINER',
 } as const satisfies Record<string, VerifiedDashboard>;
 
-const ROLE_WORKSPACE_PRIORITY: readonly (keyof typeof ROLE_WORKSPACES)[] = ['ADMIN'];
+const ROLE_WORKSPACE_PRIORITY: readonly (keyof typeof ROLE_WORKSPACES)[] = ['ADMIN', 'HR', 'TRAINER'];
 
 export function resolveVerifiedDashboard(
   status: SessionIdentityState['kind'] | 'loading',
@@ -43,7 +45,13 @@ export function resolveVerifiedDashboard(
   // continue to evaluate the server-derived role and scope context independently.
   if (identity.isFounder === true) return { kind: 'mapped', dashboard: 'FOUNDER' };
   for (const role of ROLE_WORKSPACE_PRIORITY) {
-    if (identity.roles.includes(role)) return { kind: 'mapped', dashboard: ROLE_WORKSPACES[role] };
+    if (identity.roles.includes(role)) {
+      if (role === 'HR' && !(identity.capabilities['employees.view']?.length || identity.departmentGrants['employees.view']?.length)) continue;
+      return { kind: 'mapped', dashboard: ROLE_WORKSPACES[role] };
+    }
+  }
+  if (identity.roles.includes('EMPLOYEE') && identity.employee.status === 'ACTIVE') {
+    return { kind: 'mapped', dashboard: 'EMPLOYEE' };
   }
   return { kind: 'unsupported', roles: [...identity.roles] };
 }

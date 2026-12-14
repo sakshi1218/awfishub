@@ -338,7 +338,7 @@ test('8.0 request hygiene: content type, size, JSON, expectedAuthUserId, missing
 
 test('8.0 core error codes map to fixed public responses; FORBIDDEN no longer says "Founder access"', async () => {
   const expectations: Array<[string, number]> = [
-    ['INVALID_INPUT', 400], ['FORBIDDEN', 403], ['NOT_FOUND', 404], ['EMPLOYEE_INACTIVE', 409], ['ALREADY_LINKED', 409],
+    ['INVALID_INPUT', 400], ['FORBIDDEN', 403], ['NOT_FOUND', 404], ['EMPLOYEE_INACTIVE', 409], ['IDENTITY_NOT_VERIFIED', 409], ['ALREADY_LINKED', 409],
     ['AUTH_USER_ALREADY_LINKED', 409], ['NOT_LINKED', 409], ['SELF_UNLINK', 400], ['LAST_FOUNDER', 409], ['CONFLICT', 409],
   ];
   for (const [code, status] of expectations) {
@@ -352,6 +352,8 @@ test('8.0 core error codes map to fixed public responses; FORBIDDEN no longer sa
   }
   const forbidden = await read(await allOps(authorizeAs(ACTORS.founder), TARGET, { issue: async () => ({ ok: false, code: 'FORBIDDEN' }) }).issue());
   assert.deepEqual(forbidden.body, { error: 'You do not have permission to perform this action.' });
+  const unverified = await read(await allOps(authorizeAs(ACTORS.founder), TARGET, { issue: async () => ({ ok: false, code: 'IDENTITY_NOT_VERIFIED' }) }).issue());
+  assert.deepEqual(unverified, { status: 409, body: { error: 'A Founder must verify the employee identity before an invitation can be issued.' }, cache: 'no-store' });
 });
 
 // ---------- end-to-end through the real core (in-memory store) ----------

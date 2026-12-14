@@ -29,6 +29,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     founderExperience,
     adminConsole,
     adminWorkspace,
+    hrWorkspace,
     accountsSidebar: canAccessAccountsSidebar,
     mode,
     resolution,
@@ -65,6 +66,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     pathname.startsWith('/technical/') ||
     pathname === '/hr' ||
     pathname.startsWith('/hr/');
+  const hideGeneralSidebarForSection = isBusinessPillarsModule && !hrWorkspace && !isChairperson;
   const isPodcastModule = pathname === '/podcast' || pathname.startsWith('/podcast/');
   const showBusinessPillarsSidebar = mode === 'demo' && (
     pathname === '/Overview' ||
@@ -150,7 +152,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       <MotionConfig reducedMotion="user">
         <DashboardEntranceProvider value={playDashboardEntrance}>
         <div className={`relative z-10 min-h-screen flex${isImmersiveFounderLanding ? ' founder-immersive-layout' : ''}`}>
-          {!isImmersiveFounderLanding && (
+          {!isImmersiveFounderLanding && !hideGeneralSidebarForSection && (
             <Sidebar
               collapsed={isOperationalAdmin ? adminCollapsed : collapsed}
               setCollapsed={isOperationalAdmin ? setAdminCollapsed : setCollapsed}

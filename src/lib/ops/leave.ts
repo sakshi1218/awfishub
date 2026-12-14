@@ -118,6 +118,9 @@ export function decideTransition(ctx: ActorContext, state: LeaveState, decision:
   if (state.approvals.some((a) => a.actorId === ctx.actorId)) {
     return { ok: false, status: 403, error: 'You have already decided another stage of this request.' };
   }
+  if (stage === 'HR' && (decision === 'APPROVE' || decision === 'REJECT') && !comment?.trim()) {
+    return { ok: false, status: 400, error: 'A decision reason is required for HR leave review.' };
+  }
   if (decision === 'APPROVE') {
     if (stage === 'DIRECTOR_ESCALATION') {
       const escalated = state.approvals.find((a) => a.decision === 'ESCALATED');

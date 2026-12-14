@@ -190,47 +190,6 @@ function Panel({
   );
 }
 
-function MetricCard({
-  label,
-  value,
-  detail,
-  icon: Icon,
-  tone,
-  href,
-  onClick,
-}: {
-  label: string;
-  value: number | string;
-  detail: string;
-  icon: LucideIcon;
-  tone: 'violet' | 'blue' | 'emerald' | 'amber' | 'rose';
-  href?: string;
-  onClick?: () => void;
-}) {
-  const toneClass = {
-    violet: 'bg-violet-50 text-violet-700 dark:bg-violet-950/50 dark:text-violet-300',
-    blue: 'bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300',
-    emerald: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300',
-    amber: 'bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300',
-    rose: 'bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300',
-  }[tone];
-
-  const content = (
-    <>
-      <span className={`flex h-10 w-10 items-center justify-center rounded-xl ${toneClass}`}>
-        <Icon className="h-4 w-4" />
-      </span>
-      <p className="mt-4 text-2xl font-bold tracking-tight text-slate-950 dark:text-white">{value}</p>
-      <p className="mt-1 text-xs font-semibold leading-4 text-slate-800 dark:text-slate-100">{label}</p>
-      <p className="mt-1 text-[11px] leading-4 text-slate-500 dark:text-slate-400">{detail}</p>
-    </>
-  );
-  const className = "group flex min-h-[120px] w-full flex-col rounded-2xl border border-[#e7e2ef] bg-white p-3.5 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-violet-300 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 dark:border-slate-800 dark:bg-slate-900";
-
-  if (onClick) return <button type="button" onClick={onClick} className={className}>{content}</button>;
-  return <a href={href} className={className}>{content}</a>;
-}
-
 function MetricSummary({
   items,
 }: {
@@ -338,12 +297,8 @@ export default function TrainerDashboard() {
   const [statusFilter, setStatusFilter] = useState('All statuses');
   const [workloadFilter, setWorkloadFilter] = useState<WorkloadFilter>('All workloads');
   const todaySessions = demoTrainerSessions.filter((session) => session.sessionDate === DEMO_TODAY);
-  const completedToday = todaySessions.filter((session) => session.status === 'Completed').length;
   const pendingReports = demoTrainerSessions.filter(
     (session) => session.status === 'Completed' && !session.reportSubmitted
-  ).length;
-  const pendingEvaluations = demoTrainerWorkItems.filter(
-    (item) => item.category === 'Assessment review' && item.status !== 'Completed'
   ).length;
   const activeTrainers = demoFaculty.filter((trainer) => trainer.status === 'Assigned').length;
   const activeBatches = demoBatches.filter((batch) => batch.status === 'Active');
@@ -351,9 +306,6 @@ export default function TrainerDashboard() {
     (student) => student.status === 'Active' || student.status === 'At risk'
   );
   const batchMetrics = demoBatches.map((batch) => ({ batch, ...getBatchMetrics(batch.id) }));
-  const batchesNeedingAttention = batchMetrics.filter(
-    ({ batch, health }) => batch.status === 'Active' && health !== 'On Track'
-  ).length;
   const averageAttendance = activeStudents.length
     ? Math.round(activeStudents.reduce((total, student) => total + student.attendance, 0) / activeStudents.length)
     : 0;
@@ -390,7 +342,12 @@ export default function TrainerDashboard() {
 
   return (
     <div className="-m-4 min-h-full space-y-6 bg-[#f8f7ff] p-4 sm:p-6 lg:-m-8 lg:p-8 dark:bg-slate-950">
-      <PageHeader title="Trainer Workspace" subtitle="Training delivery, batch health, learner outcomes and trainer workload." icon={BookOpen} actions={<><Link href="/departments" className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 transition hover:border-primary dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"><ArrowLeft className="h-4 w-4" /> Back</Link><Link href="/trainer/schedule" className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-3.5 py-2.5 text-xs font-semibold text-primary-foreground shadow-sm transition hover:bg-primary/90"><CalendarDays className="h-4 w-4" /> View schedule</Link></>} />
+      <PageHeader title="Trainer Department Overview" subtitle="Founder oversight of training delivery, batch health, learner outcomes and trainer workload." icon={BookOpen} actions={<><Link href="/departments" className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 transition hover:border-primary dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"><ArrowLeft className="h-4 w-4" /> Back</Link><Link href="/education/academic-setup" className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-3.5 py-2.5 text-xs font-semibold text-primary-foreground shadow-sm transition hover:bg-primary/90"><CalendarDays className="h-4 w-4" /> Live academic setup</Link></>} />
+
+      <aside role="note" className="flex flex-col gap-1 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950 sm:flex-row sm:items-center sm:justify-between">
+        <span><strong>Prototype overview:</strong> figures and records on this page come from the existing LMS demo fixtures.</span>
+        <span className="text-xs">Live academic records are managed separately.</span>
+      </aside>
 
       <DashboardTabs id="trainer-dashboard" ariaLabel="Trainer dashboard sections" tabs={dashboardTabs} value={activeDashboardTab} onChange={setActiveDashboardTab}>
       {activeDashboardTab === 'team' && <MetricSummary items={[{ label: 'Active trainers', value: activeTrainers, icon: Users, tone: 'violet' }, { label: 'Active batches', value: activeBatches.length, icon: BookOpen, tone: 'blue', onClick: () => setActiveDashboardTab('batches') }, { label: 'Learners', value: activeStudents.length, icon: GraduationCap, tone: 'emerald', onClick: () => setActiveDashboardTab('batches') }, { label: 'Today', value: todaySessions.length, icon: CalendarDays, tone: 'amber', onClick: () => setActiveDashboardTab('sessions') }, { label: 'Attendance', value: `${averageAttendance}%`, icon: CheckCircle2, tone: 'blue', onClick: () => setActiveDashboardTab('batches') }, { label: 'Pending reports', value: pendingReports, icon: ClipboardCheck, tone: 'rose', onClick: () => setActiveDashboardTab('sessions') }]} />}

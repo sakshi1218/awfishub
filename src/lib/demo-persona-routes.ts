@@ -18,6 +18,7 @@ export const DEMO_PERSONA_ROUTES: readonly string[] = [
   '/departments',
   '/documents',
   '/education',
+  '/fdp-sessions',
   '/leave',
   '/media',
   '/meetings',

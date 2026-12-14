@@ -2,7 +2,8 @@ import ModulePage from '@/components/ui/ModulePage';
 import ProgrammeCatalogue from '@/components/learning/ProgrammeCatalogue';
 import CounselorCRM from '@/components/counselor/CounselorCRM';
 import CounselorDashboard from '@/components/counselor/CounselorDashboard';
-import TrainerDashboard from '@/components/trainer/TrainerDashboard';
+import FounderTrainerDepartmentOverview from '@/components/trainer/FounderTrainerDepartmentOverview';
+import { redirect } from 'next/navigation';
 import { allCourses } from '@/lib/course-catalogue';
 import { getNavigationEntry } from '@/lib/navigation';
 
@@ -23,12 +24,12 @@ function humanize(value: string) {
 export default function CatchAllPage({ params }: CatchAllPageProps) {
   const pathname = `/${params.slug.join('/')}`;
 
+  if (pathname === '/trainer/dashboard') return <FounderTrainerDepartmentOverview />;
+
+  if (pathname.startsWith('/trainer/')) redirect('/trainer/workspace');
+
   if (pathname === '/learning/programmes' || pathname === '/learning/courses') {
     return <ProgrammeCatalogue pathname={pathname} />;
-  }
-
-  if (pathname === '/trainer/dashboard') {
-    return <TrainerDashboard />;
   }
 
   if (pathname === '/counselor/dashboard') {

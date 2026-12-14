@@ -1,6 +1,6 @@
 # Complete Founder navigation tree
 
-The actual rendering code defines **11 primary links in seven groups** for the standard real Founder. Brand and presentation controls are excluded. The group order and labels below follow the source. Group headings appear when expanded. There is no nested flyout in this sidebar. [Sidebar](../../src/components/layout/Sidebar.tsx) · [AppLayout](../../src/components/layout/AppLayout.tsx)
+The actual rendering code defines **12 primary links in seven groups** for the standard real Founder. Brand and presentation controls are excluded. The group order and labels below follow the source. Group headings appear when expanded. There is no nested flyout in this sidebar. [Sidebar](../../src/components/layout/Sidebar.tsx) · [AppLayout](../../src/components/layout/AppLayout.tsx)
 
 ~~~text
 Standard real Founder sidebar
@@ -25,12 +25,15 @@ Standard real Founder sidebar
    └─ Settings & Roles → /settings [Settings]
 ~~~
 
-The real mapping returns `founderDashboard=true` and `founderExperience=false`. Sidebar checks the latter for Task Management, FDP & STP and Placement Drives. My Tasks, My Attendance and My Leave are defined but excluded by the default section lists. The app context still projects `CHAIRPERSON` for the real Founder, so `/tasks` can pass its page presentation check and `/assets` takes the Company Asset Inventory branch even with the sidebar’s My Assets badge. Home marks all three dashboard aliases active. [Presentation](../../src/context/useDashboardPresentation.ts) · [Context](../../src/context/AppContext.tsx) · [Tasks](../../src/app/tasks/page.tsx) · [Assets](../../src/app/assets/page.tsx)
+Restored Programs & Opportunities order: FDP & STP -> /fdp-sessions, Placement Drives -> /placement-drives, then Events & Expos -> /events.
+
+The real mapping returns `founderDashboard=true` and `founderExperience=false`. The FDP & STP link now uses the verified founderDashboard mapping so the existing /fdp-sessions route is visible to the real Founder. Task Management and Placement Drives retain their founderExperience visibility. My Tasks, My Attendance and My Leave are defined but excluded by the default section lists. The app context still projects `CHAIRPERSON` for the real Founder, so `/tasks` can pass its page presentation check and `/assets` takes the Company Asset Inventory branch even with the sidebar’s My Assets badge. Home marks all three dashboard aliases active. [Presentation](../../src/context/useDashboardPresentation.ts) · [Context](../../src/context/AppContext.tsx) · [Tasks](../../src/app/tasks/page.tsx) · [Assets](../../src/app/assets/page.tsx)
 
 | Sidebar items | Destination and access evidence |
 |---|---|
 | Home | Concrete dispatcher and two aliases. Eligible active `FOUNDER` selects this dashboard. |
 | Education Overview | Concrete protected route, fixture vertical detail. Ordinary accounts have an additional persona boundary. |
+| FDP & STP | Existing Founder-facing `/fdp-sessions` page reuses `SalesView`, including FDP/STP tabs, search and expandable program details. |
 | Employees | Concrete page and persisted directory. `employees.view` plus scope for list, separate policies for detail and verification. |
 | Organization Chart / Department Dashboard | Concrete context-based operational views. Persisted hierarchy and department management have separate routes, handlers and policies. |
 | LMS Dashboard | Concrete branch of learning catch-all, fixture-driven. |

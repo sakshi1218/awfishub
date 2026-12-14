@@ -1,14 +1,17 @@
 'use client';
 
 import React, { useState } from 'react';
-import { GraduationCap, BookOpen, Users, Upload, Check, X, AlertCircle, Plus } from 'lucide-react';
+import Link from 'next/link';
+import { GraduationCap, Upload, Check, X, AlertCircle, Plus } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { useApp } from '@/context/AppContext';
 import { CourseCatalogItem } from '@/types';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { StatusBadge } from '@/components/shared/StatusBadge';
+import { useAuth } from '@/context/AuthContext';
 
 export default function EducationPage() {
+  const { identity } = useAuth();
   const {
     courses,
     batches,
@@ -97,6 +100,7 @@ export default function EducationPage() {
 
   return (
     <div className="space-y-6">
+      {identity?.eligible && identity.roles.includes('FOUNDER') && <Link href="/education/academic-setup" className="inline-flex rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100">Open live academic setup</Link>}
       <PageHeader
         title="Courses, Batches & Student Management"
         subtitle="Configurable catalog (Capsule, CDAC, C3RIHub, MindlyftAI), batch schedules, live attendance & bulk Excel import."

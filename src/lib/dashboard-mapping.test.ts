@@ -32,12 +32,29 @@ test('mapping: an eligible effective ADMIN role maps to the Administrator dashbo
   assert.equal(resolveVerifiedDashboard('signed-in', identity({ employee: { ...identity().employee, status: 'INACTIVE' }, roles: ['ADMIN'] })).kind, 'ineligible');
 });
 
+test('mapping: HR requires an effective HR role and employees.view capability', () => {
+  assert.deepEqual(resolveVerifiedDashboard('signed-in', identity({ roles: ['HR'], capabilities: { 'employees.view': ['ORG'] } })), { kind: 'mapped', dashboard: 'HR' });
+  assert.equal(resolveVerifiedDashboard('signed-in', identity({ roles: ['HR'] })).kind, 'unsupported');
+  assert.equal(resolveVerifiedDashboard('signed-in', identity({ capabilities: { 'employees.view': ['ORG'] } })).kind, 'unsupported');
+  assert.deepEqual(resolveVerifiedDashboard('signed-in', identity({ roles: ['HR', 'ADMIN'], capabilities: { 'employees.view': ['ORG'] } })), { kind: 'mapped', dashboard: 'ADMIN' });
+});
+
 test('mapping: Founder has deterministic priority over ADMIN and other supported roles', () => {
   assert.deepEqual(resolveVerifiedDashboard('signed-in', identity({ isFounder: true, roles: ['ADMIN', 'FOUNDER'] })), { kind: 'mapped', dashboard: 'FOUNDER' });
 });
 
+test('mapping: Employee is the lowest-priority workspace; Trainer workspace requires the dedicated role', () => {
+  assert.deepEqual(resolveVerifiedDashboard('signed-in', identity({ roles: ['EMPLOYEE'] })), { kind: 'mapped', dashboard: 'EMPLOYEE' });
+  assert.deepEqual(resolveVerifiedDashboard('signed-in', identity({ roles: ['EMPLOYEE', 'TRAINER'] })), { kind: 'mapped', dashboard: 'TRAINER' });
+  assert.deepEqual(resolveVerifiedDashboard('signed-in', identity({ roles: ['EMPLOYEE'], employee: { ...identity().employee, designation: 'Trainer' } })), { kind: 'mapped', dashboard: 'EMPLOYEE' });
+  assert.deepEqual(resolveVerifiedDashboard('signed-in', identity({ roles: ['EMPLOYEE', 'ADMIN'] })), { kind: 'mapped', dashboard: 'ADMIN' });
+  assert.deepEqual(resolveVerifiedDashboard('signed-in', identity({ roles: ['EMPLOYEE', 'HR'], capabilities: { 'employees.view': ['ORG'] } })), { kind: 'mapped', dashboard: 'HR' });
+  assert.deepEqual(resolveVerifiedDashboard('signed-in', identity({ roles: ['EMPLOYEE'], isFounder: true })), { kind: 'mapped', dashboard: 'FOUNDER' });
+  assert.equal(resolveVerifiedDashboard('signed-in', identity({ roles: ['EMPLOYEE'], eligible: false })).kind, 'ineligible');
+});
+
 test('mapping: unsupported backend roles stay explicitly unsupported (no privileged fallback)', () => {
-  for (const role of ['DIRECTOR', 'OPERATIONS_HEAD', 'HR', 'MANAGER', 'EMPLOYEE', 'SALES_DIRECTOR', 'SALES_EMPLOYEE', 'FINANCE', 'MEDIA', 'CHAIRPERSON', 'UNKNOWN_ROLE']) {
+  for (const role of ['DIRECTOR', 'OPERATIONS_HEAD', 'MANAGER', 'SALES_DIRECTOR', 'SALES_EMPLOYEE', 'FINANCE', 'MEDIA', 'CHAIRPERSON', 'UNKNOWN_ROLE']) {
     assert.deepEqual(resolveVerifiedDashboard('signed-in', identity({ roles: [role] })), { kind: 'unsupported', roles: [role] }, role);
   }
   assert.deepEqual(resolveVerifiedDashboard('signed-in', identity({ roles: [], bundles: ['ELEVATED_DIRECTOR'] })), { kind: 'unsupported', roles: [] });
@@ -52,7 +69,7 @@ test('mapping: ineligible, signed-out, unlinked, loading and unavailable never r
   assert.equal(resolveVerifiedDashboard('signed-in', null).kind, 'unavailable');
 });
 
-const ROOT = path.resolve(__dirname, '..', '..');
+const ROOT = process.env.AWFISHUB_TEST_ROOT ?? path.resolve(__dirname, '..', '..');
 const code = (rel: string) => readFileSync(path.join(ROOT, rel), 'utf8').replace(/^\s*\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
 
 test('guard: the mapping never reads demo state; demo mode requires a signed-in session', () => {
@@ -71,6 +88,44 @@ test('guard: the dashboard page has no default privileged dashboard', () => {
 
 test('guard: the home dispatcher uses the verified ADMIN mapping', () => {
   assert.match(code('src/app/page.tsx'), /dashboard === 'ADMIN'/);
+});
+
+test('guard: Employee login and direct workspace routing use verified identity and retain higher-role priority', () => {
+  assert.match(code('src/app/login/page.tsx'), /fetchSessionIdentity/);
+  assert.match(code('src/app/login/page.tsx'), /dashboard === 'EMPLOYEE'/);
+  const workspaceLayout = code('src/components/employee/EmployeeWorkspaceLayout.tsx');
+  assert.match(workspaceLayout, /resolveVerifiedDashboard/);
+  assert.match(workspaceLayout, /dashboard === 'EMPLOYEE'/);
+  assert.match(workspaceLayout, /employee\.status === 'ACTIVE'/);
+  const routeLayout = code('src/app/employee/workspace/layout.tsx');
+  assert.match(routeLayout, /EmployeeWorkspaceLayout/);
+  assert.match(code('src/app/page.tsx'), /dashboard === 'EMPLOYEE'[\s\S]*?EmployeeWorkspaceRedirect/);
+  assert.match(code('src/app/employee/workspace/page.tsx'), /EmployeeDashboardOverview/);
+  assert.match(code('src/app/employee/workspace/profile/page.tsx'), /MyProfilePage/);
+  const employeeDashboard = code('src/components/dashboard/EmployeeDashboardOverview.tsx');
+  assert.match(employeeDashboard, /employee\/workspace\/profile/);
+  assert.match(employeeDashboard, /employeeWorkspaceHref\(notification\.linkUrl\)/);
+  assert.doesNotMatch(employeeDashboard, /href="\/(?:attendance|leave|my-profile|my-reports|my-tasks|meetings|notifications)"/);
+});
+
+test('guard: Employee navigation stays inside the dedicated workspace and omits document access', () => {
+  const sidebar = code('src/components/layout/Sidebar.tsx');
+  assert.match(sidebar, /employeeWorkspace/);
+  const employeeNav = sidebar.slice(sidebar.indexOf('const verifiedEmployeeNavItems'), sidebar.indexOf('const hrNavItems'));
+  for (const section of ['workspace', 'profile', 'attendance', 'leave', 'reports', 'tasks', 'meetings', 'notifications']) {
+    assert.match(employeeNav, new RegExp(`/employee/workspace${section === 'workspace' ? "'" : `/${section}'`}`));
+  }
+  assert.doesNotMatch(employeeNav, /documents|\/hr|\/admin/);
+});
+
+test('guard: HR routing and direct workspace access require the verified HR role and employees.view', () => {
+  assert.match(code('src/app/page.tsx'), /dashboard === 'HR'[\s\S]*?return <HRWorkspaceEntry \/>/);
+  const dashboard = code('src/components/hr/HRDashboard.tsx');
+  assert.match(dashboard, /identity\.roles\.includes\('HR'\)/);
+  assert.match(dashboard, /identityHolds\(identity, 'employees\.view'\)/);
+  const sidebar = code('src/components/layout/Sidebar.tsx');
+  assert.match(sidebar, /hrWorkspace[\s\S]*?hrNavItems/);
+  assert.match(sidebar, /href: '\/employees'[\s\S]*?href: '\/attendance'[\s\S]*?href: '\/leave'/);
 });
 
 test('guard: /admin uses an identity-aware gate and keeps synthetic preview separate', () => {

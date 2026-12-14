@@ -138,7 +138,8 @@ test('guard: navbar reads the shared AuthContext identity without a duplicate /a
 
 test('guard: login redirects only after verified identity, and navbar clears UI state before redirecting', () => {
   const login = code('src/app/login/page.tsx');
-  assert.match(login, /identity\.kind === 'signed-in'[\s\S]*?router\.replace\(postLoginDestination\(window\.location\.search\)\)/);
+  assert.match(login, /identity\.kind === 'signed-in'[\s\S]*?router\.replace\(await verifiedPostLoginDestination\(window\.location\.search\)\)/);
+  assert.match(login, /fetchSessionIdentity\(\)/);
   assert.match(login, /logoutSession\(\)/);
 
   const navbar = code('src/components/layout/Navbar.tsx');

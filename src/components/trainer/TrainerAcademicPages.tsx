@@ -1,0 +1,106 @@
+'use client';
+
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
+
+type Course = { id: string; code: string; version: number; title: string };
+type Batch = { id: string; code: string; name: string; status: string; startsAt: string; endsAt: string; course: Course; _count: { enrollments: number; sessions: number } };
+type Student = { id: string; status: string; enrolledAt: string; student: { id: string; studentCode: string; fullName: string; status: string }; batch: { id: string; code: string; name: string; course: Course }; attendanceSummary: Record<string, number> };
+type Session = { id: string; title: string; startsAt: string; endsAt: string; deliveryMode: string; locationOrLink: string | null; status: string; batch: Batch; topic: { id: string; code: string; title: string } | null };
+type ApiList<T> = { items?: T[]; error?: string };
+const input = 'rounded-lg border border-border bg-background px-3 py-2 text-sm';
+
+async function getItems<T>(url: string): Promise<T[]> {
+  const response = await fetch(url, { credentials: 'same-origin', cache: 'no-store' });
+  const body = await response.json() as ApiList<T>;
+  if (!response.ok) throw new Error(body.error || 'Could not load academic data.');
+  return Array.isArray(body.items) ? body.items : [];
+}
+
+function PageFrame({ title, description, children }: { title: string; description: string; children: React.ReactNode }) {
+  return <section className="space-y-5"><header><h1 className="text-2xl font-bold tracking-tight">{title}</h1><p className="mt-1 text-sm text-muted-foreground">{description}</p></header>{children}</section>;
+}
+
+export function TrainerBatchesPage() {
+  const [items, setItems] = useState<Batch[]>([]); const [q, setQ] = useState(''); const [error, setError] = useState(''); const [loading, setLoading] = useState(true);
+  useEffect(() => { let active = true; getItems<Batch>(`/api/academic/batches?q=${encodeURIComponent(q)}`).then((rows) => { if (active) setItems(rows); }).catch((e: unknown) => { if (active) setError(e instanceof Error ? e.message : 'Could not load batches.'); }).finally(() => { if (active) setLoading(false); }); return () => { active = false; }; }, [q]);
+  return <PageFrame title="My Batches" description="Batches explicitly assigned to your verified Trainer identity.">
+    <input aria-label="Search batches" className={input} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search batches or courses" />
+    {error && <p role="alert" className="text-sm text-destructive">{error}</p>}{loading && <p role="status" className="text-sm text-muted-foreground">Loading assigned batches…</p>}
+    <div className="grid gap-3 md:grid-cols-2">{items.map((batch) => <article key={batch.id} className="rounded-xl border border-border bg-card p-5">
+      <div className="flex items-start justify-between gap-4"><div><p className="text-xs font-medium text-primary">{batch.code} · {batch.status}</p><h2 className="mt-1 font-semibold"><Link href={`/trainer/workspace/batches/${batch.id}`} className="hover:text-primary">{batch.name}</Link></h2><p className="mt-1 text-sm text-muted-foreground">{batch.course.title} · v{batch.course.version}</p></div><Link className="text-sm font-medium text-primary hover:underline" href={`/trainer/workspace/schedule?batchId=${batch.id}`}>Schedule session</Link></div>
+      <div className="mt-4 grid grid-cols-3 gap-2 text-xs text-muted-foreground"><span>{new Date(batch.startsAt).toLocaleDateString()} – {new Date(batch.endsAt).toLocaleDateString()}</span><span>{batch._count.enrollments} students</span><span>{batch._count.sessions} sessions</span></div>
+    </article>)}</div>{!loading && !error && items.length === 0 && <p className="rounded-xl border border-dashed p-6 text-sm text-muted-foreground">No assigned batches are available.</p>}
+  </PageFrame>;
+}
+
+export function TrainerBatchDetailPage({ batchId }: { batchId: string }) {
+  const [item, setItem] = useState<{ id: string; code: string; name: string; status: string; startsAt: string; endsAt: string; course: Course & { provider: string; programme: string; modules: { id: string; code: string; title: string; topics: { id: string; code: string; title: string }[] }[] }; enrollments: { id: string; status: string; student: { studentCode: string; fullName: string; status: string } }[]; sessions: { id: string; title: string; startsAt: string; status: string; topic: { title: string } | null }[] } | null>(null);
+  const [error, setError] = useState('');
+  useEffect(() => { let active = true; void fetch(`/api/academic/batches/${encodeURIComponent(batchId)}`, { cache: 'no-store' }).then(async (r) => { const body = await r.json(); if (!r.ok) throw new Error(body.error ?? 'Could not load batch.'); return body.item; }).then((row) => { if (active) setItem(row); }).catch((e: unknown) => { if (active) setError(e instanceof Error ? e.message : 'Could not load batch.'); }); return () => { active = false; }; }, [batchId]);
+  if (error) return <p role="alert" className="rounded-xl border border-border p-5 text-sm text-destructive">{error}</p>;
+  if (!item) return <p role="status" className="text-sm text-muted-foreground">Loading authorized batch details…</p>;
+  return <PageFrame title={item.name} description={`${item.code} · ${item.status} · ${item.course.title} v${item.course.version}`}>
+    <p className="text-sm text-muted-foreground">{item.course.provider} · {item.course.programme} · {new Date(item.startsAt).toLocaleDateString()} – {new Date(item.endsAt).toLocaleDateString()}</p>
+    <div className="flex gap-3"><Link href={`/trainer/workspace/schedule?batchId=${item.id}`} className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">Schedule session</Link><Link href={`/trainer/workspace/student-attendance?batchId=${item.id}`} className="rounded-lg border border-border px-4 py-2 text-sm font-semibold">Student attendance</Link></div>
+    <section className="rounded-xl border border-border bg-card p-5"><h2 className="font-semibold">Curriculum</h2>{item.course.modules.map((module) => <div key={module.id} className="mt-3 border-t border-border pt-3"><p className="font-medium">{module.code} · {module.title}</p><ul className="mt-1 flex flex-wrap gap-2 text-xs text-muted-foreground">{module.topics.map((topic) => <li key={topic.id}>{topic.code} · {topic.title}</li>)}</ul></div>)}</section>
+    <section className="rounded-xl border border-border bg-card p-5"><h2 className="font-semibold">Students ({item.enrollments.length})</h2><ul className="mt-2 divide-y divide-border">{item.enrollments.map((row) => <li key={row.id} className="py-2 text-sm">{row.student.fullName}<span className="ml-2 text-xs text-muted-foreground">{row.student.studentCode} · {row.status}</span></li>)}</ul></section>
+    <section className="rounded-xl border border-border bg-card p-5"><h2 className="font-semibold">Training sessions</h2>{item.sessions.map((session) => <p key={session.id} className="border-t border-border py-2 text-sm">{session.title}{session.topic ? ` · ${session.topic.title}` : ''} · {new Date(session.startsAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} · {session.status}</p>)}</section>
+  </PageFrame>;
+}
+
+export function TrainerStudentsPage() {
+  const [items, setItems] = useState<Student[]>([]); const [batches, setBatches] = useState<Batch[]>([]); const [batchId, setBatchId] = useState(''); const [q, setQ] = useState(''); const [error, setError] = useState('');
+  useEffect(() => { void getItems<Batch>('/api/academic/batches').then(setBatches).catch((e: unknown) => setError(e instanceof Error ? e.message : 'Could not load batches.')); }, []);
+  useEffect(() => { let active = true; const params = new URLSearchParams(); if (batchId) params.set('batchId', batchId); if (q) params.set('q', q); void getItems<Student>(`/api/academic/students?${params}`).then((rows) => { if (active) setItems(rows); }).catch((e: unknown) => { if (active) setError(e instanceof Error ? e.message : 'Could not load students.'); }); return () => { active = false; }; }, [batchId, q]);
+  return <PageFrame title="Students" description="Assigned students with limited academic details and recorded attendance summaries.">
+    <div className="flex flex-wrap gap-2"><input aria-label="Search students" className={input} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name or student code" /><select aria-label="Filter by batch" className={input} value={batchId} onChange={(e) => setBatchId(e.target.value)}><option value="">All assigned batches</option>{batches.map((b) => <option key={b.id} value={b.id}>{b.code} · {b.name}</option>)}</select></div>
+    {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+    <div className="overflow-x-auto rounded-xl border border-border"><table className="w-full text-left text-sm"><thead className="bg-muted/50 text-xs text-muted-foreground"><tr><th className="p-3">Student</th><th className="p-3">Course</th><th className="p-3">Batch</th><th className="p-3">Enrollment</th><th className="p-3">Recorded attendance</th></tr></thead><tbody>{items.map((row) => <tr key={row.id} className="border-t border-border"><td className="p-3"><span className="font-medium">{row.student.fullName}</span><span className="block text-xs text-muted-foreground">{row.student.studentCode}</span></td><td className="p-3">{row.batch.course.title}</td><td className="p-3">{row.batch.code}</td><td className="p-3">{row.status}</td><td className="p-3">{Object.entries(row.attendanceSummary).map(([key, value]) => `${key}: ${value}`).join(' · ') || 'No marks recorded'}</td></tr>)}</tbody></table></div>
+    {!items.length && <p className="text-sm text-muted-foreground">No assigned students match this filter.</p>}
+  </PageFrame>;
+}
+
+export function TrainerSchedulePage() {
+  const [items, setItems] = useState<Session[]>([]); const [batches, setBatches] = useState<Batch[]>([]); const [topics, setTopics] = useState<{ id: string; code: string; title: string }[]>([]);
+  const [batchId, setBatchId] = useState(''); const [topicId, setTopicId] = useState(''); const [title, setTitle] = useState(''); const [date, setDate] = useState(''); const [start, setStart] = useState(''); const [end, setEnd] = useState(''); const [mode, setMode] = useState('IN_PERSON'); const [location, setLocation] = useState(''); const [q, setQ] = useState(''); const [filterBatch, setFilterBatch] = useState(''); const [dateFrom, setDateFrom] = useState(''); const [dateTo, setDateTo] = useState(''); const [error, setError] = useState(''); const [notice, setNotice] = useState('');
+  const refresh = useCallback(() => getItems<Session>('/api/academic/sessions').then(setItems), []);
+  useEffect(() => { void getItems<Batch>('/api/academic/batches').then((rows) => { setBatches(rows); const hinted = new URLSearchParams(window.location.search).get('batchId'); if (hinted && rows.some((b) => b.id === hinted)) setBatchId(hinted); }).catch((e: unknown) => setError(e instanceof Error ? e.message : 'Could not load batches.')); void refresh().catch((e: unknown) => setError(e instanceof Error ? e.message : 'Could not load schedule.')); }, [refresh]);
+  const chosen = batches.find((b) => b.id === batchId);
+  useEffect(() => { if (!chosen) { setTopics([]); return; } let active = true; void fetch('/api/academic/courses', { cache: 'no-store' }).then((r) => r.json()).then((body: { items?: { id: string; modules?: { topics?: { id: string; code: string; title: string }[] }[] }[] }) => { if (!active) return; const course = body.items?.find((item) => item.id === chosen.course.id); setTopics((course?.modules ?? []).flatMap((m) => m.topics ?? [])); }).catch(() => { if (active) setTopics([]); }); return () => { active = false; }; }, [chosen]);
+  const filtered = useMemo(() => items.filter((session) => {
+    const localDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(session.startsAt));
+    return (!filterBatch || session.batch.id === filterBatch) && (!dateFrom || localDay >= dateFrom) && (!dateTo || localDay <= dateTo)
+      && `${session.title} ${session.batch.code} ${session.batch.name} ${session.batch.course.title}`.toLowerCase().includes(q.toLowerCase());
+  }), [items, q, filterBatch, dateFrom, dateTo]);
+  async function schedule(event: React.FormEvent) { event.preventDefault(); setError(''); setNotice(''); try { const startsAt = new Date(`${date}T${start}:00+05:30`).toISOString(); const endsAt = new Date(`${date}T${end}:00+05:30`).toISOString(); const response = await fetch('/api/academic/sessions', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ batchId, ...(topicId ? { topicId } : {}), title, startsAt, endsAt, deliveryMode: mode, ...(location ? { locationOrLink: location } : {}) }) }); const body = await response.json(); if (!response.ok) throw new Error(body.error ?? 'Could not schedule session.'); setNotice('Session scheduled.'); setTitle(''); setTopicId(''); await refresh(); } catch (e) { setError(e instanceof Error ? e.message : 'Could not schedule session.'); } }
+  return <PageFrame title="Training Schedule" description="Today's, upcoming and previous sessions for your assigned batches.">
+    <form onSubmit={(e) => void schedule(e)} className="grid gap-3 rounded-xl border border-border bg-card p-4 md:grid-cols-4"><h2 className="md:col-span-4 text-sm font-semibold">Schedule a session</h2>
+      <select required aria-label="Assigned batch" className={input} value={batchId} onChange={(e) => setBatchId(e.target.value)}><option value="">Choose assigned batch</option>{batches.map((b) => <option key={b.id} value={b.id}>{b.code} · {b.course.title}</option>)}</select>
+      <select aria-label="Course topic" className={input} value={topicId} onChange={(e) => setTopicId(e.target.value)}><option value="">No topic</option>{topics.map((t) => <option key={t.id} value={t.id}>{t.code} · {t.title}</option>)}</select>
+      <input required aria-label="Session title" className={input} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Session title" /><input required aria-label="Session date" className={input} type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+      <input required aria-label="Start time" className={input} type="time" value={start} onChange={(e) => setStart(e.target.value)} /><input required aria-label="End time" className={input} type="time" value={end} onChange={(e) => setEnd(e.target.value)} />
+      <select aria-label="Delivery mode" className={input} value={mode} onChange={(e) => setMode(e.target.value)}><option value="IN_PERSON">In person</option><option value="ONLINE">Online</option><option value="HYBRID">Hybrid</option></select><input aria-label="Location or secure meeting link" className={input} value={location} onChange={(e) => setLocation(e.target.value)} placeholder="Location or HTTPS meeting link" />
+      <button className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50" disabled={!batchId}>Schedule session</button>
+    </form>
+    {notice && <p role="status" className="text-sm text-primary">{notice}</p>}{error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+    <div className="flex flex-wrap gap-2"><input aria-label="Filter schedule" className={input} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter by title" /><select aria-label="Filter schedule by batch" className={input} value={filterBatch} onChange={(e) => setFilterBatch(e.target.value)}><option value="">All assigned batches</option>{batches.map((b) => <option key={b.id} value={b.id}>{b.code}</option>)}</select><input aria-label="Schedule from date" className={input} type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} /><input aria-label="Schedule to date" className={input} type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} /></div>
+    <div className="space-y-2">{filtered.map((session) => <article key={session.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-4"><div><p className="font-medium">{session.title}</p><p className="text-sm text-muted-foreground">{session.batch.course.title} · {session.batch.code}{session.topic ? ` · ${session.topic.title}` : ''}</p><p className="text-xs text-muted-foreground">{new Date(session.startsAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} – {new Date(session.endsAt).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' })} · {session.deliveryMode}{session.locationOrLink ? ` · ${session.locationOrLink}` : ''}</p></div><span className="text-xs text-muted-foreground">{session.status}</span></article>)}</div>
+    {!filtered.length && <p className="text-sm text-muted-foreground">No scheduled sessions found.</p>}
+  </PageFrame>;
+}
+
+type RosterRow = { id: string; student: { studentCode: string; fullName: string }; mark: { id: string; status: string } | null };
+export function TrainerStudentAttendancePage() {
+  const [sessions, setSessions] = useState<Session[]>([]); const [sessionId, setSessionId] = useState(''); const [roster, setRoster] = useState<RosterRow[]>([]); const [marks, setMarks] = useState<Record<string, string>>({}); const [error, setError] = useState(''); const [notice, setNotice] = useState('');
+  useEffect(() => { void getItems<Session>('/api/academic/sessions').then((rows) => { setSessions(rows); const hinted = new URLSearchParams(window.location.search).get('batchId'); const first = rows.find((row) => row.batch.id === hinted); if (first) setSessionId(first.id); }).catch((e: unknown) => setError(e instanceof Error ? e.message : 'Could not load sessions.')); }, []);
+  useEffect(() => { if (!sessionId) { setRoster([]); return; } let active = true; void fetch(`/api/academic/attendance?sessionId=${encodeURIComponent(sessionId)}`, { cache: 'no-store' }).then(async (r) => { const body = await r.json(); if (!r.ok) throw new Error(body.error ?? 'Could not load roster.'); return body as { items?: RosterRow[] }; }).then((body) => { if (active) { setRoster(body.items ?? []); setMarks({}); } }).catch((e: unknown) => { if (active) setError(e instanceof Error ? e.message : 'Could not load roster.'); }); return () => { active = false; }; }, [sessionId]);
+  async function submit() { setError(''); setNotice(''); const records = roster.filter((row) => !row.mark && marks[row.id]).map((row) => ({ enrollmentId: row.id, status: marks[row.id] })); if (!records.length) { setError('Choose a status for at least one unmarked student.'); return; } try { const response = await fetch('/api/academic/attendance', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sessionId, records }) }); const body = await response.json(); if (!response.ok) throw new Error(body.error ?? 'Attendance could not be saved.'); setNotice('Initial attendance recorded.'); const refresh = await fetch(`/api/academic/attendance?sessionId=${encodeURIComponent(sessionId)}`, { cache: 'no-store' }); const updated = await refresh.json(); setRoster(updated.items ?? []); setMarks({}); } catch (e) { setError(e instanceof Error ? e.message : 'Attendance could not be saved.'); } }
+  return <PageFrame title="Student Attendance" description="Record initial marks for the enrolled roster. Previously recorded marks are locked; ask the Founder for a correction.">
+    <select aria-label="Training session" className={input} value={sessionId} onChange={(e) => setSessionId(e.target.value)}><option value="">Choose a session</option>{sessions.map((s) => <option key={s.id} value={s.id}>{s.batch.code} · {s.title} · {new Date(s.startsAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}</option>)}</select>
+    {error && <p role="alert" className="text-sm text-destructive">{error}</p>}{notice && <p role="status" className="text-sm text-primary">{notice}</p>}
+    <div className="space-y-2">{roster.map((row) => <div key={row.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-card p-3"><div><span className="font-medium">{row.student.fullName}</span><span className="ml-2 text-xs text-muted-foreground">{row.student.studentCode}</span></div>{row.mark ? <span className="text-sm">Recorded: {row.mark.status}</span> : <select aria-label={`Attendance for ${row.student.studentCode}`} className={input} value={marks[row.id] ?? ''} onChange={(e) => setMarks((old) => ({ ...old, [row.id]: e.target.value }))}><option value="">Unmarked</option><option value="PRESENT">Present</option><option value="ABSENT">Absent</option><option value="LATE">Late</option><option value="EXCUSED">Excused</option></select>}</div>)}</div>
+    {roster.some((row) => !row.mark) && <button type="button" onClick={() => void submit()} className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">Save initial attendance</button>}
+    {sessionId && !roster.length && <p className="text-sm text-muted-foreground">No enrolled students in this session&apos;s batch.</p>}
+  </PageFrame>;
+}

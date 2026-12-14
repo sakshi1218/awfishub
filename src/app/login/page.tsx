@@ -2,8 +2,9 @@
 
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { logoutSession } from '@/lib/session-identity-client';
+import { fetchSessionIdentity, logoutSession } from '@/lib/session-identity-client';
 import { postLoginDestination } from '@/lib/return-path';
+import { resolveVerifiedDashboard } from '@/lib/dashboard-mapping';
 
 // Minimal Supabase sign-in page (Milestone 5). It does not change the app's demo identity
 // (AppContext); it only signs in to Supabase and shows what GET /api/auth/me returns.
@@ -22,6 +23,18 @@ const postJson = (url: string, body?: unknown) =>
     headers: { 'Content-Type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
+
+async function verifiedPostLoginDestination(search: string): Promise<string> {
+  const destination = postLoginDestination(search);
+  const session = await fetchSessionIdentity();
+  const resolution = resolveVerifiedDashboard(session.kind, session.kind === 'signed-in' ? session.identity : null);
+  if (resolution.kind === 'mapped' && resolution.dashboard === 'EMPLOYEE') {
+    return destination === '/employee/workspace' || destination.startsWith('/employee/workspace/')
+      ? destination
+      : '/employee/workspace';
+  }
+  return destination;
+}
 
 export default function LoginPage() {
   const router = useRouter();
@@ -61,10 +74,10 @@ export default function LoginPage() {
 
   useEffect(() => {
     let active = true;
-    void refreshMe().then((identity) => {
+    void refreshMe().then(async (identity) => {
       // Existing sessions go straight to the protected dashboard. `/` is intentionally the public login entry.
       if (active && identity.kind === 'signed-in' && new URLSearchParams(window.location.search).get('logout') !== 'failed') {
-        router.replace(postLoginDestination(window.location.search));
+        router.replace(await verifiedPostLoginDestination(window.location.search));
       }
     });
     return () => { active = false; };
@@ -80,7 +93,7 @@ export default function LoginPage() {
       if (response.ok) {
         setPassword('');
         const identity = await refreshMe();
-        if (identity.kind === 'signed-in') router.replace(postLoginDestination(window.location.search));
+        if (identity.kind === 'signed-in') router.replace(await verifiedPostLoginDestination(window.location.search));
       } else {
         setMessage(data.error ?? 'Sign-in failed.');
       }

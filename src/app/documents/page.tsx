@@ -1,155 +1,84 @@
 'use client';
 
-import React, { useState } from 'react';
-import { FileText, Search, Upload, Eye, X, Lock } from 'lucide-react';
-import { useApp } from '@/context/AppContext';
-import { DocumentRecord } from '@/types';
+import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
+import { AlertCircle, Download, Eye, FileText, RefreshCw, Upload } from 'lucide-react';
 import { PageHeader } from '@/components/shared/PageHeader';
-import { StatusBadge } from '@/components/shared/StatusBadge';
-import {
-  canEmployeeUploadDocumentCategory,
-  canEmployeeViewDocument,
-  EMPLOYEE_DOCUMENT_UPLOAD_CATEGORIES,
-} from '@/lib/employeeAccess';
+import { useAuth } from '@/context/AuthContext';
+import { identityHolds } from '@/lib/session-identity-client';
+import { DOCUMENT_CATEGORIES, DOCUMENT_MAX_BYTES } from '@/lib/hr-document-shared';
+
+type OwnDocument = { id: string; name: string; category: string; mimeType: string; fileSize: number; uploadedAt: string; verificationStatus: string; reviewReason: string | null };
+async function errorMessage(response: Response) {
+  try { return (await response.json() as { error?: string }).error || `Request failed (${response.status}).`; }
+  catch { return `Request failed (${response.status}).`; }
+}
 
 export default function DocumentsPage() {
-  const { documents, addDocument, currentEmployee, isChairperson } = useApp();
-  const [search, setSearch] = useState('');
-  const [catFilter, setCatFilter] = useState('ALL');
-  const [previewDoc, setPreviewDoc] = useState<DocumentRecord | null>(null);
-  const [showUpload, setShowUpload] = useState(false);
-  const [uploadName, setUploadName] = useState('');
-  const [uploadCat, setUploadCat] = useState<DocumentRecord['category']>('Course documents');
-  const [uploadError, setUploadError] = useState<string | null>(null);
-  const isStaff = currentEmployee.role === 'STAFF';
+  const { status, identity } = useAuth();
+  const [documents, setDocuments] = useState<OwnDocument[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [name, setName] = useState('');
+  const [category, setCategory] = useState<(typeof DOCUMENT_CATEGORIES)[number]>('OTHER');
+  const [file, setFile] = useState<File | null>(null);
+  const canReadOwn = false;
+  const canUploadOwn = identityHolds(identity, 'documents.upload_own');
+  const orgDocumentManager = identity?.roles.includes('HR') === true || identity?.isFounder === true;
 
-  const visibleDocs = documents.filter((d) => {
-    if (isStaff && !canEmployeeViewDocument(currentEmployee, d)) return false;
-    if (d.classification === 'Chairperson Confidential' && !isChairperson) return false;
-    const matchSearch = d.name.toLowerCase().includes(search.toLowerCase()) || d.owner.toLowerCase().includes(search.toLowerCase());
-    const matchCat = catFilter === 'ALL' || d.category === catFilter;
-    return matchSearch && matchCat;
-  });
+  const refresh = useCallback(async () => {
+    setLoading(true); setError(null);
+    try {
+      const response = await fetch('/api/documents?page=1&pageSize=100', { credentials: 'same-origin', cache: 'no-store' });
+      if (!response.ok) throw new Error(await errorMessage(response));
+      const body = await response.json() as { items: OwnDocument[] };
+      setDocuments(body.items);
+    } catch (e) { setError(e instanceof Error ? e.message : 'Documents could not be loaded.'); }
+    finally { setLoading(false); }
+  }, []);
 
-  const handleUpload = (e: React.FormEvent) => {
-    e.preventDefault();
-    setUploadError(null);
-    if (isStaff && !canEmployeeUploadDocumentCategory(uploadCat)) {
-      setUploadError('Staff uploads are limited to employee and course documents.');
-      return;
-    }
-    addDocument({
-      name: uploadName || 'New_Mock_Document.pdf',
-      category: uploadCat,
-      owner: currentEmployee.name,
-      relatedModule: 'Document Center',
-      uploadDate: '2026-11-25',
-      classification: 'Department Only',
-      version: 'v1.0',
-      fileType: 'PDF',
-    });
-    setShowUpload(false);
-    setUploadName('');
+  useEffect(() => {
+    if (status === 'signed-in' && canReadOwn) void refresh();
+    else if (status !== 'loading') setLoading(false);
+  }, [status, canReadOwn, refresh]);
+
+  const upload = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault(); setError(null); setNotice(null);
+    if (!identity?.employee.id || !file) { setError('Choose a document to upload.'); return; }
+    if (file.size > DOCUMENT_MAX_BYTES) { setError('File size must be 10 MB or less.'); return; }
+    setBusy(true);
+    try {
+      const form = new FormData(); form.set('employeeId', identity.employee.id); form.set('name', name); form.set('category', category); form.set('file', file);
+      const response = await fetch('/api/documents', { method: 'POST', credentials: 'same-origin', body: form });
+      if (!response.ok) throw new Error(await errorMessage(response));
+      setNotice('Your document was uploaded and is pending verification.'); setName(''); setFile(null); await refresh();
+    } catch (e) { setError(e instanceof Error ? e.message : 'Document upload failed.'); }
+    finally { setBusy(false); }
   };
 
-  return (
-    <div className="space-y-6">
-      <PageHeader
-        title={isStaff ? 'My Documents' : 'Centralized Document Management'}
-        subtitle={isStaff ? 'View documents available to your employee profile and upload permitted references.' : 'Mock document repository with version history, access classifications, and preview drawer.'}
-        icon={FileText}
-        actions={
-          <button onClick={() => { setUploadError(null); setShowUpload(true); }} className="px-3.5 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold flex items-center gap-1.5">
-            <Upload className="w-4 h-4" /> {isStaff ? 'Upload permitted document' : 'Upload Mock File'}
-          </button>
-        }
-      />
+  const access = async (doc: OwnDocument, download: boolean) => {
+    setBusy(true); setError(null);
+    try {
+      const response = await fetch(`/api/documents/${encodeURIComponent(doc.id)}/access${download ? '?download=1' : ''}`, { credentials: 'same-origin', cache: 'no-store' });
+      if (!response.ok) throw new Error(await errorMessage(response));
+      const result = await response.json() as { url?: string };
+      if (!result.url) throw new Error('A secure document link was not returned.');
+      const link = document.createElement('a'); link.href = result.url; link.target = '_blank'; link.rel = 'noopener noreferrer'; link.click();
+    } catch (e) { setError(e instanceof Error ? e.message : 'Document could not be opened.'); }
+    finally { setBusy(false); }
+  };
 
-      <div className="flex flex-wrap gap-3">
-        <div className="relative flex-1 min-w-[220px]">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
-          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search documents..." className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 outline-none" />
-        </div>
-        <select value={catFilter} onChange={(e) => setCatFilter(e.target.value)} className="px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
-          <option value="ALL">All Categories</option>
-          {(isStaff
-            ? EMPLOYEE_DOCUMENT_UPLOAD_CATEGORIES
-            : ['Employee documents', 'College agreements', 'MoUs', 'Event documents', 'Campaign documents', 'GST files', 'Expense receipts', 'Asset records', 'Course documents'] as const
-          ).map((c) => (
-            <option key={c} value={c}>{c}</option>
-          ))}
-        </select>
-      </div>
+  if (status === 'loading') return <main className="p-8"><p role="status">Verifying document access…</p></main>;
+  if (orgDocumentManager) return <main className="space-y-6"><PageHeader title="My Documents" subtitle="Founder and HR document oversight is available in the HR workspace." icon={FileText} /><Link className="inline-flex rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground" href="/hr/workspace/documents">Open employee document directory</Link></main>;
+  return <main role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-900">Employee self-service document viewing is not available yet. Contact HR for access to your documents.</main>;
 
-      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-x-auto shadow-sm">
-        <table className="w-full text-left text-xs">
-          <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-[10px] font-bold uppercase text-slate-500">
-            <tr>
-              <th className="py-3 px-4">Document Name</th>
-              <th className="py-3 px-4">Category</th>
-              <th className="py-3 px-4">Owner</th>
-              <th className="py-3 px-4">Classification</th>
-              <th className="py-3 px-4">Version</th>
-              <th className="py-3 px-4 text-right">Preview</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-            {visibleDocs.map((doc) => (
-              <tr key={doc.id}>
-                <td className="py-3 px-4 font-bold text-slate-900 dark:text-white">{doc.name}</td>
-                <td className="py-3 px-4">{doc.category}</td>
-                <td className="py-3 px-4 text-slate-500">{doc.owner} • {doc.uploadDate}</td>
-                <td className="py-3 px-4">
-                  <StatusBadge label={doc.classification} variant={doc.classification.includes('Confidential') || doc.classification === 'Private' ? 'warning' : 'info'} />
-                </td>
-                <td className="py-3 px-4 font-mono">{doc.version}</td>
-                <td className="py-3 px-4 text-right">
-                  <button onClick={() => setPreviewDoc(doc)} className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 font-bold inline-flex items-center gap-1">
-                    <Eye className="w-3.5 h-3.5" /> Preview
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
-      {previewDoc && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-3 text-xs relative">
-            <button onClick={() => setPreviewDoc(null)} className="absolute top-4 right-4 text-slate-400"><X className="w-5 h-5" /></button>
-            <h3 className="text-base font-bold text-slate-900 dark:text-white">{previewDoc.name}</h3>
-            <p className="text-slate-500">Module: {previewDoc.relatedModule} • Version: {previewDoc.version}</p>
-            <div className="p-6 rounded-xl bg-slate-100 dark:bg-slate-800 text-center space-y-1">
-              <Lock className="w-6 h-6 mx-auto text-blue-600" />
-              <p className="font-bold">Local Mock Document Preview</p>
-              <p className="text-[11px] text-slate-500">No cloud storage connected. Classification: {previewDoc.classification}</p>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {showUpload && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl">
-            <h3 className="text-base font-bold text-slate-900 dark:text-white">{isStaff ? 'Add permitted document reference' : 'Add Mock Document Reference'}</h3>
-            <form onSubmit={handleUpload} className="mt-4 space-y-3 text-xs">
-              <input required placeholder="File Name (e.g. MoU_Draft.pdf)" value={uploadName} onChange={(e) => setUploadName(e.target.value)} className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
-              <select value={uploadCat} onChange={(e) => setUploadCat(e.target.value as DocumentRecord['category'])} className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
-                {(isStaff
-                  ? EMPLOYEE_DOCUMENT_UPLOAD_CATEGORIES
-                  : ['Course documents', 'MoUs', 'Event documents', 'Campaign documents'] as const
-                ).map((category) => <option key={category} value={category}>{category}</option>)}
-              </select>
-              {uploadError && <p role="alert" className="text-xs text-rose-700 dark:text-rose-300">{uploadError}</p>}
-              <div className="flex justify-end gap-2 pt-2">
-                <button type="button" onClick={() => setShowUpload(false)} className="px-3 py-1.5 text-slate-500">Cancel</button>
-                <button type="submit" className="px-4 py-1.5 rounded-lg bg-blue-600 text-white font-bold">Save Reference</button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-    </div>
-  );
+  return <main className="space-y-6">
+    <PageHeader title="My Documents" subtitle="View and upload documents associated with your employee profile." icon={FileText} actions={<button type="button" onClick={() => void refresh()} disabled={loading} className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm"><RefreshCw className="h-4 w-4" />Refresh</button>} />
+    {error && <div role="alert" className="flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800"><AlertCircle className="h-4 w-4" />{error}</div>}
+    {notice && <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p>}
+    {canUploadOwn && <section className="rounded-xl border border-border bg-card p-5"><h2 className="mb-2 font-semibold">Upload a document</h2><p className="mb-4 text-xs text-muted-foreground">Demo testing must use synthetic documents only. Do not upload real identity or financial documents. Supported: PDF, JPEG, PNG, or plain text; 10 MB maximum.</p><form onSubmit={upload} className="grid gap-3 lg:grid-cols-4"><label className="space-y-1 text-xs"><span>Document name</span><input value={name} onChange={(e) => setName(e.target.value)} maxLength={200} required className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm" /></label><label className="space-y-1 text-xs"><span>Category</span><select value={category} onChange={(e) => setCategory(e.target.value as (typeof DOCUMENT_CATEGORIES)[number])} className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm">{DOCUMENT_CATEGORIES.map((item) => <option key={item} value={item}>{item}</option>)}</select></label><label className="space-y-1 text-xs"><span>File</span><input type="file" accept="application/pdf,image/jpeg,image/png,text/plain" onChange={(e) => setFile(e.target.files?.[0] ?? null)} required className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs" /></label><button type="submit" disabled={busy || !file} className="self-end inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50"><Upload className="h-4 w-4" />{busy ? 'Uploading…' : 'Upload securely'}</button></form></section>}
+    <section className="overflow-hidden rounded-xl border border-border bg-card"><div className="border-b border-border px-5 py-4"><h2 className="font-semibold">Your documents</h2></div>{loading ? <p role="status" className="p-8 text-center text-sm text-muted-foreground">Loading documents…</p> : documents.length === 0 ? <p className="p-8 text-center text-sm text-muted-foreground">No documents have been uploaded for your profile.</p> : <div className="divide-y divide-border">{documents.map((doc) => <article key={doc.id} className="flex flex-wrap items-center justify-between gap-3 p-4"><div><p className="font-medium">{doc.name}</p><p className="mt-1 text-xs text-muted-foreground">{doc.category} · {doc.verificationStatus} · {new Date(doc.uploadedAt).toLocaleDateString()}</p>{doc.reviewReason && <p className="mt-1 text-xs text-muted-foreground">Review note: {doc.reviewReason}</p>}</div><div className="flex gap-2"><button type="button" disabled={busy} onClick={() => void access(doc, false)} className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-2 text-xs"><Eye className="h-4 w-4" />Preview</button><button type="button" disabled={busy} onClick={() => void access(doc, true)} className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-2 text-xs"><Download className="h-4 w-4" />Download</button></div></article>)}</div>}</section>
+  </main>;
 }

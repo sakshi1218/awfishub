@@ -1,8 +1,9 @@
 // Phase 8.3 G5: demo identities and the database environment marker (application side).
 //
 // A demo identity carries the employee code prefix DEMO- and/or an @awfishub.test email, except the exact
-// ML-F01 + founder@awfishub.test identity. Other test-domain identities require both markers together. A demo identity is
-// usable only when the DATABASE says it is a development environment (public.awfishub_is_development(), backed
+// ML-F01 + founder@awfishub.test identity. DEMO-* remains authoritative after a Founder corrects its email; a
+// test-domain email without a DEMO-* code is never usable. A demo identity is usable only when the DATABASE says
+// it is a development environment (public.awfishub_is_development(), backed
 // by the owner-written DeploymentEnvironment marker). NODE_ENV and environment variables are never consulted.
 // Every failure (missing function before the G5 migration, a query error, an odd value) means "not development".
 
@@ -33,12 +34,12 @@ export const isDemoIdentity = (e: DemoIdentityFields | null | undefined): boolea
 };
 
 /**
- * May this identity act? Non-demo identities: always (this guard never restricts them). Demo identities: only when
- * both markers are present AND the database reported development (exactly `true`).
+ * May this identity act? Non-demo identities: always. DEMO-* identities: only in database-marked development;
+ * the email may be a Founder-corrected reachable address. Test-domain-only identities remain fail-closed.
  */
 export function demoIdentityAllowed(e: DemoIdentityFields | null | undefined, development: unknown): boolean {
   if (!isDemoIdentity(e)) return true;
-  return hasDemoCode(e!.employeeId) && hasDemoEmail(e!.email) && development === true;
+  return hasDemoCode(e!.employeeId) && development === true;
 }
 
 /** The database decision. One row, one boolean column. */

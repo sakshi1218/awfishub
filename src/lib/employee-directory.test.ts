@@ -27,6 +27,7 @@ type Person = DirectoryRow & { passwordHash: string | null; authUserId: string |
 const person = (id: string, name: string, dept: string | null, managerId: string | null = null, managerDept: string | null = dept): Person => ({
   id, employeeId: `ML-${name.slice(0, 3).toUpperCase()}`, name, email: `${name.toLowerCase()}@mindlyft.example`, avatarUrl: null,
   designation: 'Staff', role: 'EMPLOYEE', status: 'ACTIVE', departmentId: dept,
+  joiningDate: new Date('2026-01-15T00:00:00.000Z'),
   department: dept ? { id: dept, name: dept === DEPT_A ? 'Sales' : 'Tech' } : null,
   reportingManager: managerId ? { id: managerId, name: 'Mgr', designation: 'Manager', departmentId: managerDept } : null,
   // Sensitive columns that must never reach the response even if a query returned them.
@@ -193,6 +194,7 @@ test('8.1b: email only where the actor holds employees.manage for that record', 
     const r = await run(a);
     assert.ok(r.body.length > 0);
     assert.ok(r.body.every((e: Record<string, unknown>) => !('email' in e)), 'no email without employees.manage');
+    assert.ok(r.body.every((e: Record<string, unknown>) => !('joiningDate' in e)), 'no joining date without employees.manage');
     assert.ok(!JSON.stringify(r.body).includes('@mindlyft.example'));
   }
   // employees.manage granted for DEPT_A only: emails for DEPT_A rows, none elsewhere.
@@ -205,9 +207,10 @@ test('8.1b: email only where the actor holds employees.manage for that record', 
 
 test('8.1b: only allow-listed fields: no secrets, identity links, flags or nested records', async () => {
   const r = await run(ACTORS.founder);
-  const allowed = ['avatarUrl', 'department', 'designation', 'email', 'employeeId', 'id', 'name', 'reportingManager', 'role', 'status'];
+  const allowed = ['avatarUrl', 'department', 'designation', 'employeeId', 'id', 'name', 'reportingManager', 'role', 'status'];
   for (const e of r.body as Record<string, unknown>[]) {
-    assert.deepEqual(Object.keys(e).sort(), allowed);
+    assert.deepEqual(Object.keys(e).sort(), [...allowed, ...(e.email ? ['email', 'joiningDate'] : [])].sort());
+    if (e.email) assert.equal(e.joiningDate, '2026-01-15T00:00:00.000Z');
     assert.deepEqual(Object.keys(e.department as object ?? {}).sort(), (e.department ? ['id', 'name'] : []));
     if (e.reportingManager) assert.deepEqual(Object.keys(e.reportingManager as object).sort(), ['designation', 'id', 'name']);
   }

@@ -43,6 +43,8 @@ export interface DetailDeps {
   authorize: () => Promise<ContextResult>;
   /** Runs the single scoped lookup: `where` already contains both the id and the authorization scope. */
   find: (where: WhereFragment) => Promise<DetailRow | null>;
+  /** Optional lifecycle audit rows, queried only after the employee's scoped lookup succeeds. */
+  findLifecycleHistory?: (employeeId: string) => Promise<Array<{ action: string; details: string | null; createdAt: Date }>>;
 }
 
 const json = (body: unknown, status: number) => NextResponse.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
@@ -90,5 +92,12 @@ export async function handleEmployeeDetail(employeeId: string, deps: DetailDeps)
   }
   if (!row || row.id !== employeeId) return notFound();
 
-  return json(toDetailEntry(row, canSeeEmail(ctx, row), visibleManager(ctx, row.reportingManager)), 200);
+  const entry = toDetailEntry(row, canSeeEmail(ctx, row), visibleManager(ctx, row.reportingManager));
+  if (!deps.findLifecycleHistory) return json(entry, 200);
+  try {
+    const lifecycleHistory = await deps.findLifecycleHistory(row.id);
+    return json({ ...entry, lifecycleHistory: lifecycleHistory.map((item) => ({ action: item.action, details: item.details, createdAt: item.createdAt.toISOString() })) }, 200);
+  } catch {
+    return json({ ...entry, lifecycleHistory: [] }, 200);
+  }
 }

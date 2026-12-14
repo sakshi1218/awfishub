@@ -6,11 +6,15 @@ import { AppProvider } from '@/context/AppContext';
 import { AuthProvider } from '@/context/AuthContext';
 import AppLayout from '@/components/layout/AppLayout';
 import { isAuthPath } from '@/lib/auth-paths';
+import { isEmployeeWorkspacePath } from '@/lib/employee-shell-selection';
+import { isTrainerRoute } from '@/lib/trainer-workspace';
 import AuthLayout from './AuthLayout';
 
 // Chooses the page shell (Milestone 6H). Authentication pages get AuthLayout and do NOT mount
-// AppProvider, so no mock identity or mock data is loaded there. Every other route keeps the
-// existing dashboard shell exactly as before (AuthProvider > AppProvider > AppLayout).
+// AppProvider, so no mock identity or mock data is loaded there. Employee and Trainer operational
+// workspace routes also skip the prototype AppProvider/AppLayout; protected workspace layouts own
+// those shells. Founder department overview routes remain in the normal application shell.
+// Every other app route keeps the existing dashboard shell (AuthProvider > AppProvider > AppLayout).
 // M14: AuthProvider (the real /api/me identity) wraps the demo AppProvider so the shell can choose the dashboard from
 // the verified identity. The two contexts stay independent: neither reads or writes the other.
 export default function RouteShell({ children }: { children: React.ReactNode }) {
@@ -20,9 +24,9 @@ export default function RouteShell({ children }: { children: React.ReactNode }) 
   if (isAuthPath(pathname) && pathname !== '/') return <AuthLayout>{children}</AuthLayout>;
   return (
     <AuthProvider>
-      <AppProvider>
-        <AppLayout>{children}</AppLayout>
-      </AppProvider>
+      {isEmployeeWorkspacePath(pathname) || isTrainerRoute(pathname)
+        ? children
+        : <AppProvider><AppLayout>{children}</AppLayout></AppProvider>}
     </AuthProvider>
   );
 }

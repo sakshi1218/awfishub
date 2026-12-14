@@ -300,6 +300,18 @@ test('10. missing scope fails closed; scopeWhere never widens and never returns 
   assert.throws(() => scopeWhere(ctx, 'tasks.view', { employee: ['a; DROP'] }));
 });
 
+test('ASSIGNED_BATCHES is rejected by generic employee authorization and must use academic assignment checks', () => {
+  const trainer = ctxOf(data({
+    roles: [{ code: 'TRAINER', isProtected: false }],
+    holdings: [h('academic.batches.view', 'ASSIGNED_BATCHES', 'role', 'TRAINER')],
+  }));
+  assert.equal(hasPermission(trainer, 'academic.batches.view'), true);
+  assert.equal(requirePermission(trainer, 'academic.batches.view').ok, false);
+  assert.equal(scopeWhere(trainer, 'academic.batches.view', { employee: ['employeeId'] }).ok, false);
+  assert.equal(canAccessRecord(trainer, 'academic.batches.view', { employeeIds: [ACTOR] }), 'forbidden');
+  assert.equal(requirePermission(founderCtx(), 'academic.batches.view').ok, false);
+});
+
 // ---------- 13-15: delegation ----------
 
 test('13. delegation cannot exceed the actor\'s authority (permission held, scope ceiling, ORG-only management)', () => {
@@ -360,6 +372,31 @@ test('ADMIN role delegation fails closed for absent allowlist entries and finger
   assert.equal(assertCanGrant(adminCtx(), target(), role, 'grant', { approvedRoleCode: 'EMPLOYEE', approvedFingerprint: 'old', currentFingerprint: 'new' }).ok, false);
   const otherRole = { kind: 'role' as const, role: { ...role.role, code: 'HR' } };
   assert.equal(assertCanGrant(adminCtx(), target(), otherRole, 'grant', { approvedRoleCode: 'EMPLOYEE', approvedFingerprint: 'same', currentFingerprint: 'same' }).ok, false);
+});
+
+test('Founder may assign and revoke only the exact approved TRAINER permission catalogue', () => {
+  const permissions = [
+    'academic.attendance.record','academic.attendance.view','academic.batches.view',
+    'academic.sessions.schedule','academic.sessions.view','academic.students.view',
+    'academic.progress.view','academic.progress.update','academic.assessments.view','academic.assessments.manage',
+    'academic.results.view','academic.results.grade','academic.results.release','academic.reports.view',
+  ].map((code) => ({ code, scope: 'ASSIGNED_BATCHES', isSensitive: false }));
+  const trainerRole = { kind: 'role' as const, role: { code: 'TRAINER', isProtected: false, isActive: true, permissions } };
+  const founder = founderCtx();
+  assert.equal(assertCanGrant(founder, target(), trainerRole, 'grant').ok, true);
+  assert.equal(assertCanGrant(founder, target(), trainerRole, 'revoke').ok, true);
+  for (const modified of [
+    [...permissions, { code: 'academic.sessions.manage', scope: 'ORG', isSensitive: false }],
+    permissions.slice(1),
+    permissions.map((p, i) => i === 0 ? { ...p, scope: 'ORG' } : p),
+  ]) assert.equal(assertCanGrant(founder, target(), { ...trainerRole, role: { ...trainerRole.role, permissions: modified } }).ok, false);
+  for (const actor of [adminCtx(), ctxOf(data()), ctxOf(data({ roles: [{ code:'HR',isProtected:false }], holdings:[h('rbac.roles.assign','ORG','role','HR')] })), ctxOf(data({ roles:[{code:'TRAINER',isProtected:false}], holdings:[h('rbac.roles.assign','ORG','role','TRAINER')] }))]) {
+    assert.equal(assertCanGrant(actor, target(), trainerRole, 'grant').ok, false);
+  }
+  const unverified = ctxOf(data({ actor:{ id: ACTOR,status:'ACTIVE',isDemo:false,identityVerified:false }, roles:[], holdings:[] }));
+  assert.equal(assertCanGrant(unverified, target(), trainerRole).ok, false, 'unverified actor is ineligible');
+  const inactive = loadActorContext(ACTOR, data({ actor:{ id: ACTOR,status:'INACTIVE',isDemo:false,identityVerified:true }, roles:[], holdings:[] }));
+  assert.equal(inactive.ok, false, 'inactive actor is rejected by the authorization loader');
 });
 
 test('an ADMIN mixed-role actor cannot use non-ADMIN holdings to bypass delegation policy', () => {
@@ -577,6 +614,31 @@ test('F. diagnostics: only a fixed label and the error class name are logged; cl
     log: () => { throw new Error('logger down'); },
   });
   assert.equal(!r2.ok && r2.status, 500);
+});
+
+test('P2028 diagnostics report only transaction timing metadata', async () => {
+  const logged: string[] = [];
+  const transactionError = Object.assign(new Error('private employee details'), {
+    name: 'PrismaClientKnownRequestError',
+    code: 'P2028',
+    meta: {
+      error: 'Transaction already closed: timeout for this transaction was 5000 ms, however 5214 ms passed since the start; employee=secret-id',
+    },
+  });
+  const result = await authorizeActor({
+    resolveIdentity: async () => ({ ok: true, employee: { id: ACTOR } }),
+    loadActorData: async () => { throw transactionError; },
+    log: (label, name) => logged.push(`${label}:${name}`),
+  });
+  assert.equal(!result.ok && result.status, 503);
+  assert.deepEqual(logged, ['loader_failed:PrismaClientKnownRequestError_P2028_transaction_timeout_5000ms_elapsed_5214ms']);
+  assert.ok(!logged.join().includes('secret-id'));
+  const acquireError = Object.assign(new Error('private connection details'), {
+    name: 'PrismaClientKnownRequestError',
+    code: 'P2028',
+    meta: { error: 'Unable to start a transaction in the given time.' },
+  });
+  assert.equal(safeErrorName(acquireError), 'PrismaClientKnownRequestError_P2028_transaction_acquire_timeout');
 });
 
 test('ADMIN cannot use legacy or mixed-role direct permission and bundle delegation', () => {

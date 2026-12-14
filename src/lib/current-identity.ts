@@ -14,14 +14,39 @@ import { authorizeActor, type ActorContext, type RawActorData } from './authz-co
 export interface CurrentIdentityDeps {
   /** resolveCurrentEmployee(): the verified session mapped to its linked employee. */
   resolve: () => Promise<AuthResolution>;
-  /** loadActorData(tx, employeeId) inside one snapshot, as authz.ts does. */
+  /** One-statement RBAC snapshot loaded from the employee id resolved from the verified session. */
   loadActorData: (employeeId: string) => Promise<RawActorData>;
+  /** Additional self-profile fields are loaded only by /api/me, after resolving the verified employee id. */
+  loadProfile?: (employeeId: string) => Promise<CurrentEmployeeProfile | null>;
   log?: (label: string, errorName: string) => void;
 }
 
+export type CurrentEmployeeProfile = {
+  email: string;
+  phone: string | null;
+  joiningDate: Date;
+  identityVerifiedAt: Date | null;
+  reportingManager: { name: string } | null;
+};
+
 export interface CurrentIdentity {
   authenticated: true;
-  employee: { id: string; employeeId: string; name: string; designation: string; status: string; departmentId: string | null };
+  employee: {
+    id: string;
+    employeeId: string;
+    name: string;
+    designation: string;
+    status: string;
+    departmentId: string | null;
+    departmentName: string | null;
+    leaveBalances: { casual: number; sick: number; privilege: number } | null;
+    email: string | null;
+    phone: string | null;
+    joiningDate: string | null;
+    reportingManagerName: string | null;
+    identityVerified: boolean;
+    accountLinked: boolean;
+  };
   /** False for demo or unverified accounts: such an actor holds no permissions at all. */
   eligible: boolean;
   isFounder: boolean;
@@ -40,7 +65,7 @@ const sortedRecord = (map: ReadonlyMap<string, ReadonlySet<string>>) =>
   Object.fromEntries(Array.from(map.entries()).sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => [k, Array.from(v).sort()]));
 
 /** Builds the response body from the verified employee and their RBAC context (pure). */
-export function toCurrentIdentity(employee: AuthEmployee, ctx: ActorContext): CurrentIdentity {
+export function toCurrentIdentity(employee: AuthEmployee, ctx: ActorContext, profile: CurrentEmployeeProfile | null = null): CurrentIdentity {
   return {
     authenticated: true,
     employee: {
@@ -50,6 +75,23 @@ export function toCurrentIdentity(employee: AuthEmployee, ctx: ActorContext): Cu
       designation: employee.designation,
       status: employee.status,
       departmentId: employee.departmentId,
+      departmentName: employee.department?.name ?? null,
+      leaveBalances: employee.leaveBalanceCasual === undefined
+        || employee.leaveBalanceSick === undefined
+        || employee.leaveBalancePrivilege === undefined
+        ? null
+        : {
+            casual: employee.leaveBalanceCasual,
+            sick: employee.leaveBalanceSick,
+            privilege: employee.leaveBalancePrivilege,
+          },
+      email: profile?.email ?? null,
+      phone: profile?.phone ?? null,
+      joiningDate: profile?.joiningDate.toISOString() ?? null,
+      reportingManagerName: profile?.reportingManager?.name ?? null,
+      identityVerified: profile?.identityVerifiedAt !== null && profile?.identityVerifiedAt !== undefined,
+      // A successful /api/me identity is resolved through Employee.authUserId and the verified Auth session.
+      accountLinked: true,
     },
     eligible: ctx.eligible,
     isFounder: ctx.isFounder,
@@ -80,5 +122,12 @@ export async function handleCurrentIdentity(deps: CurrentIdentityDeps): Promise<
   }
   const verified = employee as AuthEmployee | null;
   if (!verified || verified.id !== result.ctx.actorId) return json({ authenticated: false, error: AUTH_ERRORS.unavailable }, 503);
-  return json(toCurrentIdentity(verified, result.ctx), 200);
+  try {
+    const profile = deps.loadProfile ? await deps.loadProfile(verified.id) : null;
+    if (deps.loadProfile && !profile) return json({ authenticated: false, error: AUTH_ERRORS.unavailable }, 503);
+    return json(toCurrentIdentity(verified, result.ctx, profile), 200);
+  } catch (error) {
+    deps.log?.('self-profile lookup failed', error instanceof Error ? error.name : 'UnknownError');
+    return json({ authenticated: false, error: AUTH_ERRORS.unavailable }, 503);
+  }
 }

@@ -108,6 +108,16 @@ test('issue: stores only the hash, 30-minute expiry, audited with explicit IP an
   assertNoSecretsInAudit(state.audits, [r.token]);
 });
 
+test('Founder invitation issuance refuses an unverified target before the database constraint fires', async () => {
+  const employees = baseEmployees();
+  employees.find((employee) => employee.id === EMP)!.verified = false;
+  const { db, state } = createFakeDb(employees);
+  const result = await issueLinkToken(db, { purpose: 'INVITE', employeeId: EMP, issuedById: FOUNDER_A, ipAddress: IP, now: NOW });
+  assert.deepEqual(result, { ok: false, code: 'IDENTITY_NOT_VERIFIED' });
+  assert.deepEqual(state.tokens, []);
+  assert.deepEqual(state.audits, []);
+});
+
 test('issue: a new token revokes the previous outstanding token', async () => {
   const { db, state } = createFakeDb(baseEmployees());
   const first = await invite(db);
@@ -130,11 +140,63 @@ test('issue: unauthorized issuers are refused and nothing is written', async () 
   assert.equal(state.tokens.length + state.audits.length, 0);
 });
 
+test('HR with employees.invite can issue only a verified, unlinked, non-privileged employee invite', async () => {
+  const employees = baseEmployees();
+  const hrId = randomUUID();
+  employees.push({ id: hrId, email: 'hr@example.test', role: 'EMPLOYEE', status: 'ACTIVE', authUserId: randomUUID(), inviteEmployees: true });
+  const { db, state } = createFakeDb(employees);
+  const issued = await issueLinkToken(db, { purpose: 'INVITE', employeeId: EMP, issuedById: hrId, ipAddress: IP, now: NOW });
+  assert.equal(issued.ok, true);
+  if (issued.ok) {
+    assert.equal(state.tokens[0].boundEmail, 'emp.one@mindlyft.example');
+    assert.equal(state.tokens[0].issuedById, hrId);
+    assert.ok(!state.audits[0].details.includes(issued.token));
+    assert.ok(!state.audits[0].details.includes(state.tokens[0].boundEmail));
+  }
+});
+
+test('HR invite issuance refuses self, unverified, linked, privileged and already-invited targets', async () => {
+  const hrId = randomUUID();
+  const make = () => {
+    const employees = baseEmployees();
+    employees.push({ id: hrId, email: 'hr@example.test', role: 'EMPLOYEE', status: 'ACTIVE', authUserId: randomUUID(), inviteEmployees: true });
+    return createFakeDb(employees);
+  };
+  const { db } = make();
+  assert.deepEqual(await issueLinkToken(db, { purpose: 'INVITE', employeeId: hrId, issuedById: hrId, ipAddress: IP, now: NOW }), { ok: false, code: 'FORBIDDEN' });
+
+  for (const patch of [{ verified: false }, { authUserId: randomUUID() }, { privileged: true }, { isDemo: true }]) {
+    const fixture = make();
+    Object.assign(fixture.state.employees.find((e) => e.id === EMP)!, patch);
+    const result = await issueLinkToken(fixture.db, { purpose: 'INVITE', employeeId: EMP, issuedById: hrId, ipAddress: IP, now: NOW });
+    const expectedCode = 'authUserId' in patch ? 'ALREADY_LINKED' : 'verified' in patch ? 'IDENTITY_NOT_VERIFIED' : 'FORBIDDEN';
+    assert.deepEqual(result, { ok: false, code: expectedCode });
+  }
+  const existing = make();
+  existing.state.tokens.push({ id: randomUUID(), employeeId: EMP, tokenHash: 'a'.repeat(64), purpose: 'INVITE', expectedAuthUserId: null, issuedById: FOUNDER_A, boundEmail: 'emp.one@mindlyft.example', expiresAt: new Date(NOW.getTime() + 1000), usedAt: null, usedByAuthUserId: null, revokedAt: null, createdAt: NOW });
+  assert.deepEqual(await issueLinkToken(existing.db, { purpose: 'INVITE', employeeId: EMP, issuedById: hrId, ipAddress: IP, now: NOW }), { ok: false, code: 'CONFLICT' });
+});
+
+test('HR invitation authority cannot revoke or unlink', async () => {
+  const employees = baseEmployees();
+  const hrId = randomUUID();
+  employees.push({ id: hrId, email: 'hr@example.test', role: 'EMPLOYEE', status: 'ACTIVE', authUserId: randomUUID(), inviteEmployees: true });
+  const { db, state } = createFakeDb(employees);
+  const row = await invite(db);
+  assert.deepEqual(await revokeLinkTokens(db, { employeeId: EMP, actorId: hrId, ipAddress: IP, now: NOW }), { ok: false, code: 'FORBIDDEN' });
+  assert.deepEqual(await unlinkEmployee(db, { employeeId: EMP, actorId: hrId, reason: 'not permitted', ipAddress: IP, now: NOW }), { ok: false, code: 'FORBIDDEN' });
+  assert.equal(state.tokens[0].revokedAt, null);
+  assert.equal(row.ok, true);
+});
+
 test('issue: refuses inactive, already-linked, unknown employees and bad ids', async () => {
   const { db } = createFakeDb(baseEmployees());
   const issue = (employeeId: string) => issueLinkToken(db, { purpose: 'INVITE', employeeId, issuedById: FOUNDER_A, ipAddress: IP, now: NOW });
   assert.deepEqual(await issue(INACTIVE), { ok: false, code: 'EMPLOYEE_INACTIVE' });
-  assert.deepEqual(await issue(FOUNDER_A), { ok: false, code: 'ALREADY_LINKED' });
+  assert.deepEqual(await issue(FOUNDER_A), { ok: false, code: 'FORBIDDEN' }, 'self-invitation is refused');
+  const linkedTarget = randomUUID();
+  const linkedFixture = createFakeDb([...baseEmployees(), { id: linkedTarget, email: 'linked@example.test', role: 'EMPLOYEE', status: 'ACTIVE', authUserId: randomUUID() }]);
+  assert.deepEqual(await issueLinkToken(linkedFixture.db, { purpose: 'INVITE', employeeId: linkedTarget, issuedById: FOUNDER_A, ipAddress: IP, now: NOW }), { ok: false, code: 'ALREADY_LINKED' });
   assert.deepEqual(await issue(randomUUID()), { ok: false, code: 'NOT_FOUND' });
   assert.deepEqual(await issue('not-a-uuid'), { ok: false, code: 'INVALID_INPUT' });
   const bound = await issueLinkToken(db, { purpose: 'INVITE', employeeId: EMP, issuedById: FOUNDER_A, expectedAuthUserId: AUTH_FOUNDER_A, ipAddress: IP, now: NOW });
@@ -221,6 +283,14 @@ test('redeem: email match is case-insensitive and trims whitespace', async () =>
   const { db } = createFakeDb(baseEmployees());
   const { token } = await invite(db);
   assert.equal((await redeemLinkToken(db, { token, authUser: authUser(AUTH_EMP, '  EMP.ONE@mindlyft.EXAMPLE '), ipAddress: IP, now: NOW })).ok, true);
+});
+
+test('redeem: an invitation remains bound to the target email captured at issue time', async () => {
+  const { db, state } = createFakeDb(baseEmployees());
+  const issued = await invite(db);
+  state.employees.find((employee) => employee.id === EMP)!.email = 'changed@example.test';
+  const result = await redeemLinkToken(db, { token: issued.token, authUser: authUser(AUTH_EMP, 'changed@example.test'), ipAddress: IP, now: NOW });
+  assert.deepEqual(result, { ok: false, code: 'INVALID_OR_EXPIRED', reason: 'EMAIL_MISMATCH' });
 });
 
 test('redeem: invalid, unknown, expired, revoked and reused tokens are rejected generically', async () => {
@@ -485,7 +555,7 @@ test('list: every employee with email, link state and only truly pending invitat
   employees.find((e) => e.id === EMP2)!.authUserId = AUTH_OTHER;
   const { db, state } = createFakeDb(employees);
   const tok = (employeeId: string, purpose: string, extra: Record<string, unknown> = {}) =>
-    state.tokens.push({ id: randomUUID(), employeeId, tokenHash: randomUUID(), purpose, expectedAuthUserId: purpose === 'BOOTSTRAP' ? AUTH_FOUNDER_A : null, issuedById: null, expiresAt: new Date(NOW.getTime() + 60_000), usedAt: null, usedByAuthUserId: null, revokedAt: null, createdAt: NOW, ...extra });
+    state.tokens.push({ id: randomUUID(), employeeId, tokenHash: randomUUID(), purpose, expectedAuthUserId: purpose === 'BOOTSTRAP' ? AUTH_FOUNDER_A : null, issuedById: null, boundEmail: purpose === 'INVITE' ? 'emp.one@mindlyft.example' : null, expiresAt: new Date(NOW.getTime() + 60_000), usedAt: null, usedByAuthUserId: null, revokedAt: null, createdAt: NOW, ...extra });
   tok(EMP, 'INVITE');                                                   // pending invite
   tok(FOUNDER_B, 'BOOTSTRAP');                                          // pending bootstrap
   tok(INACTIVE, 'INVITE', { expiresAt: new Date(NOW.getTime() - 1) }); // expired

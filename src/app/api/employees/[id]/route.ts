@@ -14,6 +14,10 @@ export async function GET(_request: Request, { params }: { params: { id: string 
   return handleEmployeeDetail(params.id, {
     authorize: () => requirePermission(DIRECTORY_VIEW_PERMISSION),
     find: (where) => prisma.employee.findFirst({ where, select: DETAIL_SELECT }),
+    findLifecycleHistory: (employeeId) => prisma.auditLog.findMany({
+      where: { entity: 'Employee', entityId: employeeId, action: { in: ['EMPLOYEE_TRANSFER', 'EMPLOYEE_DEACTIVATE', 'EMPLOYEE_REACTIVATE'] } },
+      select: { action: true, details: true, createdAt: true }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 25,
+    }),
   });
 }
 
