@@ -100,7 +100,7 @@ export default function EducationPage() {
 
   return (
     <div className="space-y-6">
-      {identity?.eligible && identity.roles.includes('FOUNDER') && <Link href="/education/academic-setup" className="inline-flex rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100">Open live academic setup</Link>}
+      {identity?.eligible && identity.roles.includes('FOUNDER') && <div className="flex flex-wrap gap-2"><Link href="/education/academic-setup" className="inline-flex rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100">Open live academic setup</Link><Link href="/education/counselor-oversight" className="inline-flex rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-800 hover:bg-blue-100">Counselor & admissions oversight</Link></div>}
       <PageHeader
         title="Courses, Batches & Student Management"
         subtitle="Configurable catalog (Capsule, CDAC, C3RIHub, MindlyftAI), batch schedules, live attendance & bulk Excel import."

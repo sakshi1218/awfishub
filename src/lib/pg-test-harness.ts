@@ -7,7 +7,8 @@
 //   operator  AWFISHUB_PG_TEST_OPERATOR_URL  login awfishub_t_operator  (member of awfishub_operator)
 // The system role awfishub_rbac_system never logs in; tests check it through the catalogue.
 //
-// Safety: every URL must point at localhost:5432/awfishub_migration_check with the expected login
+// Safety: every URL must point at localhost:5432 and one explicitly allowed isolated database
+// (awfishub_migration_check or awfishub_trainer_batch3_validation_v2) with the expected login
 // (a plain lower-case identifier), and carry no parameters other than schema=public. After
 // connecting, the session itself is checked (database, session user, port, not superuser) before
 // any test statement runs. Error messages name only the environment variable and the rule, never
@@ -18,7 +19,12 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { PrismaClient } from '@prisma/client';
 
-export const PG_TEST_DATABASE = 'awfishub_migration_check';
+const DEFAULT_PG_TEST_DATABASE = 'awfishub_migration_check';
+const ALLOWED_PG_TEST_DATABASES = new Set([DEFAULT_PG_TEST_DATABASE, 'awfishub_trainer_batch3_validation_v2']);
+export const PG_TEST_DATABASE = process.env.AWFISHUB_PG_TEST_DATABASE ?? DEFAULT_PG_TEST_DATABASE;
+if (!ALLOWED_PG_TEST_DATABASES.has(PG_TEST_DATABASE)) {
+  throw new Error('refusing AWFISHUB_PG_TEST_DATABASE: use an explicitly reviewed isolated local test database');
+}
 export const PG_TEST_PORT = '5432';
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 
@@ -720,9 +726,9 @@ export function sharedDependencyProblems(rows: readonly SharedDependencyRow[]): 
  * A database counts as a baseline only if its applied, finished, not-rolled-back _prisma_migrations rows are EXACTLY the
  * first N migration directory names: no extra, missing, failed or out-of-order migration.
  */
-export const PG_BASELINES = { 'original-11': 11, 'phase-9.1': 19, 'wave-a': 24, 'wave-a-fix1': 25, 'wave-a-fix1-history': 26, 'admin-delegation-policy': 27, 'admin-minimal-catalogue': 28 } as const;
+export const PG_BASELINES = { 'original-11': 11, 'phase-9.1': 19, 'wave-a': 24, 'wave-a-fix1': 25, 'wave-a-fix1-history': 26, 'admin-delegation-policy': 27, 'admin-minimal-catalogue': 28, 'sales-batch1': 45, 'sales-batch2': 46, 'sales-batch3': 47 } as const;
 export type PgBaseline = keyof typeof PG_BASELINES;
-export type AppliedMigrationMetadata = { name: string; checksum: string | null; ok: boolean };
+export type AppliedMigrationMetadata = { name: string; checksum: string | null; ok: boolean; rolledBack?: boolean };
 
 /** Classifies an applied-migration list against the migration directory names. Pure (offline-tested). */
 export function classifyPgBaseline(applied: readonly string[], directories: readonly string[]): PgBaseline | null {
@@ -769,16 +775,23 @@ export function migrationDirectories(root: string = process.cwd()): string[] {
  * producing misleading assertion failures.
  */
 export async function requirePgBaseline(owner: TxSql, suite: string, accepted: readonly PgBaseline[]): Promise<PgBaseline> {
-  const rows = await owner.$queryRawUnsafe<{ name: string; checksum: string | null; ok: boolean }[]>(
-    `SELECT migration_name AS name, checksum, (finished_at IS NOT NULL AND rolled_back_at IS NULL) AS ok
+  const rows = await owner.$queryRawUnsafe<{ name: string; checksum: string | null; ok: boolean; rolledBack: boolean }[]>(
+    `SELECT migration_name AS name, checksum, (finished_at IS NOT NULL AND rolled_back_at IS NULL) AS ok,
+            (rolled_back_at IS NOT NULL) AS "rolledBack"
      FROM public._prisma_migrations ORDER BY migration_name`);
-  const bad = rows.filter((r) => !r.ok || !r.checksum).map((r) => r.name);
-  const found = bad.length ? null : classifyPgBaselineMetadata(rows, migrationDirectories(), repositoryMigrationChecksums());
+  const unresolved = rows.filter((r) => !r.ok && !r.rolledBack);
+  const rollbacks = rows.filter((r) => r.rolledBack);
+  const allowedRollbacks = accepted.some((name) => name === 'sales-batch1' || name === 'sales-batch2' || name === 'sales-batch3') ? ['20261224100000_counselor_batch2_operations'] : [];
+  const unexpectedRollback = rollbacks.length !== allowedRollbacks.length || rollbacks.some((r) => !allowedRollbacks.includes(r.name) || !r.checksum || !/^[0-9a-f]{64}$/i.test(r.checksum));
+  const bad = [...unresolved, ...rows.filter((r) => !r.rolledBack && !r.checksum)].map((r) => r.name);
+  const successful = rows.filter((r) => r.ok);
+  const found = bad.length || unexpectedRollback ? null : classifyPgBaselineMetadata(successful, migrationDirectories(), repositoryMigrationChecksums());
   if (!found || !accepted.includes(found)) {
     throw new Error(
       `${suite}: wrong database baseline. This suite needs ${accepted.join(' or ')} ` +
       `(${accepted.map((b) => `${PG_BASELINES[b]} migrations`).join(' / ')}); the database has ${rows.length} migration rows` +
-      (bad.length ? ` including ${bad.length} failed or rolled back (${bad.join(', ')})` : '') +
+      (bad.length ? ` including ${bad.length} unresolved or missing-checksum row(s) (${bad.join(', ')})` : '') +
+      (unexpectedRollback ? ` including unexpected rollback history (${rollbacks.map((r) => r.name).join(', ')})` : '') +
       (found ? ` matching baseline ${found}` : ' matching no reviewed baseline') + '. No test ran.');
   }
   return found;

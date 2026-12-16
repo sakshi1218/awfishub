@@ -22,8 +22,10 @@ import { notify } from './notifications';
 const VIEW = 'sales.view';
 const MANAGE = 'sales.manage';
 export const LEAD_STAGES = ['NEW_LEAD', 'CONTACTED', 'INTERESTED', 'MEETING_SCHEDULED', 'PROPOSAL_SENT', 'NEGOTIATION', 'CONVERTED', 'LOST'] as const;
-export const LEAD_SOURCES = ['COLLEGE_VISIT', 'REFERRAL', 'COLD_CALL', 'WEBSITE', 'EVENT'] as const;
-export const SERVICES = ['CAMPUS_TRAINING', 'FDP', 'INTERNSHIPS', 'WORKSHOPS', 'CERTIFICATION', 'SOFTWARE_LICENSING'] as const;
+export const SALES_PILLARS = ['EDUCATION', 'INNOVATION', 'AI_IT_SOLUTIONS'] as const;
+export const SALES_CURRENCIES = ['INR', 'USD', 'EUR', 'GBP', 'AED', 'SGD'] as const;
+export const LEAD_SOURCES = ['DIRECT', 'COLLEGE_VISIT', 'REFERRAL', 'COLD_CALL', 'WEBSITE', 'EVENT'] as const;
+export const SERVICES = ['CAMPUS_TRAINING', 'FDP', 'INTERNSHIPS', 'WORKSHOPS', 'CERTIFICATION', 'SOFTWARE_LICENSING', 'AI_SOLUTIONS', 'SOFTWARE_DEVELOPMENT', 'CLOUD_SERVICES', 'DATA_ANALYTICS', 'CYBERSECURITY', 'PRODUCT_INNOVATION', 'CONSULTING', 'OTHER'] as const;
 export const LEVELS = ['HIGH', 'MEDIUM', 'LOW'] as const;
 export const INTERACTIONS = ['CALL', 'EMAIL', 'IN_PERSON', 'ONLINE_MEETING'] as const;
 export const FOLLOWUP_OUTCOMES = ['POSITIVE', 'NEUTRAL', 'RESCHEDULED', 'CONVERTED', 'DROPPED'] as const;
@@ -49,8 +51,16 @@ async function assertAssignee(tx: OpsTx, ctx: ActorContext, assigneeId: string) 
 }
 
 async function assertCollege(tx: OpsTx, collegeId: string) {
-  const c = await tx.college.findUnique({ where: { id: collegeId }, select: { id: true } });
+  const c = await tx.college.findUnique({ where: { id: collegeId }, select: { id: true, salesAccountId: true } });
   if (!c) throw new OpsError(404, 'College not found.', { collegeId: 'Not found.' });
+  return c;
+}
+
+async function assertSalesAccountAccess(tx: OpsTx, ctx: ActorContext, accountId: string) {
+  const account = await tx.salesAccount.findUnique({ where: { id: accountId }, select: { id: true, createdById: true, college: { select: { id: true } }, leads: { select: { assignedToId: true } } } });
+  if (!account) throw new OpsError(404, 'Client account not found.');
+  const visible = holdsAtOrg(ctx, VIEW) || Boolean(account.college) || account.createdById === ctx.actorId || account.leads.some((lead) => lead.assignedToId && canSee(ctx, VIEW, [lead.assignedToId]));
+  if (!visible) throw new OpsError(404, 'Client account not found.');
 }
 
 type LeadRow = { id: string; assignedToId: string | null; currentStage: string; clientName: string };
@@ -65,13 +75,18 @@ async function lockLead(tx: OpsTx, ctx: ActorContext, id: string, permission: st
 
 const LEAD_SELECT = {
   id: true, clientName: true, contactPerson: true, phone: true, email: true, interestedService: true, leadSource: true, interestLevel: true,
-  estimatedDealValue: true, currentStage: true, lostReason: true, lastInteractionDate: true, nextFollowupDate: true, notes: true,
+  estimatedDealValue: true, estimatedDealAmount: true, currency: true, pillar: true, qualificationNotes: true, decisionProcess: true, expectedCloseAt: true,
+  salesAccountId: true, salesContactId: true, currentStage: true, lostReason: true, lastInteractionDate: true, nextFollowupDate: true, notes: true,
   createdAt: true, updatedAt: true, assignedTo: PERSON, college: { select: { id: true, name: true, city: true } },
+  salesAccount: { select: { id: true, name: true, pillars: { select: { pillar: true } } } },
+  salesContact: { select: { id: true, name: true, email: true, phone: true } },
 } as const;
 
 export type LeadInput = {
   clientName: string; contactPerson: string; phone: string; email: string; interestedService: string; leadSource?: string;
   interestLevel?: string; estimatedDealValue?: number; collegeId?: string; assignedToId?: string; nextFollowupDate?: Date | null; notes?: string | null;
+  pillar?: string; salesAccountId?: string | null; salesContactId?: string | null; qualificationNotes?: string | null;
+  decisionProcess?: string | null; expectedCloseAt?: Date | null; estimatedDealAmount?: string | null; currency?: string | null;
 };
 
 export async function createLead(db: OpsDb, ctx: ActorContext, input: LeadInput, ip: string | null) {
@@ -79,16 +94,28 @@ export async function createLead(db: OpsDb, ctx: ActorContext, input: LeadInput,
     // An OWN holder's lead is always their own; wider holders may assign (or leave it to themselves by default).
     const assignee = input.assignedToId ?? ctx.actorId;
     await assertAssignee(tx, ctx, assignee);
-    if (input.collegeId) await assertCollege(tx, input.collegeId);
+    const college = input.collegeId ? await assertCollege(tx, input.collegeId) : null;
+    const salesAccountId = input.salesAccountId ?? college?.salesAccountId ?? null;
+    if (salesAccountId) {
+      await assertSalesAccountAccess(tx, ctx, salesAccountId);
+    }
+    if (input.salesContactId) {
+      const contact = await tx.salesContact.findUnique({ where: { id: input.salesContactId }, select: { id: true, accountId: true } });
+      if (!contact || contact.accountId !== salesAccountId) throw new OpsError(422, 'The contact must belong to the selected account.', { salesContactId: 'Contact/account mismatch.' });
+    }
     const row = await tx.salesLead.create({
       data: {
         clientName: input.clientName, contactPerson: input.contactPerson, phone: input.phone, email: input.email, interestedService: input.interestedService,
-        ...(input.leadSource ? { leadSource: input.leadSource } : {}), ...(input.interestLevel ? { interestLevel: input.interestLevel } : {}),
+        leadSource: input.leadSource ?? 'DIRECT', ...(input.interestLevel ? { interestLevel: input.interestLevel } : {}),
         ...(input.estimatedDealValue !== undefined ? { estimatedDealValue: input.estimatedDealValue } : {}),
         collegeId: input.collegeId ?? null, assignedToId: assignee, currentStage: 'NEW_LEAD', nextFollowupDate: input.nextFollowupDate ?? null, notes: input.notes ?? null,
+        pillar: input.pillar ?? null, salesAccountId, salesContactId: input.salesContactId ?? null,
+        qualificationNotes: input.qualificationNotes ?? null, decisionProcess: input.decisionProcess ?? null,
+        expectedCloseAt: input.expectedCloseAt ?? null, estimatedDealAmount: input.estimatedDealAmount ?? null, currency: input.currency ?? null,
       },
       select: LEAD_SELECT,
     });
+    await tx.salesLeadStageHistory.create({ data: { leadId: row.id, fromStage: null, toStage: 'NEW_LEAD', actorId: ctx.actorId, reason: 'Lead created.' } });
     await audit(tx, ctx.actorId, 'SALES_LEAD_CREATE', 'SalesLead', row.id, { assignedToId: assignee, collegeId: input.collegeId ?? null, leadSource: row.leadSource }, ip);
     await notify(tx, ctx.actorId, [assignee], { type: 'SALES', title: 'Lead assigned to you', message: input.clientName, linkUrl: `/sales/leads/${row.id}` });
     return row;
@@ -97,12 +124,34 @@ export async function createLead(db: OpsDb, ctx: ActorContext, input: LeadInput,
 
 export type LeadPatch = Partial<Omit<LeadInput, 'assignedToId'>> & { assignedToId?: string; currentStage?: string; lostReason?: string | null };
 
+const STAGE_TRANSITIONS: Record<string, readonly string[]> = {
+  NEW_LEAD: ['CONTACTED', 'INTERESTED', 'LOST'],
+  CONTACTED: ['INTERESTED', 'MEETING_SCHEDULED', 'LOST'],
+  INTERESTED: ['CONTACTED', 'MEETING_SCHEDULED', 'LOST'],
+  MEETING_SCHEDULED: ['CONTACTED', 'INTERESTED', 'LOST'],
+  PROPOSAL_SENT: ['NEGOTIATION', 'LOST'],
+  NEGOTIATION: ['PROPOSAL_SENT', 'LOST'],
+  CONVERTED: [],
+  LOST: [],
+};
+
 export async function updateLead(db: OpsDb, ctx: ActorContext, id: string, patch: LeadPatch, ip: string | null) {
   return db.$transaction(async (tx) => {
     const l = await lockLead(tx, ctx, id, MANAGE);
     const data: Record<string, unknown> = {};
-    for (const k of ['clientName', 'contactPerson', 'phone', 'email', 'interestedService', 'leadSource', 'interestLevel', 'estimatedDealValue', 'nextFollowupDate', 'notes'] as const) {
+    for (const k of ['clientName', 'contactPerson', 'phone', 'email', 'interestedService', 'leadSource', 'interestLevel', 'estimatedDealValue', 'nextFollowupDate', 'notes', 'pillar', 'qualificationNotes', 'decisionProcess', 'expectedCloseAt', 'estimatedDealAmount', 'currency'] as const) {
       if (patch[k] !== undefined) data[k] = patch[k];
+    }
+    if (patch.salesAccountId !== undefined) {
+      if (patch.salesAccountId) await assertSalesAccountAccess(tx, ctx, patch.salesAccountId);
+      data.salesAccountId = patch.salesAccountId;
+    }
+    if (patch.salesContactId !== undefined) {
+      const contact = patch.salesContactId ? await tx.salesContact.findUnique({ where: { id: patch.salesContactId }, select: { id: true, accountId: true } }) : null;
+      const current = await tx.salesLead.findUniqueOrThrow({ where: { id }, select: { salesAccountId: true } });
+      const accountId = patch.salesAccountId === undefined ? current.salesAccountId : patch.salesAccountId;
+      if (patch.salesContactId && (!contact || contact.accountId !== accountId)) throw new OpsError(422, 'The contact must belong to the selected account.', { salesContactId: 'Contact/account mismatch.' });
+      data.salesContactId = patch.salesContactId;
     }
     if (patch.collegeId !== undefined) {
       await assertCollege(tx, patch.collegeId);
@@ -115,9 +164,11 @@ export async function updateLead(db: OpsDb, ctx: ActorContext, id: string, patch
       reassigned = { from: l.assignedToId, to: patch.assignedToId };
     }
     if (patch.currentStage !== undefined && patch.currentStage !== l.currentStage) {
+      if (!(STAGE_TRANSITIONS[l.currentStage] ?? []).includes(patch.currentStage)) throw new OpsError(409, `The transition from ${l.currentStage} to ${patch.currentStage} is unavailable in Batch 1.`);
       if (patch.currentStage === 'LOST' && !patch.lostReason) throw new OpsError(400, 'A reason is required to mark a lead lost.', { lostReason: 'Required.' });
       data.currentStage = patch.currentStage;
       data.lostReason = patch.currentStage === 'LOST' ? patch.lostReason : null;
+      await tx.salesLeadStageHistory.create({ data: { leadId: id, fromStage: l.currentStage, toStage: patch.currentStage, actorId: ctx.actorId, reason: patch.currentStage === 'LOST' ? patch.lostReason : null } });
     } else if (patch.lostReason !== undefined) {
       if (l.currentStage !== 'LOST') throw new OpsError(400, 'lostReason applies only to a lost lead.', { lostReason: 'The lead is not lost.' });
       data.lostReason = patch.lostReason;
@@ -161,7 +212,17 @@ function requireCollegeManager(ctx: ActorContext) {
 export async function createCollege(db: OpsDb, ctx: ActorContext, input: CollegeInput, ip: string | null) {
   requireCollegeManager(ctx);
   return db.$transaction(async (tx) => {
-    const row = await tx.college.create({ data: { ...input }, select: COLLEGE_SELECT });
+    const row = await tx.college.create({
+      data: {
+        ...input,
+        salesAccount: { create: {
+          name: input.name,
+          normalizedName: input.name.normalize('NFKC').trim().replace(/\s+/g, ' ').toLocaleLowerCase('en'),
+          accountType: 'EDUCATIONAL_INSTITUTION', website: input.website ?? null, createdById: ctx.actorId,
+          pillars: { create: [{ pillar: 'EDUCATION' }] },
+        } },
+      }, select: COLLEGE_SELECT,
+    });
     await audit(tx, ctx.actorId, 'COLLEGE_CREATE', 'College', row.id, { name: row.name, city: row.city }, ip);
     return row;
   });
@@ -174,6 +235,14 @@ export async function updateCollege(db: OpsDb, ctx: ActorContext, id: string, pa
     const data = Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined));
     if (!Object.keys(data).length) return tx.college.findUniqueOrThrow({ where: { id }, select: COLLEGE_SELECT });
     const row = await tx.college.update({ where: { id }, data, select: COLLEGE_SELECT });
+    const college = await tx.college.findUnique({ where: { id }, select: { salesAccountId: true } });
+    if (college?.salesAccountId && (patch.name !== undefined || patch.website !== undefined || patch.status !== undefined)) {
+      await tx.salesAccount.update({ where: { id: college.salesAccountId }, data: {
+        ...(patch.name !== undefined ? { name: patch.name, normalizedName: patch.name.normalize('NFKC').trim().replace(/\s+/g, ' ').toLocaleLowerCase('en') } : {}),
+        ...(patch.website !== undefined ? { website: patch.website } : {}),
+        ...(patch.status !== undefined ? { status: patch.status } : {}),
+      } });
+    }
     await audit(tx, ctx.actorId, 'COLLEGE_UPDATE', 'College', id, { fields: Object.keys(data).sort() }, ip);
     return row;
   });
@@ -185,8 +254,17 @@ export async function addContact(db: OpsDb, ctx: ActorContext, collegeId: string
   requireCollegeManager(ctx);
   return db.$transaction(async (tx) => {
     if (!(await lockRow(tx, 'College', collegeId))) throw new OpsError(404, 'Not found.');
-    if (input.isPrimary) await tx.collegeContact.updateMany({ where: { collegeId, isPrimary: true }, data: { isPrimary: false } });
+    if (input.isPrimary) {
+      await tx.collegeContact.updateMany({ where: { collegeId, isPrimary: true }, data: { isPrimary: false } });
+      const college = await tx.college.findUnique({ where: { id: collegeId }, select: { salesAccountId: true } });
+      if (college?.salesAccountId) await tx.salesContact.updateMany({ where: { accountId: college.salesAccountId, isPrimary: true }, data: { isPrimary: false } });
+    }
     const row = await tx.collegeContact.create({ data: { collegeId, ...input }, select: { id: true, name: true, designation: true, department: true, phone: true, email: true, isPrimary: true, createdAt: true } });
+    const college = await tx.college.findUnique({ where: { id: collegeId }, select: { salesAccountId: true } });
+    if (college?.salesAccountId) await tx.salesContact.create({ data: {
+      accountId: college.salesAccountId, collegeContactId: row.id, name: row.name, designation: row.designation,
+      department: row.department, phone: row.phone, email: row.email, isPrimary: row.isPrimary, createdById: ctx.actorId,
+    } });
     await audit(tx, ctx.actorId, 'COLLEGE_CONTACT_CREATE', 'College', collegeId, { contactId: row.id, isPrimary: row.isPrimary }, ip);
     return row;
   });
@@ -233,6 +311,14 @@ function leadFields(e: Errors, b: Record<string, unknown>, creating: boolean): L
     leadSource: oneOf(e, b, 'leadSource', LEAD_SOURCES),
     interestLevel: oneOf(e, b, 'interestLevel', LEVELS),
     estimatedDealValue: numberField(e, b, 'estimatedDealValue', 0, L.maxDealValue),
+    pillar: oneOf(e, b, 'pillar', SALES_PILLARS, creating),
+    salesAccountId: uuidField(e, b, 'salesAccountId'),
+    salesContactId: uuidField(e, b, 'salesContactId'),
+    qualificationNotes: text(e, b, 'qualificationNotes', { max: L.notes }),
+    decisionProcess: text(e, b, 'decisionProcess', { max: L.notes }),
+    expectedCloseAt: timestamp(e, b, 'expectedCloseAt'),
+    estimatedDealAmount: decimalString(e, b, 'estimatedDealAmount'),
+    currency: currencyCode(e, b, 'currency'),
     collegeId: uuidField(e, b, 'collegeId'),
     assignedToId: uuidField(e, b, 'assignedToId'),
     nextFollowupDate: timestamp(e, b, 'nextFollowupDate'),
@@ -240,16 +326,36 @@ function leadFields(e: Errors, b: Record<string, unknown>, creating: boolean): L
   };
   if (out.phone && !PHONE.test(out.phone)) e.phone = 'phone is not a valid phone number.';
   if (out.email && !EMAIL.test(out.email)) e.email = 'email is not a valid email address.';
+  if (out.estimatedDealAmount !== undefined && !out.currency) e.currency = 'Currency is required when an indicative amount is provided.';
+  if (out.currency !== undefined && out.estimatedDealAmount === undefined && creating) e.estimatedDealAmount = 'Amount is required when a currency is provided.';
   return out;
 }
-const LEAD_KEYS = ['clientName', 'contactPerson', 'phone', 'email', 'interestedService', 'leadSource', 'interestLevel', 'estimatedDealValue', 'collegeId', 'assignedToId', 'nextFollowupDate', 'notes'];
+function decimalString(errors: Errors, body: Record<string, unknown>, key: string): string | undefined {
+  const value = body[key];
+  if (value === undefined) return undefined;
+  if (typeof value !== 'string' || !/^(0|[1-9]\d{0,14})(\.\d{1,4})?$/.test(value)) {
+    errors[key] = `${key} must be a non-negative decimal with up to 4 fractional digits.`;
+    return undefined;
+  }
+  return value;
+}
+function currencyCode(errors: Errors, body: Record<string, unknown>, key: string): string | undefined {
+  const value = body[key];
+  if (value === undefined) return undefined;
+  if (typeof value !== 'string' || !/^[A-Z]{3}$/.test(value)) {
+    errors[key] = `${key} must be a three-letter uppercase ISO currency code.`;
+    return undefined;
+  }
+  return value;
+}
+const LEAD_KEYS = ['clientName', 'contactPerson', 'phone', 'email', 'interestedService', 'leadSource', 'interestLevel', 'estimatedDealValue', 'collegeId', 'assignedToId', 'nextFollowupDate', 'notes', 'pillar', 'salesAccountId', 'salesContactId', 'qualificationNotes', 'decisionProcess', 'expectedCloseAt', 'estimatedDealAmount', 'currency'];
 
 /** GET /api/sales/leads — ?stage&assignedToId&collegeId&q&page&pageSize (scope: own leads, or all for ORG holders). */
 export async function handleListLeads(request: Request, deps: SalesDeps): Promise<NextResponse> {
   const g = await gate(request, deps, VIEW, false);
   if (!g.ok) return g.response;
   const url = new URL(request.url);
-  const f = queryFilters(url, { stage: LEAD_STAGES, assignedToId: 'uuid', collegeId: 'uuid' });
+  const f = queryFilters(url, { stage: LEAD_STAGES, assignedToId: 'uuid', collegeId: 'uuid', pillar: SALES_PILLARS });
   if (!f.ok) return f.response;
   const q = (url.searchParams.get('q') ?? '').trim();
   if (q.length > 100) return invalid({ q: 'q must be at most 100 characters.' });
@@ -259,6 +365,7 @@ export async function handleListLeads(request: Request, deps: SalesDeps): Promis
   if (f.values.stage) filter.currentStage = f.values.stage;
   if (f.values.assignedToId) filter.assignedToId = f.values.assignedToId;
   if (f.values.collegeId) filter.collegeId = f.values.collegeId;
+  if (f.values.pillar) filter.pillar = f.values.pillar;
   if (q) filter.OR = [{ clientName: { contains: q, mode: 'insensitive' } }, { contactPerson: { contains: q, mode: 'insensitive' } }];
   const { take, skip, page, pageSize } = pageOf(url);
   const where = andWhere(scope.where, filter);
@@ -297,7 +404,7 @@ export async function handleGetLead(request: Request, id: string, deps: SalesDep
   try {
     const row = await deps.db.salesLead.findUnique({
       where: { id },
-      select: { ...LEAD_SELECT, followups: { select: { id: true, followupDate: true, interactionType: true, summary: true, outcome: true, nextFollowupDate: true, createdAt: true, conductedBy: PERSON }, orderBy: { followupDate: 'desc' } } },
+      select: { ...LEAD_SELECT, stageHistory: { select: { id: true, fromStage: true, toStage: true, reason: true, createdAt: true, actor: PERSON }, orderBy: { createdAt: 'asc' } }, followups: { select: { id: true, followupDate: true, interactionType: true, summary: true, outcome: true, outcomeDetails: true, nextFollowupDate: true, scheduledAt: true, createdAt: true, conductedBy: PERSON }, orderBy: { followupDate: 'desc' } } },
     });
     const visible = row && (row.assignedTo ? canSee(g.ctx, VIEW, [row.assignedTo.id]) : holdsAtOrg(g.ctx, VIEW));
     return visible ? json(row) : fail(404, 'Not found.');

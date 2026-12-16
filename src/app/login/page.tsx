@@ -5,6 +5,8 @@ import { useRouter } from 'next/navigation';
 import { fetchSessionIdentity, logoutSession } from '@/lib/session-identity-client';
 import { postLoginDestination } from '@/lib/return-path';
 import { resolveVerifiedDashboard } from '@/lib/dashboard-mapping';
+import { COUNSELOR_WORKSPACE_ROOT, isCounselorRoute } from '@/lib/counselor-workspace';
+import { SALES_WORKSPACE_ROOT, isSalesRoute } from '@/lib/sales-workspace';
 
 // Minimal Supabase sign-in page (Milestone 5). It does not change the app's demo identity
 // (AppContext); it only signs in to Supabase and shows what GET /api/auth/me returns.
@@ -32,6 +34,12 @@ async function verifiedPostLoginDestination(search: string): Promise<string> {
     return destination === '/employee/workspace' || destination.startsWith('/employee/workspace/')
       ? destination
       : '/employee/workspace';
+  }
+  if (resolution.kind === 'mapped' && resolution.dashboard === 'COUNSELOR') {
+    return isCounselorRoute(destination) ? destination : COUNSELOR_WORKSPACE_ROOT;
+  }
+  if (resolution.kind === 'mapped' && resolution.dashboard === 'SALES') {
+    return isSalesRoute(destination) ? destination : SALES_WORKSPACE_ROOT;
   }
   return destination;
 }

@@ -266,7 +266,7 @@ test('RBAC HTTP: views need rbac.view at ORG; mutations need their permission, s
 
 const SALES_EMP: Held[] = [['sales.view', 'OWN'], ['sales.manage', 'OWN']];
 const SALES_DIR: Held[] = [['sales.view', 'ORG'], ['sales.manage', 'ORG']];
-const leadInput = { clientName: 'Acme College', contactPerson: 'Dr. A', phone: '+91 98765 43210', email: 'a@acme.test', interestedService: 'FDP' };
+const leadInput = { clientName: 'Acme College', contactPerson: 'Dr. A', phone: '+91 98765 43210', email: 'a@acme.test', interestedService: 'FDP', pillar: 'EDUCATION' };
 const salesDb = (over: Record<string, unknown> = {}) => recorder({
   'employee.findUnique': { id: ID, status: 'ACTIVE' },
   $queryRawUnsafe: (sql: string) => (/rbac_holds_code/.test(sql) ? [{ holds: true }] : [{ id: ID }]),
@@ -296,12 +296,14 @@ test('Sales: the Sales Director assigns to any eligible employee; the assignee m
   assert.equal(await status(createLead(salesDb({ 'employee.findUnique': { id: ID, status: 'INACTIVE' } }).db, dir, { ...leadInput, assignedToId: ID }, null)), 422, 'inactive assignee');
 });
 
-test('Sales: stages — LOST needs a reason; CONVERTED is audited as a conversion; closed leads take no follow-ups', async () => {
+test('Sales: legacy stages are validated; quote-dependent CONVERTED is reserved; stage history is appended', async () => {
   const dir = ctxOf(SALES_DIR);
   assert.equal(await status(updateLead(salesDb().db, dir, ID, { currentStage: 'LOST' }, null)), 400);
+  assert.equal(await status(updateLead(salesDb().db, dir, ID, { currentStage: 'CONVERTED' }, null)), 409);
   const r = salesDb();
-  await updateLead(r.db, dir, ID, { currentStage: 'CONVERTED' }, null);
-  assert.equal((r.find('auditLog', 'create')[0].args as { data: { action: string } }).data.action, 'SALES_LEAD_CONVERTED');
+  await updateLead(r.db, dir, ID, { currentStage: 'INTERESTED' }, null);
+  assert.equal((r.find('salesLeadStageHistory', 'create')[0].args as { data: { fromStage: string; toStage: string } }).data.toStage, 'INTERESTED');
+  assert.equal((r.find('auditLog', 'create')[0].args as { data: { action: string } }).data.action, 'SALES_LEAD_STAGE');
   const closed = salesDb({ 'salesLead.findUniqueOrThrow': { id: ID, assignedToId: ID, currentStage: 'LOST', clientName: 'Acme' } });
   assert.equal(await status(addFollowup(closed.db, dir, ID, { interactionType: 'CALL', summary: 's', outcome: 'NEUTRAL' }, null)), 409);
   const f = salesDb();

@@ -1,7 +1,5 @@
-'use client';
-
-import { SalesView } from '@/modules/crm/SalesView';
+import { redirect } from 'next/navigation';
 
 export default function SalesFDPPage() {
-  return <SalesView defaultTab="FDP" />;
+  redirect('/sales/accounts?pillar=EDUCATION');
 }

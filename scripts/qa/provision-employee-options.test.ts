@@ -29,6 +29,40 @@ test('Trainer profile is fixed, allowlisted, and preserves generated employee ID
   assert.throws(() => parseProvisionEmployeeArgs(['--run-id','trainerdemo','--profile','founder','--dry-run']), /Usage:/);
 });
 
+test('Counselor profiles are fixed, dry-run capable and use the Education department', () => {
+  const first = parseProvisionEmployeeArgs(['--run-id','counselordemo1','--profile','counselor1','--dry-run']);
+  const second = parseProvisionEmployeeArgs(['--run-id','counselordemo2','--profile','counselor2','--dry-run']);
+  assert.deepEqual(first, { runId:'counselordemo1', dryRun:true, employeeId:'DEMO-QA-COUNSELORDEMO1-EMP01', name:'Counselor Demo 1', profile:'counselor1' });
+  assert.deepEqual(second, { runId:'counselordemo2', dryRun:true, employeeId:'DEMO-QA-COUNSELORDEMO2-EMP01', name:'Counselor Demo 2', profile:'counselor2' });
+  for (const profile of ['counselor1','counselor2'] as const) {
+    assert.equal(FIXTURE_PROFILES[profile].designation, 'Counselor');
+    assert.equal(FIXTURE_PROFILES[profile].department, 'Training & Education');
+  }
+  assert.equal(FIXTURE_PROFILES.counselor1.email(), 'counselordemo@awfishub.test');
+  assert.equal(FIXTURE_PROFILES.counselor2.email(), 'counselordemo2@awfishub.test');
+  assert.throws(() => parseProvisionEmployeeArgs(['--run-id','counselordemo1','--profile','counselor1','--name','Other Person','--dry-run']), /Usage:/);
+  assert.throws(() => parseProvisionEmployeeArgs(['--run-id','counselordemo1','--profile','counselor1','--employee-id','DEMO-OTHER','--dry-run']), /Usage:/);
+});
+
+test('Sales profiles are fixed, dry-run capable and use the stable SALES department code', () => {
+  const first = parseProvisionEmployeeArgs(['--run-id','salesdemo1','--profile','sales1','--dry-run']);
+  const second = parseProvisionEmployeeArgs(['--run-id','salesdemo2','--profile','sales2','--dry-run']);
+  const director = parseProvisionEmployeeArgs(['--run-id','salesdirector','--profile','salesdirector','--dry-run']);
+  assert.deepEqual(first, { runId:'salesdemo1', dryRun:true, employeeId:'DEMO-QA-SALESDEMO1-EMP01', name:'Sales Demo 1', profile:'sales1' });
+  assert.deepEqual(second, { runId:'salesdemo2', dryRun:true, employeeId:'DEMO-QA-SALESDEMO2-EMP01', name:'Sales Demo 2', profile:'sales2' });
+  assert.deepEqual(director, { runId:'salesdirector', dryRun:true, employeeId:'DEMO-QA-SALESDIRECTOR-EMP01', name:'Sales Director Demo', profile:'salesdirector' });
+  for (const profile of ['sales1','sales2','salesdirector'] as const) {
+    assert.equal(FIXTURE_PROFILES[profile].departmentCode, 'SALES');
+  }
+  assert.equal(FIXTURE_PROFILES.sales1.email(), 'salesdemo@awfishub.test');
+  assert.equal(FIXTURE_PROFILES.sales2.email(), 'salesdemo2@awfishub.test');
+  assert.equal(FIXTURE_PROFILES.salesdirector.email(), 'salesdirector@awfishub.test');
+  assert.equal(FIXTURE_PROFILES.sales1.designation, 'Sales Employee');
+  assert.equal(FIXTURE_PROFILES.salesdirector.designation, 'Sales Director');
+  assert.throws(() => parseProvisionEmployeeArgs(['--run-id','salesdemo1','--profile','sales1','--name','Someone Else','--dry-run']), /Usage:/);
+  assert.throws(() => parseProvisionEmployeeArgs(['--run-id','salesdemo1','--profile','sales1','--employee-id','DEMO-OTHER','--dry-run']), /Usage:/);
+});
+
 test('QA provisioning rejects unsafe or conflicting option combinations', () => {
   for (const args of [
     ['--run-id', 'hr0001'],

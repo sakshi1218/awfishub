@@ -8,6 +8,8 @@ import AppLayout from '@/components/layout/AppLayout';
 import { isAuthPath } from '@/lib/auth-paths';
 import { isEmployeeWorkspacePath } from '@/lib/employee-shell-selection';
 import { isTrainerRoute } from '@/lib/trainer-workspace';
+import { isCounselorRoute } from '@/lib/counselor-workspace';
+import { isSalesRoute } from '@/lib/sales-workspace';
 import AuthLayout from './AuthLayout';
 
 // Chooses the page shell (Milestone 6H). Authentication pages get AuthLayout and do NOT mount
@@ -24,7 +26,7 @@ export default function RouteShell({ children }: { children: React.ReactNode }) 
   if (isAuthPath(pathname) && pathname !== '/') return <AuthLayout>{children}</AuthLayout>;
   return (
     <AuthProvider>
-      {isEmployeeWorkspacePath(pathname) || isTrainerRoute(pathname)
+      {isEmployeeWorkspacePath(pathname) || isTrainerRoute(pathname) || isCounselorRoute(pathname) || isSalesRoute(pathname)
         ? children
         : <AppProvider><AppLayout>{children}</AppLayout></AppProvider>}
     </AuthProvider>

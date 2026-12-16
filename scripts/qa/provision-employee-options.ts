@@ -1,11 +1,16 @@
 const RUN_ID = /^[a-z0-9]{6,24}$/;
 const EMPLOYEE_ID = /^DEMO-[A-Z0-9-]{1,26}$/;
 const CONTROL_CHARS = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/;
-const USAGE = 'Usage: ... provision-employee.ts --run-id <6-24 lowercase letters/digits> [--profile generic|trainer] [--employee-id DEMO-...] [--name <display name>] --dry-run | --confirm-create';
+const USAGE = 'Usage: ... provision-employee.ts --run-id <6-24 lowercase letters/digits> [--profile generic|trainer|counselor1|counselor2|sales1|sales2|salesdirector] [--employee-id DEMO-...] [--name <display name>] --dry-run | --confirm-create';
 
 export const FIXTURE_PROFILES = {
   generic: { email: (runId: string) => `qa+${runId}@awfishub.test`, name: (runId: string) => `QA Employee ${runId.toUpperCase()}`, designation: 'QA Test Employee', department: null },
   trainer: { email: () => 'trainerdemo@awfishub.test', name: () => 'Trainer Demo', designation: 'Trainer', department: 'Training & Education' },
+  counselor1: { email: () => 'counselordemo@awfishub.test', name: () => 'Counselor Demo 1', designation: 'Counselor', department: 'Training & Education' },
+  counselor2: { email: () => 'counselordemo2@awfishub.test', name: () => 'Counselor Demo 2', designation: 'Counselor', department: 'Training & Education' },
+  sales1: { email: () => 'salesdemo@awfishub.test', name: () => 'Sales Demo 1', designation: 'Sales Employee', department: null, departmentCode: 'SALES' },
+  sales2: { email: () => 'salesdemo2@awfishub.test', name: () => 'Sales Demo 2', designation: 'Sales Employee', department: null, departmentCode: 'SALES' },
+  salesdirector: { email: () => 'salesdirector@awfishub.test', name: () => 'Sales Director Demo', designation: 'Sales Director', department: null, departmentCode: 'SALES' },
 } as const;
 export type ProvisionEmployeeOptions = { runId: string; dryRun: boolean; employeeId: string; name: string; profile: keyof typeof FIXTURE_PROFILES };
 
@@ -46,7 +51,7 @@ export function parseProvisionEmployeeArgs(args: string[]): ProvisionEmployeeOpt
   const employeeId = values.get('--employee-id') ?? (runId ? `DEMO-QA-${runId.toUpperCase()}-EMP01` : '');
   const name = values.get('--name') ?? (runId ? config?.name(runId) : '');
   if (!runId || !RUN_ID.test(runId) || dryRun === confirm || !EMPLOYEE_ID.test(employeeId)
-    || !config || (profile === 'trainer' && (values.has('--name') || values.has('--employee-id')))
+    || !config || (profile !== 'generic' && (values.has('--name') || values.has('--employee-id')))
     || !name.trim() || name.trim().length > 120 || CONTROL_CHARS.test(name)) throw new Error(USAGE);
   return { runId, dryRun, employeeId, name: name.trim(), profile };
 }

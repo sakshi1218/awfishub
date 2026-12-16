@@ -25,9 +25,8 @@ export default function EmployeeWorkspaceLayout({ children }: { children: ReactN
   const authorized = status === 'signed-in'
     && identity?.eligible === true
     && identity.employee.status === 'ACTIVE'
-    && identity.roles.includes('EMPLOYEE')
-    && resolution.kind === 'mapped'
-    && resolution.dashboard === 'EMPLOYEE';
+    && ((identity.roles.includes('EMPLOYEE') && resolution.kind === 'mapped' && resolution.dashboard === 'EMPLOYEE')
+      || identity.roles.includes('SALES_DIRECTOR') || identity.roles.includes('SALES_EMPLOYEE') || identity.isFounder === true);
 
   useEffect(() => {
     if (!authorized || !identityHolds(identity, 'notifications.view_own')) {

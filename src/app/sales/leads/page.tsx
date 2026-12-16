@@ -1,7 +1,6 @@
-'use client';
-
-import { SalesView } from '@/modules/crm/SalesView';
+import SalesLeadsWorkspace from '@/components/sales/SalesLeadsWorkspace';
+export const dynamic = 'force-dynamic';
 
 export default function SalesLeadsPage() {
-  return <SalesView defaultTab="CRM" />;
+  return <SalesLeadsWorkspace/>;
 }

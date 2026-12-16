@@ -52,22 +52,29 @@ async function main() {
     }
 
     const email = fixture.email(runId);
-    const department = fixture.department ? await prisma.department.findUnique({ where: { name: fixture.department }, select: { id: true } }) : null;
-    if (fixture.department && !department) throw new ProvisioningError(`Approved fixture department not found: ${fixture.department}.`);
+    const departmentCode = 'departmentCode' in fixture ? fixture.departmentCode : undefined;
+    const department = departmentCode
+      ? await prisma.department.findUnique({ where: { code: departmentCode }, select: { id: true, code: true, name: true, isActive: true } })
+      : fixture.department
+        ? await prisma.department.findUnique({ where: { name: fixture.department }, select: { id: true, code: true, name: true, isActive: true } })
+        : null;
+    if ((departmentCode || fixture.department) && !department) throw new ProvisioningError(`Approved fixture department not found: ${departmentCode ?? fixture.department}.`);
+    if (department && !department.isActive) throw new ProvisioningError(`Approved fixture department is inactive: ${department.code ?? departmentCode ?? fixture.department}.`);
     const existing = await prisma.employee.findUnique({ where: { employeeId }, select: { id: true, employeeId: true, email: true, name: true, designation: true, departmentId: true, status: true, isDemo: true, identityVerifiedAt: true, authUserId: true } });
     if (existing && (existing.email !== email || existing.name !== name || existing.designation !== fixture.designation
       || existing.departmentId !== (department?.id ?? null)
       || existing.status !== 'ACTIVE' || existing.isDemo || existing.identityVerifiedAt !== null || existing.authUserId !== null)) {
       throw new ProvisioningError('The run identifier already belongs to a record that does not match the expected unverified QA fixture; no changes were made.');
     }
-    if (await prisma.employee.findUnique({ where: { email }, select: { id: true } }) && !existing) {
+    if (await prisma.employee.findFirst({ where: { email: { equals: email, mode: 'insensitive' } }, select: { id: true } }) && !existing) {
       throw new ProvisioningError('The approved synthetic email is already used by another record; no changes were made.');
     }
     if (await prisma.employee.findFirst({ where: { name, designation: fixture.designation }, select: { id: true } }) && !existing) throw new ProvisioningError('A conflicting identity already uses this approved fixture name and designation.');
 
     const outcome = existing ? 'already-present' : dryRun ? 'would-create' : 'created';
+    const departmentSummary = department ? { id: department.id, code: department.code, name: department.name } : null;
     if (dryRun) {
-      process.stdout.write(JSON.stringify({ outcome, projectRef: EXPECTED_PROJECT_REF, employeeId, status: 'ACTIVE', identityVerified: false, authLinked: false }) + '\n');
+      process.stdout.write(JSON.stringify({ outcome, projectRef: EXPECTED_PROJECT_REF, employeeId, department: departmentSummary, status: 'ACTIVE', identityVerified: false, authLinked: false }) + '\n');
       return;
     }
 
@@ -90,7 +97,7 @@ async function main() {
       manifest.fixtures.push({ employeeId: employee.employeeId, employeeUuid: employee.id, email: employee.email, status: employee.status, createdAt: new Date().toISOString(), identityVerified: false, authLinked: false });
       await writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, { flag: 'w', mode: 0o600 });
     }
-    process.stdout.write(JSON.stringify({ outcome, projectRef: EXPECTED_PROJECT_REF, employeeId: employee.employeeId, status: employee.status, identityVerified: employee.identityVerifiedAt !== null, authLinked: employee.authUserId !== null }) + '\n');
+    process.stdout.write(JSON.stringify({ outcome, projectRef: EXPECTED_PROJECT_REF, employeeId: employee.employeeId, department: departmentSummary, status: employee.status, identityVerified: employee.identityVerifiedAt !== null, authLinked: employee.authUserId !== null }) + '\n');
   } finally {
     await prisma?.$disconnect();
     await markerReader.close();

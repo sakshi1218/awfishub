@@ -13,7 +13,7 @@
 // The demo persona (AppContext) is never an input here.
 import type { SessionIdentity, SessionIdentityState } from './session-identity-client';
 
-export type VerifiedDashboard = 'FOUNDER' | 'ADMIN' | 'HR' | 'TRAINER' | 'EMPLOYEE';
+export type VerifiedDashboard = 'FOUNDER' | 'ADMIN' | 'HR' | 'TRAINER' | 'COUNSELOR' | 'SALES' | 'EMPLOYEE';
 
 export type DashboardResolution =
   | { kind: 'loading' }
@@ -28,9 +28,12 @@ const ROLE_WORKSPACES = {
   ADMIN: 'ADMIN',
   HR: 'HR',
   TRAINER: 'TRAINER',
+  COUNSELOR: 'COUNSELOR',
+  SALES_DIRECTOR: 'SALES',
+  SALES_EMPLOYEE: 'SALES',
 } as const satisfies Record<string, VerifiedDashboard>;
 
-const ROLE_WORKSPACE_PRIORITY: readonly (keyof typeof ROLE_WORKSPACES)[] = ['ADMIN', 'HR', 'TRAINER'];
+const ROLE_WORKSPACE_PRIORITY: readonly (keyof typeof ROLE_WORKSPACES)[] = ['ADMIN', 'HR', 'TRAINER', 'COUNSELOR', 'SALES_DIRECTOR', 'SALES_EMPLOYEE'];
 
 export function resolveVerifiedDashboard(
   status: SessionIdentityState['kind'] | 'loading',

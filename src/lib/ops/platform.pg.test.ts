@@ -66,7 +66,7 @@ let SD = '', SE = '', SE2 = '', ADMIN = '', T = '', D = '', OUT = '';
 before(async () => {
   if (skip) return;
   owner = await connectPgTest('owner', targets.owner!);
-  await requirePgBaseline(owner, 'platform', ['original-11', 'phase-9.1', 'wave-a', 'wave-a-fix1', 'wave-a-fix1-history', 'admin-delegation-policy']);
+  await requirePgBaseline(owner, 'platform', ['original-11', 'phase-9.1', 'wave-a', 'wave-a-fix1', 'wave-a-fix1-history', 'admin-delegation-policy', 'sales-batch1']);
   app = await connectPgTest('app', targets.app!);
   founder = await mkEmp();
   await owner.$executeRawUnsafe(
@@ -94,7 +94,7 @@ after(async () => {
   }
 });
 
-const lead = (name: string) => ({ clientName: name, contactPerson: 'Dr. Test', phone: '+91 90000 00000', email: 'contact@example.test', interestedService: 'FDP' });
+const lead = (name: string) => ({ clientName: name, contactPerson: 'Dr. Test', phone: '+91 90000 00000', email: 'contact@example.test', interestedService: 'FDP', pillar: 'EDUCATION' });
 
 test('sales: employee owns their leads; director reassigns; assignee is notified; outsiders see nothing', { skip }, async () => {
   const se = await ctxOf(SE);
@@ -119,14 +119,16 @@ test('sales: employee owns their leads; director reassigns; assignee is notified
   // Another person cannot mark SE's notification read (the update is filtered to the caller's rows).
   const other = await (await handleMarkRead(patch('/api/notifications', { ids: [n.id] }), as(await ctxOf(SE2)))).json() as { updated: number };
   assert.equal(other.updated, 0);
-  // Stages and follow-ups.
+  // Stage history and follow-ups.
   assert.equal(await status(updateLead(db(), sd, mine.id, { currentStage: 'LOST' }, null)), 400);
+  await updateLead(db(), se, mine.id, { currentStage: 'CONTACTED' }, null);
   await addFollowup(db(), se, mine.id, { interactionType: 'CALL', summary: 'Discussed FDP calendar', outcome: 'POSITIVE' }, null);
-  const converted = await updateLead(db(), se, mine.id, { currentStage: 'CONVERTED' }, null);
-  assert.equal(converted.currentStage, 'CONVERTED');
+  assert.equal(await status(updateLead(db(), se, mine.id, { currentStage: 'CONVERTED' }, null)), 409, 'quote-dependent close is reserved for Batch 2');
+  const lost = await updateLead(db(), se, mine.id, { currentStage: 'LOST', lostReason: 'Timing not suitable' }, null);
+  assert.equal(lost.currentStage, 'LOST');
   assert.equal(await status(addFollowup(db(), se, mine.id, { interactionType: 'CALL', summary: 'x', outcome: 'NEUTRAL' }, null)), 409);
   const audits = await owner.$queryRawUnsafe<{ action: string }[]>(`SELECT "action" FROM public."AuditLog" WHERE "entityId" = $1 ORDER BY "createdAt", "id"`, mine.id);
-  assert.deepEqual(audits.map((a) => a.action), ['SALES_LEAD_CREATE', 'SALES_FOLLOWUP_CREATE', 'SALES_LEAD_CONVERTED']);
+  assert.deepEqual(new Set(audits.map((a) => a.action)), new Set(['SALES_LEAD_CREATE', 'SALES_FOLLOWUP_CREATE', 'SALES_LEAD_STAGE', 'SALES_LEAD_LOST']));
 });
 
 test('colleges: only the ORG sales manager creates; every sales holder searches; visits belong to the visitor', { skip }, async () => {

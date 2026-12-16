@@ -15,167 +15,195 @@ datasource db {
 }
 
 model Department {
-  id                 String      @id @default(uuid()) @db.Uuid
-  name               String      @unique
-  code               String      @unique
+  id                 String    @id @default(uuid()) @db.Uuid
+  name               String    @unique
+  code               String    @unique
   description        String?
-  headOfDepartmentId String?     @db.Uuid
-  headOfDepartment   Employee?   @relation("DepartmentHead", fields: [headOfDepartmentId], references: [id], onDelete: SetNull)
-  isActive           Boolean     @default(true)
-  createdAt          DateTime    @default(now()) @db.Timestamptz(3)
-  updatedAt          DateTime    @updatedAt @db.Timestamptz(3)
+  headOfDepartmentId String?   @db.Uuid
+  headOfDepartment   Employee? @relation("DepartmentHead", fields: [headOfDepartmentId], references: [id], onDelete: SetNull)
+  isActive           Boolean   @default(true)
+  createdAt          DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime  @updatedAt @db.Timestamptz(3)
 
-  employees          Employee[]  @relation("DepartmentEmployees")
-  accessGrants       DepartmentAccessGrant[]
-  tasks              Task[]
-  salesTargets       SalesTarget[]
-  projects           Project[]
-  assetsHeld         Asset[]            @relation("AssetDepartmentHolder")
-  assetAssignmentsFromDepartment AssetAssignment[] @relation("AssetAssignmentFromDepartment")
-  assetAssignmentsToDepartment   AssetAssignment[] @relation("AssetAssignmentToDepartment")
+  employees                      Employee[]              @relation("DepartmentEmployees")
+  accessGrants                   DepartmentAccessGrant[]
+  tasks                          Task[]
+  salesTargets                   SalesTarget[]
+  projects                       Project[]
+  assetsHeld                     Asset[]                 @relation("AssetDepartmentHolder")
+  assetAssignmentsFromDepartment AssetAssignment[]       @relation("AssetAssignmentFromDepartment")
+  assetAssignmentsToDepartment   AssetAssignment[]       @relation("AssetAssignmentToDepartment")
 
   @@index([headOfDepartmentId])
 }
 
 model Employee {
-  id                   String      @id @default(uuid()) @db.Uuid
-  employeeId           String      @unique
-  name                 String
-  email                String      @unique
+  id           String      @id @default(uuid()) @db.Uuid
+  employeeId   String      @unique
+  name         String
+  email        String      @unique
   // Supabase Auth user id (auth.users.id). The only identity link used by requireUser();
   // null until an employee's account is explicitly linked. Email is never used for identity.
-  authUserId           String?     @unique @db.Uuid
-  phone                String?
-  avatarUrl            String?
-  designation          String
-  role                 String      @default("EMPLOYEE") // FOUNDER, DIRECTOR, MANAGER, EMPLOYEE, SALES_DIRECTOR, SALES_EMPLOYEE
-  departmentId         String?     @db.Uuid
-  department           Department? @relation("DepartmentEmployees", fields: [departmentId], references: [id], onDelete: SetNull)
+  authUserId   String?     @unique @db.Uuid
+  phone        String?
+  avatarUrl    String?
+  designation  String
+  role         String      @default("EMPLOYEE") // FOUNDER, DIRECTOR, MANAGER, EMPLOYEE, SALES_DIRECTOR, SALES_EMPLOYEE
+  departmentId String?     @db.Uuid
+  department   Department? @relation("DepartmentEmployees", fields: [departmentId], references: [id], onDelete: SetNull)
 
-  reportingManagerId   String?     @db.Uuid
-  reportingManager     Employee?   @relation("ManagerSubordinates", fields: [reportingManagerId], references: [id], onDelete: SetNull)
-  subordinates         Employee[]  @relation("ManagerSubordinates")
+  reportingManagerId String?    @db.Uuid
+  reportingManager   Employee?  @relation("ManagerSubordinates", fields: [reportingManagerId], references: [id], onDelete: SetNull)
+  subordinates       Employee[] @relation("ManagerSubordinates")
 
-  reportingDirectorId  String?     @db.Uuid
-  reportingDirector    Employee?   @relation("DirectorSubordinates", fields: [reportingDirectorId], references: [id], onDelete: SetNull)
-  directorSubordinates Employee[]  @relation("DirectorSubordinates")
+  reportingDirectorId  String?    @db.Uuid
+  reportingDirector    Employee?  @relation("DirectorSubordinates", fields: [reportingDirectorId], references: [id], onDelete: SetNull)
+  directorSubordinates Employee[] @relation("DirectorSubordinates")
 
-  joiningDate          DateTime    @default(now()) @db.Timestamptz(3)
-  status               String      @default("ACTIVE") // ACTIVE, INACTIVE, ON_LEAVE
-  responsibilities     String?
+  joiningDate      DateTime @default(now()) @db.Timestamptz(3)
+  status           String   @default("ACTIVE") // ACTIVE, INACTIVE, ON_LEAVE
+  responsibilities String?
 
-  leaveBalanceCasual   Int         @default(12)
-  leaveBalanceSick     Int         @default(10)
-  leaveBalancePrivilege Int        @default(15)
+  leaveBalanceCasual    Int @default(12)
+  leaveBalanceSick      Int @default(10)
+  leaveBalancePrivilege Int @default(15)
 
   // RBAC (Milestone 7B). Demo/seed records can never receive roles or grants (database-enforced).
   // identityVerifiedAt is set only after the Founder verifies the record as a real employee; roles
   // and grants require it. Verification and demo status are never inferred.
-  isDemo               Boolean     @default(false)
-  identityVerifiedAt   DateTime?   @db.Timestamptz(3)
-  identityVerifiedById String?     @db.Uuid
-  identityVerifiedBy   Employee?   @relation("IdentityVerifier", fields: [identityVerifiedById], references: [id], onDelete: Restrict)
-  identitiesVerified   Employee[]  @relation("IdentityVerifier")
+  isDemo               Boolean    @default(false)
+  identityVerifiedAt   DateTime?  @db.Timestamptz(3)
+  identityVerifiedById String?    @db.Uuid
+  identityVerifiedBy   Employee?  @relation("IdentityVerifier", fields: [identityVerifiedById], references: [id], onDelete: Restrict)
+  identitiesVerified   Employee[] @relation("IdentityVerifier")
 
-  createdAt            DateTime    @default(now()) @db.Timestamptz(3)
-  updatedAt            DateTime    @updatedAt @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
 
   // Relations
-  departmentsHeaded    Department[] @relation("DepartmentHead")
-  reportingHistory     ReportingHistory[] @relation("ReportingHistoryEmployee")
-  reportingHistoryPreviousManager  ReportingHistory[] @relation("ReportingHistoryPreviousManager")
-  reportingHistoryNewManager       ReportingHistory[] @relation("ReportingHistoryNewManager")
-  reportingHistoryPreviousDirector ReportingHistory[] @relation("ReportingHistoryPreviousDirector")
-  reportingHistoryNewDirector      ReportingHistory[] @relation("ReportingHistoryNewDirector")
-  reportingHistoryChanges          ReportingHistory[] @relation("ReportingHistoryChangedBy")
-  tasksAssigned        Task[]      @relation("TaskCreator")
-  tasksReceived        Task[]      @relation("TaskAssignee")
-  taskComments         TaskComment[]
-  taskAttachmentsUploaded TaskAttachment[] @relation("TaskAttachmentUploader")
-  dailyReports         DailyReport[]
-  dailyReportsReviewed DailyReport[] @relation("ReportReviewer")
-  meetingsHosted       Meeting[]   @relation("MeetingHost")
-  meetingParticipations MeetingParticipant[]
-  meetingActionItems   MeetingActionItem[]
+  departmentsHeaded                Department[]         @relation("DepartmentHead")
+  reportingHistory                 ReportingHistory[]   @relation("ReportingHistoryEmployee")
+  reportingHistoryPreviousManager  ReportingHistory[]   @relation("ReportingHistoryPreviousManager")
+  reportingHistoryNewManager       ReportingHistory[]   @relation("ReportingHistoryNewManager")
+  reportingHistoryPreviousDirector ReportingHistory[]   @relation("ReportingHistoryPreviousDirector")
+  reportingHistoryNewDirector      ReportingHistory[]   @relation("ReportingHistoryNewDirector")
+  reportingHistoryChanges          ReportingHistory[]   @relation("ReportingHistoryChangedBy")
+  tasksAssigned                    Task[]               @relation("TaskCreator")
+  tasksReceived                    Task[]               @relation("TaskAssignee")
+  taskComments                     TaskComment[]
+  taskAttachmentsUploaded          TaskAttachment[]     @relation("TaskAttachmentUploader")
+  dailyReports                     DailyReport[]
+  dailyReportsReviewed             DailyReport[]        @relation("ReportReviewer")
+  meetingsHosted                   Meeting[]            @relation("MeetingHost")
+  meetingParticipations            MeetingParticipant[]
+  meetingActionItems               MeetingActionItem[]
 
   collegeVisits        CollegeVisit[]
   fdpSessionsConducted FDPSession[]
   leadsAssigned        SalesLead[]
   salesFollowups       SalesFollowup[]
   salesTargets         SalesTarget[]
+  salesCommercialTargets SalesCommercialTarget[]
+  salesCommercialTargetsCreated SalesCommercialTarget[] @relation("SalesCommercialTargetCreator")
+  salesAccountsCreated SalesAccount[] @relation("SalesAccountCreator")
+  salesContactsCreated SalesContact[] @relation("SalesContactCreator")
+  salesLeadStageEvents SalesLeadStageHistory[] @relation("SalesLeadStageActor")
+  salesFollowupEvents SalesFollowupEvent[]
+  salesProposalsCreated SalesProposal[] @relation("SalesProposalCreator")
+  salesQuotesPrepared SalesQuoteVersion[] @relation("SalesQuotePreparer")
+  salesQuotesAuthorized SalesQuoteVersion[] @relation("SalesQuoteAuthorizer")
+  salesDealsClosed SalesDealClosure[] @relation("SalesDealCloser")
 
-  attendances          Attendance[]
-  leaveRequests        LeaveRequest[]
-  leaveApprovals       LeaveRequest[] @relation("LeaveApprover")
-  notifications        Notification[]
-  auditLogs            AuditLog[]
-  documents            EmployeeDocument[] @relation("EmployeeDocumentEmployee")
-  documentsUploaded    EmployeeDocument[] @relation("EmployeeDocumentUploader")
-  documentsReviewed    EmployeeDocument[] @relation("EmployeeDocumentReviewer")
-  accountLinkTokens    AccountLinkToken[] @relation("LinkTokenEmployee")
-  accountLinkTokensIssued AccountLinkToken[] @relation("LinkTokenIssuer")
-  tdsCredential        TdsCredential?
-  tdsSession           TdsSession[]
-  tdsAccess            TdsAccess?
-  tdsAccessGrants      TdsAccess[] @relation("TdsAccessGrantor")
-  tdsFilingsAssigned   TdsFiling[] @relation("TdsFilingAssignee")
-  tdsFilingsDeductee   TdsFiling[] @relation("TdsEmployeeDeductee")
-  tdsFilingsCreated    TdsFiling[] @relation("TdsFilingCreator")
-  tdsFilingsUpdated    TdsFiling[] @relation("TdsFilingUpdater")
-  tdsStatusChanges     TdsStatusHistory[]
-  tdsAssignmentChanges TdsAssignmentHistory[] @relation("TdsAssignmentActor")
-  tdsAssignmentsMade   TdsAssignmentHistory[] @relation("TdsAssignmentAssignee")
-  tdsAssignmentsFrom   TdsAssignmentHistory[] @relation("TdsAssignmentFormer")
+  counselorInquiriesAssigned    StudentInquiry[]                    @relation("StudentInquiryAssignee")
+  counselorInquiriesCreated     StudentInquiry[]                    @relation("StudentInquiryCreator")
+  counselorInquiriesArchived    StudentInquiry[]                    @relation("StudentInquiryArchiver")
+  counselorAssignmentEventsFrom CounselorInquiryAssignmentHistory[] @relation("CounselorInquiryPreviousAssignee")
+  counselorAssignmentEventsTo   CounselorInquiryAssignmentHistory[] @relation("CounselorInquiryNewAssignee")
+  counselorAssignmentEventsMade CounselorInquiryAssignmentHistory[] @relation("CounselorInquiryAssignmentActor")
+  counselorPipelineEvents       CounselorInquiryStatusHistory[]     @relation("CounselorInquiryStatusActor")
+  counselorInquiryActivities    CounselorInquiryActivity[]          @relation("CounselorInquiryActivityActor")
+  counselingSessionsAssigned    CounselingSession[]                 @relation("CounselingSessionCounselor")
+  counselingSessionsCreated     CounselingSession[]                 @relation("CounselingSessionCreator")
+  counselorFollowUpsAssigned    CounselorFollowUp[]                 @relation("CounselorFollowUpOwner")
+  counselorFollowUpsCreated     CounselorFollowUp[]                 @relation("CounselorFollowUpCreator")
+  counselorAdmissionsAssigned   AdmissionApplication[]              @relation("CounselorAdmissionOwner")
+  counselorAdmissionsCreated    AdmissionApplication[]              @relation("CounselorAdmissionCreator")
+  counselorAdmissionsReviewed   AdmissionApplication[]              @relation("CounselorAdmissionReviewer")
+  counselorOperationEvents      CounselorOperationHistory[]         @relation("CounselorOperationActor")
+  counselorAdmissionEvents      CounselorAdmissionHistory[]         @relation("CounselorAdmissionActor")
+
+  attendances             Attendance[]
+  leaveRequests           LeaveRequest[]
+  leaveApprovals          LeaveRequest[]         @relation("LeaveApprover")
+  notifications           Notification[]
+  auditLogs               AuditLog[]
+  documents               EmployeeDocument[]     @relation("EmployeeDocumentEmployee")
+  documentsUploaded       EmployeeDocument[]     @relation("EmployeeDocumentUploader")
+  documentsReviewed       EmployeeDocument[]     @relation("EmployeeDocumentReviewer")
+  accountLinkTokens       AccountLinkToken[]     @relation("LinkTokenEmployee")
+  accountLinkTokensIssued AccountLinkToken[]     @relation("LinkTokenIssuer")
+  tdsCredential           TdsCredential?
+  tdsSession              TdsSession[]
+  tdsAccess               TdsAccess?
+  tdsAccessGrants         TdsAccess[]            @relation("TdsAccessGrantor")
+  tdsFilingsAssigned      TdsFiling[]            @relation("TdsFilingAssignee")
+  tdsFilingsDeductee      TdsFiling[]            @relation("TdsEmployeeDeductee")
+  tdsFilingsCreated       TdsFiling[]            @relation("TdsFilingCreator")
+  tdsFilingsUpdated       TdsFiling[]            @relation("TdsFilingUpdater")
+  tdsStatusChanges        TdsStatusHistory[]
+  tdsAssignmentChanges    TdsAssignmentHistory[] @relation("TdsAssignmentActor")
+  tdsAssignmentsMade      TdsAssignmentHistory[] @relation("TdsAssignmentAssignee")
+  tdsAssignmentsFrom      TdsAssignmentHistory[] @relation("TdsAssignmentFormer")
 
   // RBAC relations (Milestone 7B)
-  roleAssignments          EmployeeRole[]            @relation("EmployeeRoleHolder")
-  roleAssignmentsMade      EmployeeRole[]            @relation("EmployeeRoleAssigner")
-  roleAssignmentsRevoked   EmployeeRole[]            @relation("EmployeeRoleRevoker")
-  permissionGrants         EmployeePermissionGrant[] @relation("PermissionGrantHolder")
-  permissionGrantsMade     EmployeePermissionGrant[] @relation("PermissionGrantGrantor")
-  permissionGrantsRevoked  EmployeePermissionGrant[] @relation("PermissionGrantRevoker")
-  bundleGrants             EmployeeBundleGrant[]     @relation("BundleGrantHolder")
-  bundleGrantsMade         EmployeeBundleGrant[]     @relation("BundleGrantGrantor")
-  bundleGrantsRevoked      EmployeeBundleGrant[]     @relation("BundleGrantRevoker")
-  departmentGrants         DepartmentAccessGrant[]   @relation("DepartmentGrantHolder")
-  departmentGrantsMade     DepartmentAccessGrant[]   @relation("DepartmentGrantGrantor")
-  departmentGrantsRevoked  DepartmentAccessGrant[]   @relation("DepartmentGrantRevoker")
-  leaveApprovalActions     LeaveApproval[]           @relation("LeaveApprovalActor")
-  leaveCancellations       LeaveRequest[]            @relation("LeaveCanceller")
+  roleAssignments                EmployeeRole[]                @relation("EmployeeRoleHolder")
+  roleAssignmentsMade            EmployeeRole[]                @relation("EmployeeRoleAssigner")
+  roleAssignmentsRevoked         EmployeeRole[]                @relation("EmployeeRoleRevoker")
+  permissionGrants               EmployeePermissionGrant[]     @relation("PermissionGrantHolder")
+  permissionGrantsMade           EmployeePermissionGrant[]     @relation("PermissionGrantGrantor")
+  permissionGrantsRevoked        EmployeePermissionGrant[]     @relation("PermissionGrantRevoker")
+  bundleGrants                   EmployeeBundleGrant[]         @relation("BundleGrantHolder")
+  bundleGrantsMade               EmployeeBundleGrant[]         @relation("BundleGrantGrantor")
+  bundleGrantsRevoked            EmployeeBundleGrant[]         @relation("BundleGrantRevoker")
+  departmentGrants               DepartmentAccessGrant[]       @relation("DepartmentGrantHolder")
+  departmentGrantsMade           DepartmentAccessGrant[]       @relation("DepartmentGrantGrantor")
+  departmentGrantsRevoked        DepartmentAccessGrant[]       @relation("DepartmentGrantRevoker")
+  leaveApprovalActions           LeaveApproval[]               @relation("LeaveApprovalActor")
+  leaveCancellations             LeaveRequest[]                @relation("LeaveCanceller")
   attendanceCorrections          AttendanceCorrectionRequest[] @relation("CorrectionEmployee")
   attendanceCorrectionsCreated   AttendanceCorrectionRequest[] @relation("CorrectionCreator")
   attendanceCorrectionsReviewed  AttendanceCorrectionRequest[] @relation("CorrectionReviewer")
   attendanceCorrectionsEscalated AttendanceCorrectionRequest[] @relation("CorrectionEscalatedTo")
-  academicProgressUpdated CourseProgress[] @relation("ProgressUpdater")
-  academicAssessmentsCreated Assessment[] @relation("AssessmentCreator")
-  academicResultsGraded AssessmentResult[] @relation("ResultGrader")
-  academicResultsReleased AssessmentResult[] @relation("ResultReleaser")
-  academicResultsCorrected AssessmentResult[] @relation("ResultCorrector")
+  academicProgressUpdated        CourseProgress[]              @relation("ProgressUpdater")
+  academicAssessmentsCreated     Assessment[]                  @relation("AssessmentCreator")
+  academicResultsGraded          AssessmentResult[]            @relation("ResultGrader")
+  academicResultsReleased        AssessmentResult[]            @relation("ResultReleaser")
+  academicResultsCorrected       AssessmentResult[]            @relation("ResultCorrector")
 
   // Wave A relations (assets, projects, media)
-  assetsHeld                Asset[]            @relation("AssetHolder")
-  assetAssignmentsFrom      AssetAssignment[]  @relation("AssetAssignmentFrom")
-  assetAssignmentsTo        AssetAssignment[]  @relation("AssetAssignmentTo")
-  assetAssignmentsActed     AssetAssignment[]  @relation("AssetAssignmentActor")
-  assetMaintenanceActed     AssetMaintenance[] @relation("AssetMaintenanceActor")
-  projectsOwned             Project[]          @relation("ProjectOwner")
-  projectMemberships        ProjectMember[]    @relation("ProjectMembership")
-  projectMembersAdded       ProjectMember[]    @relation("ProjectMemberAdder")
-  projectActivitiesActed    ProjectActivity[]  @relation("ProjectActivityActor")
-  projectActivitiesSubject  ProjectActivity[]  @relation("ProjectActivitySubject")
-  projectReviews            ProjectReview[]    @relation("ProjectReviewer")
-  mediaAuthored             MediaItem[]        @relation("MediaAuthor")
-  mediaPublished            MediaItem[]        @relation("MediaPublisher")
-  podcastsHosted            Podcast[]          @relation("PodcastHost")
-  podcastsPublished         Podcast[]          @relation("PodcastPublisher")
-  batchAssignments          BatchAssignment[]
-  academicAttendanceMarked  StudentAttendance[] @relation("AttendanceMarker")
-  academicAttendanceFixed   StudentAttendance[] @relation("AttendanceCorrector")
-  academicBatchesCreated    TrainingBatch[] @relation("AcademicBatchCreator")
-  academicEnrollmentsMade   BatchEnrollment[] @relation("EnrollmentCreator")
-  academicAssignmentsMade   BatchAssignment[] @relation("BatchAssignmentActor")
-  academicAssignmentsRevoked BatchAssignment[] @relation("BatchAssignmentRevoker")
-  academicSessionsCreated   TrainingSession[] @relation("TrainingSessionCreator")
+  assetsHeld                 Asset[]             @relation("AssetHolder")
+  assetAssignmentsFrom       AssetAssignment[]   @relation("AssetAssignmentFrom")
+  assetAssignmentsTo         AssetAssignment[]   @relation("AssetAssignmentTo")
+  assetAssignmentsActed      AssetAssignment[]   @relation("AssetAssignmentActor")
+  assetMaintenanceActed      AssetMaintenance[]  @relation("AssetMaintenanceActor")
+  projectsOwned              Project[]           @relation("ProjectOwner")
+  projectMemberships         ProjectMember[]     @relation("ProjectMembership")
+  projectMembersAdded        ProjectMember[]     @relation("ProjectMemberAdder")
+  projectActivitiesActed     ProjectActivity[]   @relation("ProjectActivityActor")
+  projectActivitiesSubject   ProjectActivity[]   @relation("ProjectActivitySubject")
+  projectReviews             ProjectReview[]     @relation("ProjectReviewer")
+  mediaAuthored              MediaItem[]         @relation("MediaAuthor")
+  mediaPublished             MediaItem[]         @relation("MediaPublisher")
+  podcastsHosted             Podcast[]           @relation("PodcastHost")
+  podcastsPublished          Podcast[]           @relation("PodcastPublisher")
+  batchAssignments           BatchAssignment[]
+  academicAttendanceMarked   StudentAttendance[] @relation("AttendanceMarker")
+  academicAttendanceFixed    StudentAttendance[] @relation("AttendanceCorrector")
+  academicBatchesCreated     TrainingBatch[]     @relation("AcademicBatchCreator")
+  academicEnrollmentsMade    BatchEnrollment[]   @relation("EnrollmentCreator")
+  academicAssignmentsMade    BatchAssignment[]   @relation("BatchAssignmentActor")
+  academicAssignmentsRevoked BatchAssignment[]   @relation("BatchAssignmentRevoker")
+  academicSessionsCreated    TrainingSession[]   @relation("TrainingSessionCreator")
 
   @@index([departmentId])
   @@index([reportingManagerId])
@@ -183,16 +211,16 @@ model Employee {
 }
 
 model TdsCredential {
-  id                String   @id @default(uuid()) @db.Uuid
-  employeeId        String   @unique @db.Uuid
-  employee          Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
-  passwordHash      String?
-  setupTokenHash    String?  @unique
+  id                  String    @id @default(uuid()) @db.Uuid
+  employeeId          String    @unique @db.Uuid
+  employee            Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  passwordHash        String?
+  setupTokenHash      String?   @unique
   setupTokenExpiresAt DateTime? @db.Timestamptz(3)
-  failedLoginAttempts Int    @default(0)
-  lockedUntil       DateTime? @db.Timestamptz(3)
-  createdAt         DateTime @default(now()) @db.Timestamptz(3)
-  updatedAt         DateTime @updatedAt @db.Timestamptz(3)
+  failedLoginAttempts Int       @default(0)
+  lockedUntil         DateTime? @db.Timestamptz(3)
+  createdAt           DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime  @updatedAt @db.Timestamptz(3)
 }
 
 model TdsSession {
@@ -210,7 +238,7 @@ model TdsAccess {
   id          String   @id @default(uuid()) @db.Uuid
   employeeId  String   @unique @db.Uuid
   employee    Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
-  permission  String   // VIEW or MANAGE
+  permission  String // VIEW or MANAGE
   grantedById String   @db.Uuid
   grantedBy   Employee @relation("TdsAccessGrantor", fields: [grantedById], references: [id], onDelete: Restrict)
   createdAt   DateTime @default(now()) @db.Timestamptz(3)
@@ -220,49 +248,49 @@ model TdsAccess {
 }
 
 model TdsFiling {
-  id                 String   @id @default(uuid()) @db.Uuid
-  deducteeName       String
-  deducteeNameKey    String
-  deducteeCategory   String
-  deducteeReference  String?
-  deducteeEmployeeId String?  @db.Uuid
-  deducteeEmployee   Employee? @relation("TdsEmployeeDeductee", fields: [deducteeEmployeeId], references: [id], onDelete: SetNull)
-  deducteeCollegeId  String?  @db.Uuid
-  deducteeCollege    College? @relation("TdsClientDeductee", fields: [deducteeCollegeId], references: [id], onDelete: SetNull)
-  panNumber          String?
-  tanNumber          String?
-  financialYear      String
-  quarter            String
-  returnType         String   @default("OTHER")
-  revision           Int      @default(0)
-  correctionReason   String?
-  correctionOfId     String?  @db.Uuid
-  correctionOf       TdsFiling? @relation("TdsCorrections", fields: [correctionOfId], references: [id], onDelete: SetNull)
-  corrections        TdsFiling[] @relation("TdsCorrections")
-  tdsAmount          Decimal  @db.Decimal(18, 2)
-  status             String   @default("PENDING")
-  dueDate            DateTime? @db.Timestamptz(3)
-  filingDate         DateTime? @db.Timestamptz(3)
-  acknowledgementRef String?
-  assignedToId       String?  @db.Uuid
-  assignedTo         Employee? @relation("TdsFilingAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
-  assignedAt         DateTime? @db.Timestamptz(3)
-  responsibilityStatus String @default("UNASSIGNED")
+  id                    String                 @id @default(uuid()) @db.Uuid
+  deducteeName          String
+  deducteeNameKey       String
+  deducteeCategory      String
+  deducteeReference     String?
+  deducteeEmployeeId    String?                @db.Uuid
+  deducteeEmployee      Employee?              @relation("TdsEmployeeDeductee", fields: [deducteeEmployeeId], references: [id], onDelete: SetNull)
+  deducteeCollegeId     String?                @db.Uuid
+  deducteeCollege       College?               @relation("TdsClientDeductee", fields: [deducteeCollegeId], references: [id], onDelete: SetNull)
+  panNumber             String?
+  tanNumber             String?
+  financialYear         String
+  quarter               String
+  returnType            String                 @default("OTHER")
+  revision              Int                    @default(0)
+  correctionReason      String?
+  correctionOfId        String?                @db.Uuid
+  correctionOf          TdsFiling?             @relation("TdsCorrections", fields: [correctionOfId], references: [id], onDelete: SetNull)
+  corrections           TdsFiling[]            @relation("TdsCorrections")
+  tdsAmount             Decimal                @db.Decimal(18, 2)
+  status                String                 @default("PENDING")
+  dueDate               DateTime?              @db.Timestamptz(3)
+  filingDate            DateTime?              @db.Timestamptz(3)
+  acknowledgementRef    String?
+  assignedToId          String?                @db.Uuid
+  assignedTo            Employee?              @relation("TdsFilingAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  assignedAt            DateTime?              @db.Timestamptz(3)
+  responsibilityStatus  String                 @default("UNASSIGNED")
   responsibilityRemarks String?
-  completedAt        DateTime? @db.Timestamptz(3)
-  remarks            String?
-  createdById        String   @db.Uuid
-  createdBy          Employee @relation("TdsFilingCreator", fields: [createdById], references: [id], onDelete: Restrict)
-  updatedById        String   @db.Uuid
-  updatedBy          Employee @relation("TdsFilingUpdater", fields: [updatedById], references: [id], onDelete: Restrict)
-  createdAt          DateTime @default(now()) @db.Timestamptz(3)
-  updatedAt          DateTime @updatedAt @db.Timestamptz(3)
-  history            TdsStatusHistory[]
-  assignmentHistory  TdsAssignmentHistory[]
+  completedAt           DateTime?              @db.Timestamptz(3)
+  remarks               String?
+  createdById           String                 @db.Uuid
+  createdBy             Employee               @relation("TdsFilingCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  updatedById           String                 @db.Uuid
+  updatedBy             Employee               @relation("TdsFilingUpdater", fields: [updatedById], references: [id], onDelete: Restrict)
+  createdAt             DateTime               @default(now()) @db.Timestamptz(3)
+  updatedAt             DateTime               @updatedAt @db.Timestamptz(3)
+  history               TdsStatusHistory[]
+  assignmentHistory     TdsAssignmentHistory[]
 
+  @@unique([deducteeCategory, deducteeNameKey, financialYear, quarter, returnType, revision])
   @@index([status, dueDate])
   @@index([assignedToId])
-  @@unique([deducteeCategory, deducteeNameKey, financialYear, quarter, returnType, revision])
   @@index([correctionOfId])
   @@index([deducteeEmployeeId])
   @@index([deducteeCollegeId])
@@ -272,35 +300,35 @@ model TdsFiling {
 }
 
 model TdsStatusHistory {
-  id          String   @id @default(uuid()) @db.Uuid
-  filingId    String   @db.Uuid
-  filing      TdsFiling @relation(fields: [filingId], references: [id], onDelete: Cascade)
-  actorId     String   @db.Uuid
-  actor       Employee @relation(fields: [actorId], references: [id], onDelete: Restrict)
-  action      String   // CREATED, UPDATED, STATUS_CHANGED
-  fromStatus  String?
-  toStatus    String?
-  details     String?
-  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  id         String    @id @default(uuid()) @db.Uuid
+  filingId   String    @db.Uuid
+  filing     TdsFiling @relation(fields: [filingId], references: [id], onDelete: Cascade)
+  actorId    String    @db.Uuid
+  actor      Employee  @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  action     String // CREATED, UPDATED, STATUS_CHANGED
+  fromStatus String?
+  toStatus   String?
+  details    String?
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
 
   @@index([filingId, createdAt])
   @@index([actorId])
 }
 
 model TdsAssignmentHistory {
-  id             String   @id @default(uuid()) @db.Uuid
-  filingId       String   @db.Uuid
-  filing         TdsFiling @relation(fields: [filingId], references: [id], onDelete: Cascade)
-  assignedToId   String?  @db.Uuid
-  assignedTo     Employee? @relation("TdsAssignmentAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
-  fromAssignedToId String? @db.Uuid
-  fromAssignedTo Employee? @relation("TdsAssignmentFormer", fields: [fromAssignedToId], references: [id], onDelete: SetNull)
-  actorId        String   @db.Uuid
-  actor          Employee @relation("TdsAssignmentActor", fields: [actorId], references: [id], onDelete: Restrict)
-  fromStatus     String?
-  toStatus       String
-  remarks        String?
-  createdAt      DateTime @default(now()) @db.Timestamptz(3)
+  id               String    @id @default(uuid()) @db.Uuid
+  filingId         String    @db.Uuid
+  filing           TdsFiling @relation(fields: [filingId], references: [id], onDelete: Cascade)
+  assignedToId     String?   @db.Uuid
+  assignedTo       Employee? @relation("TdsAssignmentAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  fromAssignedToId String?   @db.Uuid
+  fromAssignedTo   Employee? @relation("TdsAssignmentFormer", fields: [fromAssignedToId], references: [id], onDelete: SetNull)
+  actorId          String    @db.Uuid
+  actor            Employee  @relation("TdsAssignmentActor", fields: [actorId], references: [id], onDelete: Restrict)
+  fromStatus       String?
+  toStatus         String
+  remarks          String?
+  createdAt        DateTime  @default(now()) @db.Timestamptz(3)
 
   @@index([filingId, createdAt])
   @@index([assignedToId, createdAt])
@@ -309,55 +337,55 @@ model TdsAssignmentHistory {
 }
 
 model ReportingHistory {
-  id                   String      @id @default(uuid()) @db.Uuid
-  employeeId           String      @db.Uuid
-  employee             Employee    @relation("ReportingHistoryEmployee", fields: [employeeId], references: [id], onDelete: Restrict)
-  previousManagerId    String?     @db.Uuid
-  previousManager      Employee?   @relation("ReportingHistoryPreviousManager", fields: [previousManagerId], references: [id], onDelete: SetNull)
-  newManagerId         String?     @db.Uuid
-  newManager           Employee?   @relation("ReportingHistoryNewManager", fields: [newManagerId], references: [id], onDelete: SetNull)
-  previousDirectorId   String?     @db.Uuid
-  previousDirector     Employee?   @relation("ReportingHistoryPreviousDirector", fields: [previousDirectorId], references: [id], onDelete: SetNull)
-  newDirectorId        String?     @db.Uuid
-  newDirector          Employee?   @relation("ReportingHistoryNewDirector", fields: [newDirectorId], references: [id], onDelete: SetNull)
-  changeDate           DateTime    @default(now()) @db.Timestamptz(3)
-  reason               String?
-  changedById          String?     @db.Uuid
-  changedBy            Employee?   @relation("ReportingHistoryChangedBy", fields: [changedById], references: [id], onDelete: SetNull)
+  id                 String    @id @default(uuid()) @db.Uuid
+  employeeId         String    @db.Uuid
+  employee           Employee  @relation("ReportingHistoryEmployee", fields: [employeeId], references: [id], onDelete: Restrict)
+  previousManagerId  String?   @db.Uuid
+  previousManager    Employee? @relation("ReportingHistoryPreviousManager", fields: [previousManagerId], references: [id], onDelete: SetNull)
+  newManagerId       String?   @db.Uuid
+  newManager         Employee? @relation("ReportingHistoryNewManager", fields: [newManagerId], references: [id], onDelete: SetNull)
+  previousDirectorId String?   @db.Uuid
+  previousDirector   Employee? @relation("ReportingHistoryPreviousDirector", fields: [previousDirectorId], references: [id], onDelete: SetNull)
+  newDirectorId      String?   @db.Uuid
+  newDirector        Employee? @relation("ReportingHistoryNewDirector", fields: [newDirectorId], references: [id], onDelete: SetNull)
+  changeDate         DateTime  @default(now()) @db.Timestamptz(3)
+  reason             String?
+  changedById        String?   @db.Uuid
+  changedBy          Employee? @relation("ReportingHistoryChangedBy", fields: [changedById], references: [id], onDelete: SetNull)
 
   @@index([employeeId, changeDate])
 }
 
 model Task {
-  id                 String           @id @default(uuid()) @db.Uuid
-  taskId             String           @unique
-  title              String
-  description        String
-  departmentId       String?          @db.Uuid
-  department         Department?      @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  id           String      @id @default(uuid()) @db.Uuid
+  taskId       String      @unique
+  title        String
+  description  String
+  departmentId String?     @db.Uuid
+  department   Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
 
-  assignedById       String           @db.Uuid
-  assignedBy         Employee         @relation("TaskCreator", fields: [assignedById], references: [id], onDelete: Restrict)
+  assignedById String   @db.Uuid
+  assignedBy   Employee @relation("TaskCreator", fields: [assignedById], references: [id], onDelete: Restrict)
 
-  assignedToId       String           @db.Uuid
-  assignedTo         Employee         @relation("TaskAssignee", fields: [assignedToId], references: [id], onDelete: Restrict)
+  assignedToId String   @db.Uuid
+  assignedTo   Employee @relation("TaskAssignee", fields: [assignedToId], references: [id], onDelete: Restrict)
 
-  priority           String           @default("MEDIUM") // CRITICAL, HIGH, MEDIUM, LOW
-  startDate          DateTime         @default(now()) @db.Timestamptz(3)
-  deadline           DateTime         @db.Timestamptz(3)
-  status             String           @default("NOT_STARTED") // NOT_STARTED, IN_PROGRESS, ON_HOLD, SUBMITTED_FOR_REVIEW, CHANGES_REQUESTED, COMPLETED, CANCELLED
-  progressPercentage Int              @default(0)
+  priority           String   @default("MEDIUM") // CRITICAL, HIGH, MEDIUM, LOW
+  startDate          DateTime @default(now()) @db.Timestamptz(3)
+  deadline           DateTime @db.Timestamptz(3)
+  status             String   @default("NOT_STARTED") // NOT_STARTED, IN_PROGRESS, ON_HOLD, SUBMITTED_FOR_REVIEW, CHANGES_REQUESTED, COMPLETED, CANCELLED
+  progressPercentage Int      @default(0)
 
-  approvalStatus     String           @default("PENDING") // PENDING, APPROVED, CHANGES_REQUESTED, REJECTED
-  approvalComments   String?
-  completedAt        DateTime?        @db.Timestamptz(3)
+  approvalStatus   String    @default("PENDING") // PENDING, APPROVED, CHANGES_REQUESTED, REJECTED
+  approvalComments String?
+  completedAt      DateTime? @db.Timestamptz(3)
 
-  attachments        TaskAttachment[]
-  comments           TaskComment[]
+  attachments             TaskAttachment[]
+  comments                TaskComment[]
   convertedFromActionItem MeetingActionItem?
 
-  createdAt          DateTime         @default(now()) @db.Timestamptz(3)
-  updatedAt          DateTime         @updatedAt @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
 
   @@index([assignedToId])
   @@index([assignedById])
@@ -366,92 +394,92 @@ model Task {
 }
 
 model TaskAttachment {
-  id           String      @id @default(uuid()) @db.Uuid
-  taskId       String      @db.Uuid
-  task         Task        @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  id           String   @id @default(uuid()) @db.Uuid
+  taskId       String   @db.Uuid
+  task         Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
   fileName     String
   fileUrl      String
   fileSize     String?
-  uploadedById String      @db.Uuid
-  uploadedBy   Employee    @relation("TaskAttachmentUploader", fields: [uploadedById], references: [id], onDelete: Restrict)
-  createdAt    DateTime    @default(now()) @db.Timestamptz(3)
+  uploadedById String   @db.Uuid
+  uploadedBy   Employee @relation("TaskAttachmentUploader", fields: [uploadedById], references: [id], onDelete: Restrict)
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
 
   @@index([taskId])
   @@index([uploadedById])
 }
 
 model TaskComment {
-  id           String      @id @default(uuid()) @db.Uuid
-  taskId       String      @db.Uuid
-  task         Task        @relation(fields: [taskId], references: [id], onDelete: Cascade)
-  authorId     String      @db.Uuid
-  author       Employee    @relation(fields: [authorId], references: [id], onDelete: Restrict)
-  content      String
-  createdAt    DateTime    @default(now()) @db.Timestamptz(3)
+  id        String   @id @default(uuid()) @db.Uuid
+  taskId    String   @db.Uuid
+  task      Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  authorId  String   @db.Uuid
+  author    Employee @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  content   String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
 
   @@index([taskId, createdAt])
   @@index([authorId])
 }
 
 model DailyReport {
-  id                    String      @id @default(uuid()) @db.Uuid
-  employeeId            String      @db.Uuid
-  employee              Employee    @relation(fields: [employeeId], references: [id], onDelete: Cascade)
-  reportDate            String      // YYYY-MM-DD
-  tasksWorkedOn         String      // JSON string of task IDs/titles
-  tasksCompleted        String      // JSON string
-  tasksPending          String      // JSON string
-  timeSpentHours        Float       @default(8.0)
+  id                    String   @id @default(uuid()) @db.Uuid
+  employeeId            String   @db.Uuid
+  employee              Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  reportDate            String // YYYY-MM-DD
+  tasksWorkedOn         String // JSON string of task IDs/titles
+  tasksCompleted        String // JSON string
+  tasksPending          String // JSON string
+  timeSpentHours        Float    @default(8.0)
   workDescription       String
   challengesFaced       String?
   planForTomorrow       String?
-  supportingAttachments String?     // JSON string of urls
+  supportingAttachments String? // JSON string of urls
 
-  status                String      @default("SUBMITTED") // SUBMITTED, REVIEWED, CHANGES_REQUESTED
-  reviewComments        String?
-  reviewedById          String?     @db.Uuid
-  reviewedBy            Employee?   @relation("ReportReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
-  reviewedAt            DateTime?   @db.Timestamptz(3)
+  status         String    @default("SUBMITTED") // SUBMITTED, REVIEWED, CHANGES_REQUESTED
+  reviewComments String?
+  reviewedById   String?   @db.Uuid
+  reviewedBy     Employee? @relation("ReportReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  reviewedAt     DateTime? @db.Timestamptz(3)
 
-  createdAt             DateTime    @default(now()) @db.Timestamptz(3)
-  updatedAt             DateTime    @updatedAt @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
 
   @@unique([employeeId, reportDate])
   @@index([reviewedById])
 }
 
 model Meeting {
-  id                 String               @id @default(uuid()) @db.Uuid
-  title              String
-  meetingType        String               // FOUNDER_REVIEW, DIRECTOR_REVIEW, MANAGER_REVIEW, ONE_TO_ONE, DEPARTMENT_MEETING, TASK_REVIEW
-  agenda             String
-  scheduledAt        DateTime             @db.Timestamptz(3)
-  durationMinutes    Int                  @default(45)
-  locationOrLink     String               @default("MindLyft Conference Room / Google Meet")
+  id              String   @id @default(uuid()) @db.Uuid
+  title           String
+  meetingType     String // FOUNDER_REVIEW, DIRECTOR_REVIEW, MANAGER_REVIEW, ONE_TO_ONE, DEPARTMENT_MEETING, TASK_REVIEW
+  agenda          String
+  scheduledAt     DateTime @db.Timestamptz(3)
+  durationMinutes Int      @default(45)
+  locationOrLink  String   @default("MindLyft Conference Room / Google Meet")
 
-  hostId             String               @db.Uuid
-  host               Employee             @relation("MeetingHost", fields: [hostId], references: [id], onDelete: Cascade)
+  hostId String   @db.Uuid
+  host   Employee @relation("MeetingHost", fields: [hostId], references: [id], onDelete: Cascade)
 
-  status             String               @default("SCHEDULED") // SCHEDULED, IN_PROGRESS, COMPLETED, CANCELLED
-  notes              String?
-  decisions          String?
+  status    String  @default("SCHEDULED") // SCHEDULED, IN_PROGRESS, COMPLETED, CANCELLED
+  notes     String?
+  decisions String?
 
-  participants       MeetingParticipant[]
-  actionItems        MeetingActionItem[]
+  participants MeetingParticipant[]
+  actionItems  MeetingActionItem[]
 
-  createdAt          DateTime             @default(now()) @db.Timestamptz(3)
-  updatedAt          DateTime             @updatedAt @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
 
   @@index([hostId])
 }
 
 model MeetingParticipant {
-  id               String      @id @default(uuid()) @db.Uuid
-  meetingId        String      @db.Uuid
-  meeting          Meeting     @relation(fields: [meetingId], references: [id], onDelete: Cascade)
-  employeeId       String      @db.Uuid
-  employee         Employee    @relation(fields: [employeeId], references: [id], onDelete: Cascade)
-  attendanceStatus String      @default("INVITED") // INVITED, ATTENDED, ABSENT, EXCUSED
+  id               String   @id @default(uuid()) @db.Uuid
+  meetingId        String   @db.Uuid
+  meeting          Meeting  @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  employeeId       String   @db.Uuid
+  employee         Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  attendanceStatus String   @default("INVITED") // INVITED, ATTENDED, ABSENT, EXCUSED
   notes            String?
 
   @@unique([meetingId, employeeId])
@@ -459,20 +487,20 @@ model MeetingParticipant {
 }
 
 model MeetingActionItem {
-  id              String      @id @default(uuid()) @db.Uuid
-  meetingId       String      @db.Uuid
-  meeting         Meeting     @relation(fields: [meetingId], references: [id], onDelete: Cascade)
-  title           String
-  assignedToId    String      @db.Uuid
-  assignedTo      Employee    @relation(fields: [assignedToId], references: [id], onDelete: Cascade)
-  deadline        DateTime    @db.Timestamptz(3)
-  status          String      @default("PENDING") // PENDING, IN_PROGRESS, COMPLETED
+  id           String   @id @default(uuid()) @db.Uuid
+  meetingId    String   @db.Uuid
+  meeting      Meeting  @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  title        String
+  assignedToId String   @db.Uuid
+  assignedTo   Employee @relation(fields: [assignedToId], references: [id], onDelete: Cascade)
+  deadline     DateTime @db.Timestamptz(3)
+  status       String   @default("PENDING") // PENDING, IN_PROGRESS, COMPLETED
 
-  convertedTaskId String?     @unique @db.Uuid
-  convertedTask   Task?       @relation(fields: [convertedTaskId], references: [id], onDelete: SetNull)
+  convertedTaskId String? @unique @db.Uuid
+  convertedTask   Task?   @relation(fields: [convertedTaskId], references: [id], onDelete: SetNull)
 
-  createdAt       DateTime    @default(now()) @db.Timestamptz(3)
-  updatedAt       DateTime    @updatedAt @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
 
   @@index([meetingId])
   @@index([assignedToId])
@@ -483,203 +511,423 @@ model MeetingActionItem {
 // -------------------------------------------------------------
 
 model College {
-  id           String             @id @default(uuid()) @db.Uuid
-  name         String             @unique
-  code         String?            @unique
-  state        String
-  city         String
-  address      String?
-  website      String?
-  tier         String             @default("TIER_2") // TIER_1, TIER_2, TIER_3
-  type         String             @default("ENGINEERING") // ENGINEERING, MANAGEMENT, ARTS_SCIENCE, UNIVERSITY, POLYTECHNIC
-  status       String             @default("ACTIVE")
-  notes        String?
+  id      String  @id @default(uuid()) @db.Uuid
+  name    String  @unique
+  code    String? @unique
+  state   String
+  city    String
+  address String?
+  website String?
+  tier    String  @default("TIER_2") // TIER_1, TIER_2, TIER_3
+  type    String  @default("ENGINEERING") // ENGINEERING, MANAGEMENT, ARTS_SCIENCE, UNIVERSITY, POLYTECHNIC
+  status  String  @default("ACTIVE")
+  notes   String?
 
-  createdAt    DateTime           @default(now()) @db.Timestamptz(3)
-  updatedAt    DateTime           @updatedAt @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
 
-  contacts     CollegeContact[]
-  visits       CollegeVisit[]
-  fdpSessions  FDPSession[]
-  agreements   CollegeAgreement[]
-  leads        SalesLead[]
-  tdsFilings   TdsFiling[] @relation("TdsClientDeductee")
+  contacts    CollegeContact[]
+  visits      CollegeVisit[]
+  fdpSessions FDPSession[]
+  agreements  CollegeAgreement[]
+  leads       SalesLead[]
+  salesAccountId String? @unique @db.Uuid
+  salesAccount   SalesAccount? @relation(fields: [salesAccountId], references: [id], onDelete: SetNull)
+  tdsFilings  TdsFiling[]        @relation("TdsClientDeductee")
 }
 
 model CollegeContact {
-  id          String      @id @default(uuid()) @db.Uuid
-  collegeId   String      @db.Uuid
-  college     College     @relation(fields: [collegeId], references: [id], onDelete: Cascade)
+  id          String  @id @default(uuid()) @db.Uuid
+  collegeId   String  @db.Uuid
+  college     College @relation(fields: [collegeId], references: [id], onDelete: Cascade)
   name        String
   designation String
   department  String?
   phone       String
   email       String
-  isPrimary   Boolean     @default(false)
+  isPrimary   Boolean @default(false)
 
-  createdAt   DateTime    @default(now()) @db.Timestamptz(3)
-  updatedAt   DateTime    @updatedAt @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  salesContact SalesContact?
 
   @@index([collegeId])
 }
 
 model CollegeVisit {
-  id                 String      @id @default(uuid()) @db.Uuid
-  collegeId          String      @db.Uuid
-  college            College     @relation(fields: [collegeId], references: [id], onDelete: Cascade)
+  id        String  @id @default(uuid()) @db.Uuid
+  collegeId String  @db.Uuid
+  college   College @relation(fields: [collegeId], references: [id], onDelete: Cascade)
 
-  visitedById        String      @db.Uuid
-  visitedBy          Employee    @relation(fields: [visitedById], references: [id], onDelete: Cascade)
+  visitedById String   @db.Uuid
+  visitedBy   Employee @relation(fields: [visitedById], references: [id], onDelete: Cascade)
 
-  visitDate          DateTime    @db.Timestamptz(3)
+  visitDate          DateTime @db.Timestamptz(3)
   contactPersonName  String
   contactDesignation String
   contactPhone       String?
   contactEmail       String?
 
-  purpose            String      // Initial Introduction, FDP Pitch, Agreement Discussion, Placement Tie-up, Follow-up
-  discussionDetails  String
-  outcome            String      @default("FOLLOWUP_REQUIRED") // POSITIVE, NEUTRAL, FOLLOWUP_REQUIRED, CLOSED_DEAL, NOT_INTERESTED
-  interestLevel      String      @default("MEDIUM") // HIGH, MEDIUM, LOW
-  nextFollowupDate   DateTime?   @db.Timestamptz(3)
-  photosAndDocs      String?     // JSON array of file objects
-  status             String      @default("COMPLETED") // COMPLETED, SCHEDULED
+  purpose           String // Initial Introduction, FDP Pitch, Agreement Discussion, Placement Tie-up, Follow-up
+  discussionDetails String
+  outcome           String    @default("FOLLOWUP_REQUIRED") // POSITIVE, NEUTRAL, FOLLOWUP_REQUIRED, CLOSED_DEAL, NOT_INTERESTED
+  interestLevel     String    @default("MEDIUM") // HIGH, MEDIUM, LOW
+  nextFollowupDate  DateTime? @db.Timestamptz(3)
+  photosAndDocs     String? // JSON array of file objects
+  status            String    @default("COMPLETED") // COMPLETED, SCHEDULED
 
-  createdAt          DateTime    @default(now()) @db.Timestamptz(3)
-  updatedAt          DateTime    @updatedAt @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
 
   @@index([collegeId])
   @@index([visitedById])
 }
 
 model FDPSession {
-  id                      String      @id @default(uuid()) @db.Uuid
-  collegeId               String      @db.Uuid
-  college                 College     @relation(fields: [collegeId], references: [id], onDelete: Cascade)
+  id        String  @id @default(uuid()) @db.Uuid
+  collegeId String  @db.Uuid
+  college   College @relation(fields: [collegeId], references: [id], onDelete: Cascade)
 
-  topic                   String
-  sessionDate             DateTime    @db.Timestamptz(3)
-  trainerName             String
-  trainerEmployeeId       String?     @db.Uuid
-  trainer                 Employee?   @relation(fields: [trainerEmployeeId], references: [id], onDelete: SetNull)
+  topic             String
+  sessionDate       DateTime  @db.Timestamptz(3)
+  trainerName       String
+  trainerEmployeeId String?   @db.Uuid
+  trainer           Employee? @relation(fields: [trainerEmployeeId], references: [id], onDelete: SetNull)
 
-  participantsCount       Int         @default(0)
-  durationHours           Float       @default(3.0)
-  attendanceDetails       String?     // Summary or JSON
+  participantsCount       Int     @default(0)
+  durationHours           Float   @default(3.0)
+  attendanceDetails       String? // Summary or JSON
   feedbackSummary         String?
-  certificatesIssuedCount Int         @default(0)
-  photosAndDocs           String?     // JSON array
-  status                  String      @default("COMPLETED") // PLANNED, ONGOING, COMPLETED
+  certificatesIssuedCount Int     @default(0)
+  photosAndDocs           String? // JSON array
+  status                  String  @default("COMPLETED") // PLANNED, ONGOING, COMPLETED
 
-  createdAt               DateTime    @default(now()) @db.Timestamptz(3)
-  updatedAt               DateTime    @updatedAt @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
 
   @@index([collegeId])
   @@index([trainerEmployeeId])
 }
 
 model CollegeAgreement {
-  id                          String      @id @default(uuid()) @db.Uuid
-  collegeId                   String      @db.Uuid
-  college                     College     @relation(fields: [collegeId], references: [id], onDelete: Cascade)
+  id        String  @id @default(uuid()) @db.Uuid
+  collegeId String  @db.Uuid
+  college   College @relation(fields: [collegeId], references: [id], onDelete: Cascade)
 
-  agreementType               String      // MOU, TRAINING_PARTNERSHIP, PLACEMENT_ASSISTANCE, FDP_AGREEMENT, INSTITUTIONAL_SUBSCRIPTION
-  signingDate                 DateTime    @db.Timestamptz(3)
-  validityMonths              Int         @default(12)
-  expiryDate                  DateTime    @db.Timestamptz(3)
-  authorizedSignatoryMindLyft String      @default("Founder / Director")
+  agreementType               String // MOU, TRAINING_PARTNERSHIP, PLACEMENT_ASSISTANCE, FDP_AGREEMENT, INSTITUTIONAL_SUBSCRIPTION
+  signingDate                 DateTime  @db.Timestamptz(3)
+  validityMonths              Int       @default(12)
+  expiryDate                  DateTime  @db.Timestamptz(3)
+  authorizedSignatoryMindLyft String    @default("Founder / Director")
   authorizedSignatoryCollege  String
-  agreementStatus             String      @default("ACTIVE") // ACTIVE, EXPIRING_SOON, EXPIRED, RENEWED
+  agreementStatus             String    @default("ACTIVE") // ACTIVE, EXPIRING_SOON, EXPIRED, RENEWED
   documentUrl                 String?
-  renewalDate                 DateTime?   @db.Timestamptz(3)
+  renewalDate                 DateTime? @db.Timestamptz(3)
   notes                       String?
 
-  createdAt                   DateTime    @default(now()) @db.Timestamptz(3)
-  updatedAt                   DateTime    @updatedAt @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
 
   @@index([collegeId])
 }
 
 model SalesLead {
-  id                 String           @id @default(uuid()) @db.Uuid
-  collegeId          String?          @db.Uuid
-  college            College?         @relation(fields: [collegeId], references: [id], onDelete: SetNull)
-  clientName         String           // College or Organization name
-  contactPerson      String
-  phone              String
-  email              String
-  interestedService  String           // CAMPUS_TRAINING, FDP, INTERNSHIPS, WORKSHOPS, CERTIFICATION, SOFTWARE_LICENSING
-  leadSource         String           @default("COLLEGE_VISIT") // COLLEGE_VISIT, REFERRAL, COLD_CALL, WEBSITE, EVENT
+  id                String   @id @default(uuid()) @db.Uuid
+  collegeId         String?  @db.Uuid
+  college           College? @relation(fields: [collegeId], references: [id], onDelete: SetNull)
+  clientName        String // College or Organization name
+  contactPerson     String
+  phone             String
+  email             String
+  interestedService String // CAMPUS_TRAINING, FDP, INTERNSHIPS, WORKSHOPS, CERTIFICATION, SOFTWARE_LICENSING
+  pillar             String? // EDUCATION, INNOVATION, AI_IT_SOLUTIONS; unknown on legacy records pending review
+  salesAccountId     String? @db.Uuid
+  salesAccount       SalesAccount? @relation(fields: [salesAccountId], references: [id], onDelete: SetNull)
+  salesContactId     String? @db.Uuid
+  salesContact       SalesContact? @relation(fields: [salesContactId], references: [id], onDelete: SetNull)
+  qualificationNotes String?
+  decisionProcess    String?
+  expectedCloseAt    DateTime? @db.Timestamptz(3)
+  estimatedDealAmount Decimal? @db.Decimal(19, 4)
+  currency           String? // ISO 4217; unknown on legacy records pending review
+  leadSource        String   @default("COLLEGE_VISIT") // COLLEGE_VISIT, REFERRAL, COLD_CALL, WEBSITE, EVENT
 
-  assignedToId       String?          @db.Uuid
-  assignedTo         Employee?        @relation(fields: [assignedToId], references: [id], onDelete: SetNull)
+  assignedToId String?   @db.Uuid
+  assignedTo   Employee? @relation(fields: [assignedToId], references: [id], onDelete: SetNull)
 
-  interestLevel      String           @default("HIGH") // HIGH, MEDIUM, LOW
-  estimatedDealValue Float            @default(0.0)
+  interestLevel      String @default("HIGH") // HIGH, MEDIUM, LOW
+  estimatedDealValue Float  @default(0.0)
 
   // Pipeline: NEW_LEAD, CONTACTED, INTERESTED, MEETING_SCHEDULED, PROPOSAL_SENT, NEGOTIATION, CONVERTED, LOST
-  currentStage       String           @default("NEW_LEAD")
-  lostReason         String?
-  lastInteractionDate DateTime        @default(now()) @db.Timestamptz(3)
-  nextFollowupDate   DateTime?        @db.Timestamptz(3)
-  notes              String?
+  currentStage        String    @default("NEW_LEAD")
+  lostReason          String?
+  lastInteractionDate DateTime  @default(now()) @db.Timestamptz(3)
+  nextFollowupDate    DateTime? @db.Timestamptz(3)
+  notes               String?
 
-  followups          SalesFollowup[]
+  followups SalesFollowup[]
+  stageHistory SalesLeadStageHistory[]
+  proposal SalesProposal?
+  closures SalesDealClosure[]
+  handovers SalesHandoverPackage[]
 
-  createdAt          DateTime         @default(now()) @db.Timestamptz(3)
-  updatedAt          DateTime         @updatedAt @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
 
   @@index([collegeId])
   @@index([assignedToId])
+  @@index([pillar, currentStage, updatedAt])
+  @@index([salesAccountId])
+}
+
+model SalesAccount {
+  id             String   @id @default(uuid()) @db.Uuid
+  name           String
+  legalName      String?
+  accountType    String   @default("COMPANY")
+  website        String?
+  domain         String?
+  normalizedName String
+  status         String   @default("ACTIVE")
+  notes          String?
+  createdById    String?  @db.Uuid
+  createdBy      Employee? @relation("SalesAccountCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  college        College?
+  pillars        SalesAccountPillar[]
+  contacts       SalesContact[]
+  leads          SalesLead[]
+  createdAt      DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @db.Timestamptz(3)
+
+  @@index([normalizedName])
+  @@index([domain])
+  @@index([status, name])
+}
+
+model SalesAccountPillar {
+  id        String       @id @default(uuid()) @db.Uuid
+  accountId String       @db.Uuid
+  account   SalesAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  pillar    String
+  createdAt DateTime     @default(now()) @db.Timestamptz(3)
+
+  @@unique([accountId, pillar])
+  @@index([pillar, accountId])
+}
+
+model SalesContact {
+  id               String         @id @default(uuid()) @db.Uuid
+  accountId        String         @db.Uuid
+  account          SalesAccount   @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  collegeContactId String?        @unique @db.Uuid
+  collegeContact   CollegeContact? @relation(fields: [collegeContactId], references: [id], onDelete: SetNull)
+  name             String
+  designation      String?
+  department       String?
+  phone            String?
+  email            String?
+  isPrimary        Boolean        @default(false)
+  status           String         @default("ACTIVE")
+  createdById      String?        @db.Uuid
+  createdBy        Employee?      @relation("SalesContactCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  leads            SalesLead[]
+  createdAt        DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime       @updatedAt @db.Timestamptz(3)
+
+  @@index([accountId, name])
+  @@index([email])
+  @@index([phone])
+}
+
+model SalesLeadStageHistory {
+  id        String    @id @default(uuid()) @db.Uuid
+  leadId    String    @db.Uuid
+  lead      SalesLead @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  fromStage String?
+  toStage   String
+  actorId   String?   @db.Uuid
+  actor     Employee? @relation("SalesLeadStageActor", fields: [actorId], references: [id], onDelete: SetNull)
+  reason    String?
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+
+  @@index([leadId, createdAt])
+  @@index([actorId, createdAt])
 }
 
 model SalesFollowup {
-  id               String      @id @default(uuid()) @db.Uuid
-  leadId           String      @db.Uuid
-  lead             SalesLead   @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  id     String    @id @default(uuid()) @db.Uuid
+  leadId String    @db.Uuid
+  lead   SalesLead @relation(fields: [leadId], references: [id], onDelete: Cascade)
 
-  conductedById    String      @db.Uuid
-  conductedBy      Employee    @relation(fields: [conductedById], references: [id], onDelete: Cascade)
+  conductedById String   @db.Uuid
+  conductedBy   Employee @relation(fields: [conductedById], references: [id], onDelete: Cascade)
 
-  followupDate     DateTime    @default(now()) @db.Timestamptz(3)
-  interactionType  String      @default("CALL") // CALL, EMAIL, IN_PERSON, ONLINE_MEETING
+  followupDate     DateTime  @default(now()) @db.Timestamptz(3)
+  interactionType  String    @default("CALL") // CALL, EMAIL, IN_PERSON, ONLINE_MEETING
   summary          String
-  outcome          String      // POSITIVE, NEUTRAL, RESCHEDULED, CONVERTED, DROPPED
-  nextFollowupDate DateTime?   @db.Timestamptz(3)
+  outcome          String // POSITIVE, NEUTRAL, RESCHEDULED, CONVERTED, DROPPED
+  nextFollowupDate DateTime? @db.Timestamptz(3)
+  scheduledAt      DateTime? @db.Timestamptz(3)
+  outcomeDetails   String?
+  status           String    @default("COMPLETED") // SCHEDULED, COMPLETED, CANCELLED
+  completedAt      DateTime? @db.Timestamptz(3)
+  cancelledAt      DateTime? @db.Timestamptz(3)
 
-  createdAt        DateTime    @default(now()) @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  events SalesFollowupEvent[]
 
   @@index([leadId])
   @@index([conductedById])
 }
 
+model SalesFollowupEvent {
+  id String @id @default(uuid()) @db.Uuid
+  followupId String @db.Uuid
+  followup SalesFollowup @relation(fields: [followupId], references: [id], onDelete: Cascade)
+  actorId String @db.Uuid
+  actor Employee @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  eventType String
+  details Json
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  @@index([followupId, createdAt])
+}
+
+model SalesProposal {
+  id String @id @default(uuid()) @db.Uuid
+  leadId String @unique @db.Uuid
+  lead SalesLead @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  createdById String @db.Uuid
+  createdBy Employee @relation("SalesProposalCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  currentVersion Int @default(1)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  versions SalesQuoteVersion[]
+}
+
+model SalesQuoteVersion {
+  id String @id @default(uuid()) @db.Uuid
+  proposalId String @db.Uuid
+  proposal SalesProposal @relation(fields: [proposalId], references: [id], onDelete: Cascade)
+  version Int
+  status String @default("DRAFT")
+  currency String
+  requiresPricingAuthorization Boolean @default(false)
+  validUntil DateTime? @db.Date
+  terms String?
+  subtotal Decimal @db.Decimal(19,4)
+  discountAmount Decimal @default(0) @db.Decimal(19,4)
+  taxAmount Decimal @default(0) @db.Decimal(19,4)
+  total Decimal @db.Decimal(19,4)
+  preparedById String @db.Uuid
+  preparedBy Employee @relation("SalesQuotePreparer", fields: [preparedById], references: [id], onDelete: Restrict)
+  authorizedById String? @db.Uuid
+  authorizedBy Employee? @relation("SalesQuoteAuthorizer", fields: [authorizedById], references: [id], onDelete: SetNull)
+  authorizationReason String?
+  sentAt DateTime? @db.Timestamptz(3)
+  decidedAt DateTime? @db.Timestamptz(3)
+  decisionReason String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  lines SalesQuoteLineItem[]
+  closures SalesDealClosure[]
+  @@unique([proposalId, version])
+  @@index([status, validUntil])
+}
+
+model SalesQuoteLineItem {
+  id String @id @default(uuid()) @db.Uuid
+  quoteVersionId String @db.Uuid
+  quoteVersion SalesQuoteVersion @relation(fields: [quoteVersionId], references: [id], onDelete: Cascade)
+  position Int
+  description String
+  quantity Decimal @db.Decimal(19,4)
+  unitPrice Decimal @db.Decimal(19,4)
+  discountAmount Decimal @default(0) @db.Decimal(19,4)
+  taxAmount Decimal @default(0) @db.Decimal(19,4)
+  lineTotal Decimal @db.Decimal(19,4)
+  @@unique([quoteVersionId, position])
+  @@index([quoteVersionId])
+}
+
+model SalesDealClosure {
+  id String @id @default(uuid()) @db.Uuid
+  leadId String @db.Uuid
+  lead SalesLead @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  quoteVersionId String @db.Uuid
+  quoteVersion SalesQuoteVersion @relation(fields: [quoteVersionId], references: [id], onDelete: Cascade)
+  closedDealValue Decimal @db.Decimal(19,4)
+  currency String
+  closedAt DateTime @default(now()) @db.Timestamptz(3)
+  closedById String @db.Uuid
+  closedBy Employee @relation("SalesDealCloser", fields: [closedById], references: [id], onDelete: Restrict)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  @@index([leadId, closedAt])
+}
+
+model SalesHandoverPackage {
+  id String @id @default(uuid()) @db.Uuid
+  leadId String @db.Uuid
+  lead SalesLead @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  version Int
+  idempotencyKey String @unique
+  payload Json
+  checksum String
+  status String @default("DRAFT")
+  submittedAt DateTime? @db.Timestamptz(3)
+  submittedById String? @db.Uuid
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  @@unique([leadId, version])
+  @@index([status, submittedAt])
+}
+
 model SalesTarget {
-  id                 String      @id @default(uuid()) @db.Uuid
-  employeeId         String?     @db.Uuid
-  employee           Employee?   @relation(fields: [employeeId], references: [id], onDelete: SetNull)
-  departmentId       String?     @db.Uuid
-  department         Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  id           String      @id @default(uuid()) @db.Uuid
+  employeeId   String?     @db.Uuid
+  employee     Employee?   @relation(fields: [employeeId], references: [id], onDelete: SetNull)
+  departmentId String?     @db.Uuid
+  department   Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
 
-  month              Int         // 1 - 12
-  year               Int         // 2026
+  month Int // 1 - 12
+  year  Int // 2026
 
-  targetVisits       Int         @default(15)
-  achievedVisits     Int         @default(0)
+  targetVisits   Int @default(15)
+  achievedVisits Int @default(0)
 
-  targetFDPs         Int         @default(4)
-  achievedFDPs       Int         @default(0)
+  targetFDPs   Int @default(4)
+  achievedFDPs Int @default(0)
 
-  targetAgreements   Int         @default(2)
-  achievedAgreements Int         @default(0)
+  targetAgreements   Int @default(2)
+  achievedAgreements Int @default(0)
 
-  targetRevenue      Float       @default(500000)
-  achievedRevenue    Float       @default(0)
+  targetRevenue   Float @default(500000)
+  achievedRevenue Float @default(0)
 
-  createdAt          DateTime    @default(now()) @db.Timestamptz(3)
-  updatedAt          DateTime    @updatedAt @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
 
   @@index([employeeId])
   @@index([departmentId])
+}
+
+// Commercial closed-value quotas are separate from legacy visit/FDP targets. Currency is explicit,
+// and every row is one employee/pillar/month/currency scope.
+model SalesCommercialTarget {
+  id          String   @id @default(uuid()) @db.Uuid
+  employeeId  String   @db.Uuid
+  employee    Employee @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  periodYear  Int
+  periodMonth Int
+  pillar      String   @default("ALL")
+  currency    String
+  targetValue Decimal  @db.Decimal(19, 4)
+  createdById String   @db.Uuid
+  createdBy   Employee @relation("SalesCommercialTargetCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+
+  @@unique([employeeId, periodYear, periodMonth, pillar, currency])
+  @@index([periodYear, periodMonth, pillar])
 }
 
 // -------------------------------------------------------------
@@ -687,55 +935,55 @@ model SalesTarget {
 // -------------------------------------------------------------
 
 model Attendance {
-  id           String      @id @default(uuid()) @db.Uuid
-  employeeId   String      @db.Uuid
-  employee     Employee    @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  id         String   @id @default(uuid()) @db.Uuid
+  employeeId String   @db.Uuid
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
 
-  date         String      // YYYY-MM-DD
-  checkInTime  DateTime?   @db.Timestamptz(3)
-  checkOutTime DateTime?   @db.Timestamptz(3)
-  status       String      @default("PRESENT") // PRESENT, LATE, HALF_DAY, ABSENT, ON_LEAVE
-  workHours    Float?      @default(8.5)
+  date         String // YYYY-MM-DD
+  checkInTime  DateTime?                     @db.Timestamptz(3)
+  checkOutTime DateTime?                     @db.Timestamptz(3)
+  status       String                        @default("PRESENT") // PRESENT, LATE, HALF_DAY, ABSENT, ON_LEAVE
+  workHours    Float?                        @default(8.5)
   notes        String?
-  location     String      @default("Headquarters / MindLyft Campus")
+  location     String                        @default("Headquarters / MindLyft Campus")
   corrections  AttendanceCorrectionRequest[]
 
-  createdAt    DateTime    @default(now()) @db.Timestamptz(3)
-  updatedAt    DateTime    @updatedAt @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
 
   @@unique([employeeId, date])
 }
 
 model LeaveRequest {
-  id              String      @id @default(uuid()) @db.Uuid
-  leaveNumber     String      @unique // e.g. LV-2026-001
-  employeeId      String      @db.Uuid
-  employee        Employee    @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  id          String   @id @default(uuid()) @db.Uuid
+  leaveNumber String   @unique // e.g. LV-2026-001
+  employeeId  String   @db.Uuid
+  employee    Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
 
-  leaveType       String      // CASUAL, SICK, PRIVILEGE, UNPAID (database CHECK, Phase 9.1)
+  leaveType      String // CASUAL, SICK, PRIVILEGE, UNPAID (database CHECK, Phase 9.1)
   // Phase 9.1 (D3): NULL = full day(s); FIRST_HALF / SECOND_HALF = one half day (totalDays 0.5, startDate = endDate; CHECK)
-  halfDayPortion  String?
-  startDate       DateTime    @db.Timestamptz(3)
-  endDate         DateTime    @db.Timestamptz(3)
-  totalDays       Float
-  reason          String
-  status          String      @default("PENDING") // PENDING, APPROVED, REJECTED
+  halfDayPortion String?
+  startDate      DateTime @db.Timestamptz(3)
+  endDate        DateTime @db.Timestamptz(3)
+  totalDays      Float
+  reason         String
+  status         String   @default("PENDING") // PENDING, APPROVED, REJECTED
 
-  approvedById    String?     @db.Uuid
-  approvedBy      Employee?   @relation("LeaveApprover", fields: [approvedById], references: [id], onDelete: SetNull)
-  approvedAt      DateTime?   @db.Timestamptz(3)
+  approvedById    String?   @db.Uuid
+  approvedBy      Employee? @relation("LeaveApprover", fields: [approvedById], references: [id], onDelete: SetNull)
+  approvedAt      DateTime? @db.Timestamptz(3)
   rejectionReason String?
 
   // Multi-stage approval (Milestone 7B schema only; the workflow is NOT enabled).
   // Stages: MANAGER -> HR -> OPERATIONS_HEAD, DIRECTOR_ESCALATION on escalation. Never auto-skipped.
-  currentStage    String?     // MANAGER, HR, OPERATIONS_HEAD, DIRECTOR_ESCALATION
-  cancelledAt     DateTime?   @db.Timestamptz(3)
-  cancelledById   String?     @db.Uuid // must be the requesting employee (database CHECK)
-  cancelledBy     Employee?   @relation("LeaveCanceller", fields: [cancelledById], references: [id], onDelete: Restrict)
-  approvals       LeaveApproval[]
+  currentStage  String? // MANAGER, HR, OPERATIONS_HEAD, DIRECTOR_ESCALATION
+  cancelledAt   DateTime?       @db.Timestamptz(3)
+  cancelledById String?         @db.Uuid // must be the requesting employee (database CHECK)
+  cancelledBy   Employee?       @relation("LeaveCanceller", fields: [cancelledById], references: [id], onDelete: Restrict)
+  approvals     LeaveApproval[]
 
-  createdAt       DateTime    @default(now()) @db.Timestamptz(3)
-  updatedAt       DateTime    @updatedAt @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
 
   @@index([employeeId])
   @@index([approvedById])
@@ -756,17 +1004,17 @@ model Holiday {
 }
 
 model Notification {
-  id          String      @id @default(uuid()) @db.Uuid
-  recipientId String      @db.Uuid
-  recipient   Employee    @relation(fields: [recipientId], references: [id], onDelete: Cascade)
+  id          String   @id @default(uuid()) @db.Uuid
+  recipientId String   @db.Uuid
+  recipient   Employee @relation(fields: [recipientId], references: [id], onDelete: Cascade)
 
-  title       String
-  message     String
-  type        String      @default("SYSTEM") // TASK, REPORT, MEETING, SALES, AGREEMENT, LEAVE, SYSTEM
-  linkUrl     String?
-  isRead      Boolean     @default(false)
+  title   String
+  message String
+  type    String  @default("SYSTEM") // TASK, REPORT, MEETING, SALES, AGREEMENT, LEAVE, SYSTEM
+  linkUrl String?
+  isRead  Boolean @default(false)
 
-  createdAt   DateTime    @default(now()) @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
 
   @@index([recipientId, isRead, createdAt])
 }
@@ -776,20 +1024,20 @@ model Notification {
 // or the dedicated HR invitation permission; boundEmail snapshots the recipient at issue time.
 // BOOTSTRAP tokens (first Founder only) are issued by a local CLI and have no issuer.
 model AccountLinkToken {
-  id                 String    @id @default(uuid()) @db.Uuid
-  employeeId         String    @db.Uuid
-  employee           Employee  @relation("LinkTokenEmployee", fields: [employeeId], references: [id], onDelete: Restrict) // H3: an Employee with link tokens cannot be deleted (employees are never hard-deleted)
-  tokenHash          String    @unique @db.Char(64) // sha256 hex of the plaintext token
-  purpose            String    // INVITE or BOOTSTRAP
-  boundEmail         String?   // normalized target email captured when an INVITE is issued
-  expectedAuthUserId String?   @db.Uuid             // when set, only this Auth user may redeem
-  issuedById         String?   @db.Uuid             // null for BOOTSTRAP
-  issuedBy           Employee? @relation("LinkTokenIssuer", fields: [issuedById], references: [id], onDelete: SetNull)
-  expiresAt          DateTime  @db.Timestamptz(3)
-  usedAt             DateTime? @db.Timestamptz(3)
-  usedByAuthUserId   String?   @db.Uuid
-  revokedAt          DateTime? @db.Timestamptz(3)
-  createdAt          DateTime  @default(now()) @db.Timestamptz(3)
+  id                 String                      @id @default(uuid()) @db.Uuid
+  employeeId         String                      @db.Uuid
+  employee           Employee                    @relation("LinkTokenEmployee", fields: [employeeId], references: [id], onDelete: Restrict) // H3: an Employee with link tokens cannot be deleted (employees are never hard-deleted)
+  tokenHash          String                      @unique @db.Char(64) // sha256 hex of the plaintext token
+  purpose            String // INVITE or BOOTSTRAP
+  boundEmail         String? // normalized target email captured when an INVITE is issued
+  expectedAuthUserId String?                     @db.Uuid // when set, only this Auth user may redeem
+  issuedById         String?                     @db.Uuid // null for BOOTSTRAP
+  issuedBy           Employee?                   @relation("LinkTokenIssuer", fields: [issuedById], references: [id], onDelete: SetNull)
+  expiresAt          DateTime                    @db.Timestamptz(3)
+  usedAt             DateTime?                   @db.Timestamptz(3)
+  usedByAuthUserId   String?                     @db.Uuid
+  revokedAt          DateTime?                   @db.Timestamptz(3)
+  createdAt          DateTime                    @default(now()) @db.Timestamptz(3)
   delivery           EmployeeInvitationDelivery?
 
   @@index([employeeId, usedAt])
@@ -801,31 +1049,31 @@ model AccountLinkToken {
 // application secret so a failed/ambiguous SMTP attempt can retry the same single-use link.
 // The ciphertext is never selected by HR-facing read paths.
 model EmployeeInvitationDelivery {
-  tokenId          String          @id @db.Uuid
-  token            AccountLinkToken @relation(fields: [tokenId], references: [id], onDelete: Restrict)
-  recipientEmail   String
-  encryptedToken   String?
-  status           String          @default("PENDING") // PENDING, SENDING, ACCEPTED, UNKNOWN, FAILED
-  attemptCount     Int             @default(0)
-  lastAttemptAt    DateTime?       @db.Timestamptz(3)
-  acceptedAt       DateTime?       @db.Timestamptz(3)
-  lastFailureCode  String?
-  createdAt        DateTime        @default(now()) @db.Timestamptz(3)
-  updatedAt        DateTime        @updatedAt @db.Timestamptz(3)
+  tokenId         String           @id @db.Uuid
+  token           AccountLinkToken @relation(fields: [tokenId], references: [id], onDelete: Restrict)
+  recipientEmail  String
+  encryptedToken  String?
+  status          String           @default("PENDING") // PENDING, SENDING, ACCEPTED, UNKNOWN, FAILED
+  attemptCount    Int              @default(0)
+  lastAttemptAt   DateTime?        @db.Timestamptz(3)
+  acceptedAt      DateTime?        @db.Timestamptz(3)
+  lastFailureCode String?
+  createdAt       DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime         @updatedAt @db.Timestamptz(3)
 
   @@index([status, updatedAt])
 }
 
 model AuditLog {
-  id          String      @id @default(uuid()) @db.Uuid
-  userId      String?     @db.Uuid
-  user        Employee?   @relation(fields: [userId], references: [id], onDelete: SetNull)
-  action      String      // CREATE, UPDATE, DELETE, APPROVE, REJECT, LOGIN
-  entity      String      // Task, DailyReport, College, Agreement, Leave, Employee
-  entityId    String?     // generic reference; may not be a UUID, kept as text
-  details     String?
-  ipAddress   String?     @default("127.0.0.1")
-  createdAt   DateTime    @default(now()) @db.Timestamptz(3)
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String?   @db.Uuid
+  user      Employee? @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action    String // CREATE, UPDATE, DELETE, APPROVE, REJECT, LOGIN
+  entity    String // Task, DailyReport, College, Agreement, Leave, Employee
+  entityId  String? // generic reference; may not be a UUID, kept as text
+  details   String?
+  ipAddress String?   @default("127.0.0.1")
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
 
   @@index([userId, createdAt])
   @@index([entity, entityId])
@@ -872,21 +1120,21 @@ model EmployeeDocument {
 // =====================================================================================================
 
 model Role {
-  id          String   @id @default(uuid()) @db.Uuid
-  code        String   @unique // FOUNDER, DIRECTOR, OPERATIONS_HEAD, ADMIN, HR, MANAGER, EMPLOYEE, ...
-  name        String   @unique
-  description String?
-  isProtected Boolean  @default(false) // e.g. FOUNDER: assigned/revoked only by a reviewed system procedure
+  id               String   @id @default(uuid()) @db.Uuid
+  code             String   @unique // FOUNDER, DIRECTOR, OPERATIONS_HEAD, ADMIN, HR, MANAGER, EMPLOYEE, ...
+  name             String   @unique
+  description      String?
+  isProtected      Boolean  @default(false) // e.g. FOUNDER: assigned/revoked only by a reviewed system procedure
   // Wave A (A0-1): ADMIN and MEDIA. Assigned or revoked ONLY through the owner-run awfishub_system_role_change procedure
   // (with a Founder approval reference, logged in RoleAdministrationLog). The application refuses these roles for every
   // actor, the Founder included; the database refuses them for any session that is not the owner.
-  systemAssignOnly Boolean @default(false)
-  isActive    Boolean  @default(true)
-  createdAt   DateTime @default(now()) @db.Timestamptz(3)
-  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+  systemAssignOnly Boolean  @default(false)
+  isActive         Boolean  @default(true)
+  createdAt        DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime @updatedAt @db.Timestamptz(3)
 
-  permissions RolePermission[]
-  assignments EmployeeRole[]
+  permissions           RolePermission[]
+  assignments           EmployeeRole[]
   adminDelegationPolicy AdminRoleDelegationPolicy?
 }
 
@@ -899,10 +1147,10 @@ model Permission {
   isSensitive Boolean  @default(false) // finance, RBAC administration, account linking, audit
   createdAt   DateTime @default(now()) @db.Timestamptz(3)
 
-  roles            RolePermission[]
-  bundles          BundlePermission[]
-  grants           EmployeePermissionGrant[]
-  departmentGrants DepartmentAccessGrant[]
+  roles                           RolePermission[]
+  bundles                         BundlePermission[]
+  grants                          EmployeePermissionGrant[]
+  departmentGrants                DepartmentAccessGrant[]
   adminDepartmentDelegationPolicy AdminDepartmentPermissionPolicy?
 
   @@unique([module, action])
@@ -1138,8 +1386,8 @@ model RoleAdministrationLog {
   id                BigInt   @id
   prevHash          String?  @db.Char(64)
   rowHash           String   @db.Char(64)
-  action            String   // BASELINE, ASSIGN, REVOKE
-  stateAtLog        String   // ACTIVE, REVOKED
+  action            String // BASELINE, ASSIGN, REVOKE
+  stateAtLog        String // ACTIVE, REVOKED
   txid              BigInt
   employeeId        String   @db.Uuid
   roleId            String   @db.Uuid
@@ -1172,21 +1420,21 @@ model AssetCategory {
 }
 
 model Asset {
-  id           String        @id @default(uuid()) @db.Uuid
-  assetTag     String        @unique
-  name         String
-  categoryId   String        @db.Uuid
-  category     AssetCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
-  serialNumber String?
-  status       String        @default("AVAILABLE") // AVAILABLE, ASSIGNED, IN_REPAIR, RETIRED, LOST (CHECK)
-  assignedToId String?       @db.Uuid               // set exactly when status = ASSIGNED (CHECK)
-  assignedTo   Employee?     @relation("AssetHolder", fields: [assignedToId], references: [id], onDelete: Restrict)
-  assignedDepartmentId String? @db.Uuid              // mutually exclusive with assignedToId (CHECK)
-  assignedDepartment Department? @relation("AssetDepartmentHolder", fields: [assignedDepartmentId], references: [id], onDelete: Restrict)
-  purchaseDate DateTime?     @db.Date
-  notes        String?
-  createdAt    DateTime      @default(now()) @db.Timestamptz(3)
-  updatedAt    DateTime      @updatedAt @db.Timestamptz(3)
+  id                   String        @id @default(uuid()) @db.Uuid
+  assetTag             String        @unique
+  name                 String
+  categoryId           String        @db.Uuid
+  category             AssetCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  serialNumber         String?
+  status               String        @default("AVAILABLE") // AVAILABLE, ASSIGNED, IN_REPAIR, RETIRED, LOST (CHECK)
+  assignedToId         String?       @db.Uuid // set exactly when status = ASSIGNED (CHECK)
+  assignedTo           Employee?     @relation("AssetHolder", fields: [assignedToId], references: [id], onDelete: Restrict)
+  assignedDepartmentId String?       @db.Uuid // mutually exclusive with assignedToId (CHECK)
+  assignedDepartment   Department?   @relation("AssetDepartmentHolder", fields: [assignedDepartmentId], references: [id], onDelete: Restrict)
+  purchaseDate         DateTime?     @db.Date
+  notes                String?
+  createdAt            DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt            DateTime      @updatedAt @db.Timestamptz(3)
 
   assignments AssetAssignment[]
   maintenance AssetMaintenance[]
@@ -1199,22 +1447,22 @@ model Asset {
 
 // Append-only custody history (no UPDATE, DELETE or TRUNCATE).
 model AssetAssignment {
-  id             String    @id @default(uuid()) @db.Uuid
-  assetId        String    @db.Uuid
-  asset          Asset     @relation(fields: [assetId], references: [id], onDelete: Restrict)
-  action         String    // ASSIGN, RETURN, TRANSFER (CHECK)
-  fromEmployeeId String?   @db.Uuid
-  fromEmployee   Employee? @relation("AssetAssignmentFrom", fields: [fromEmployeeId], references: [id], onDelete: Restrict)
-  toEmployeeId   String?   @db.Uuid
-  toEmployee     Employee? @relation("AssetAssignmentTo", fields: [toEmployeeId], references: [id], onDelete: Restrict)
-  fromDepartmentId String? @db.Uuid
-  fromDepartment Department? @relation("AssetAssignmentFromDepartment", fields: [fromDepartmentId], references: [id], onDelete: Restrict)
-  toDepartmentId String? @db.Uuid
-  toDepartment Department? @relation("AssetAssignmentToDepartment", fields: [toDepartmentId], references: [id], onDelete: Restrict)
-  actorId        String    @db.Uuid
-  actor          Employee  @relation("AssetAssignmentActor", fields: [actorId], references: [id], onDelete: Restrict)
-  note           String?
-  createdAt      DateTime  @default(now()) @db.Timestamptz(3)
+  id               String      @id @default(uuid()) @db.Uuid
+  assetId          String      @db.Uuid
+  asset            Asset       @relation(fields: [assetId], references: [id], onDelete: Restrict)
+  action           String // ASSIGN, RETURN, TRANSFER (CHECK)
+  fromEmployeeId   String?     @db.Uuid
+  fromEmployee     Employee?   @relation("AssetAssignmentFrom", fields: [fromEmployeeId], references: [id], onDelete: Restrict)
+  toEmployeeId     String?     @db.Uuid
+  toEmployee       Employee?   @relation("AssetAssignmentTo", fields: [toEmployeeId], references: [id], onDelete: Restrict)
+  fromDepartmentId String?     @db.Uuid
+  fromDepartment   Department? @relation("AssetAssignmentFromDepartment", fields: [fromDepartmentId], references: [id], onDelete: Restrict)
+  toDepartmentId   String?     @db.Uuid
+  toDepartment     Department? @relation("AssetAssignmentToDepartment", fields: [toDepartmentId], references: [id], onDelete: Restrict)
+  actorId          String      @db.Uuid
+  actor            Employee    @relation("AssetAssignmentActor", fields: [actorId], references: [id], onDelete: Restrict)
+  note             String?
+  createdAt        DateTime    @default(now()) @db.Timestamptz(3)
 
   @@index([assetId, createdAt])
   @@index([fromEmployeeId])
@@ -1285,7 +1533,7 @@ model ProjectActivity {
   project           Project   @relation(fields: [projectId], references: [id], onDelete: Restrict)
   actorId           String    @db.Uuid
   actor             Employee  @relation("ProjectActivityActor", fields: [actorId], references: [id], onDelete: Restrict)
-  action            String    // CREATE, UPDATE, STATUS, MEMBER_ADD, MEMBER_REMOVE, REVIEW (CHECK)
+  action            String // CREATE, UPDATE, STATUS, MEMBER_ADD, MEMBER_REMOVE, REVIEW (CHECK)
   subjectEmployeeId String?   @db.Uuid
   subjectEmployee   Employee? @relation("ProjectActivitySubject", fields: [subjectEmployeeId], references: [id], onDelete: Restrict)
   fromStatus        String?
@@ -1305,8 +1553,8 @@ model ProjectReview {
   project    Project  @relation(fields: [projectId], references: [id], onDelete: Restrict)
   reviewerId String   @db.Uuid
   reviewer   Employee @relation("ProjectReviewer", fields: [reviewerId], references: [id], onDelete: Restrict)
-  decision   String   // APPROVED, CHANGES_REQUESTED, REJECTED (CHECK)
-  comment    String?  // required unless APPROVED (CHECK)
+  decision   String // APPROVED, CHANGES_REQUESTED, REJECTED (CHECK)
+  comment    String? // required unless APPROVED (CHECK)
   createdAt  DateTime @default(now()) @db.Timestamptz(3)
 
   @@index([projectId, createdAt])
@@ -1319,7 +1567,7 @@ model ProjectReview {
 model MediaItem {
   id            String    @id @default(uuid()) @db.Uuid
   title         String
-  type          String    // ARTICLE, VIDEO, IMAGE, ANNOUNCEMENT, OTHER (CHECK)
+  type          String // ARTICLE, VIDEO, IMAGE, ANNOUNCEMENT, OTHER (CHECK)
   summary       String?
   body          String
   url           String?
@@ -1365,101 +1613,327 @@ model Podcast {
 // Shared academic records. Actor scope is enforced in server-side academic services and backed by
 // relational constraints in the forward-only migrations; the models are not role-specific copies.
 model Course {
-  id          String   @id @default(uuid()) @db.Uuid
-  code        String
-  version     Int
-  title       String
-  provider    String
-  programme   String
-  description String?
-  status      String   @default("DRAFT")
-  createdAt   DateTime @default(now()) @db.Timestamptz(3)
-  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
-  modules     CourseModule[]
-  batches     TrainingBatch[]
+  id                            String                 @id @default(uuid()) @db.Uuid
+  code                          String
+  version                       Int
+  title                         String
+  provider                      String
+  programme                     String
+  description                   String?
+  status                        String                 @default("DRAFT")
+  createdAt                     DateTime               @default(now()) @db.Timestamptz(3)
+  updatedAt                     DateTime               @updatedAt @db.Timestamptz(3)
+  modules                       CourseModule[]
+  batches                       TrainingBatch[]
+  recommendedCounselingSessions CounselingSession[]
+  counselorAdmissions           AdmissionApplication[]
+
   @@unique([code, version])
   @@index([status, title])
 }
 
 model CourseModule {
-  id        String   @id @default(uuid()) @db.Uuid
-  courseId  String   @db.Uuid
-  course    Course   @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  id        String        @id @default(uuid()) @db.Uuid
+  courseId  String        @db.Uuid
+  course    Course        @relation(fields: [courseId], references: [id], onDelete: Restrict)
   code      String
   title     String
   sortOrder Int
-  status    String   @default("ACTIVE")
-  createdAt DateTime @default(now()) @db.Timestamptz(3)
-  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  status    String        @default("ACTIVE")
+  createdAt DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime      @updatedAt @db.Timestamptz(3)
   topics    CourseTopic[]
+
   @@unique([courseId, code])
   @@index([courseId, sortOrder])
 }
 
 model CourseTopic {
-  id        String      @id @default(uuid()) @db.Uuid
-  moduleId  String      @db.Uuid
-  module    CourseModule @relation(fields: [moduleId], references: [id], onDelete: Restrict)
-  code      String
-  title     String
-  sortOrder Int
-  status    String      @default("ACTIVE")
-  createdAt DateTime    @default(now()) @db.Timestamptz(3)
-  updatedAt DateTime    @updatedAt @db.Timestamptz(3)
-  sessions  TrainingSession[]
-  progress CourseProgress[]
+  id          String            @id @default(uuid()) @db.Uuid
+  moduleId    String            @db.Uuid
+  module      CourseModule      @relation(fields: [moduleId], references: [id], onDelete: Restrict)
+  code        String
+  title       String
+  sortOrder   Int
+  status      String            @default("ACTIVE")
+  createdAt   DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime          @updatedAt @db.Timestamptz(3)
+  sessions    TrainingSession[]
+  progress    CourseProgress[]
   assessments Assessment[]
+
   @@unique([moduleId, code])
   @@index([moduleId, sortOrder])
 }
 
 model TrainingBatch {
-  id          String   @id @default(uuid()) @db.Uuid
-  courseId    String   @db.Uuid
-  course      Course   @relation(fields: [courseId], references: [id], onDelete: Restrict)
-  code        String   @unique
-  name        String
-  startsAt    DateTime @db.Timestamptz(3)
-  endsAt      DateTime @db.Timestamptz(3)
-  status      String   @default("DRAFT")
-  createdById String   @db.Uuid
-  createdBy   Employee @relation("AcademicBatchCreator", fields: [createdById], references: [id], onDelete: Restrict)
-  createdAt   DateTime @default(now()) @db.Timestamptz(3)
-  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
-  enrollments BatchEnrollment[]
-  assessments Assessment[]
-  assignments BatchAssignment[]
-  sessions    TrainingSession[]
+  id                  String                 @id @default(uuid()) @db.Uuid
+  courseId            String                 @db.Uuid
+  course              Course                 @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  code                String                 @unique
+  name                String
+  startsAt            DateTime               @db.Timestamptz(3)
+  endsAt              DateTime               @db.Timestamptz(3)
+  status              String                 @default("DRAFT")
+  createdById         String                 @db.Uuid
+  createdBy           Employee               @relation("AcademicBatchCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt           DateTime               @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime               @updatedAt @db.Timestamptz(3)
+  enrollments         BatchEnrollment[]
+  assessments         Assessment[]
+  assignments         BatchAssignment[]
+  sessions            TrainingSession[]
+  counselorAdmissions AdmissionApplication[]
+
   @@index([courseId, status, startsAt])
 }
 
 model Student {
-  id         String   @id @default(uuid()) @db.Uuid
-  studentCode String  @unique
-  fullName   String
-  email      String?
-  phone      String?
-  status     String   @default("ACTIVE")
-  createdAt  DateTime @default(now()) @db.Timestamptz(3)
-  updatedAt  DateTime @updatedAt @db.Timestamptz(3)
-  enrollments BatchEnrollment[]
+  id                  String                 @id @default(uuid()) @db.Uuid
+  studentCode         String                 @unique
+  fullName            String
+  email               String?
+  phone               String?
+  status              String                 @default("ACTIVE")
+  createdAt           DateTime               @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime               @updatedAt @db.Timestamptz(3)
+  enrollments         BatchEnrollment[]
+  counselorAdmissions AdmissionApplication[]
+
   @@index([status, fullName])
 }
 
+// Prospective student records are distinct from SalesLead (organization sales) and Student (enrolled academic learner).
+model StudentInquiry {
+  id                          String                              @id @default(uuid()) @db.Uuid
+  reference                   String                              @unique
+  prospectiveStudentName      String
+  mobileNumber                String
+  mobileNormalized            String
+  email                       String
+  emailNormalized             String
+  educationalQualification    String
+  interestedCourse            String
+  inquirySource               String
+  assignedCounselorId         String?                             @db.Uuid
+  assignedCounselor           Employee?                           @relation("StudentInquiryAssignee", fields: [assignedCounselorId], references: [id], onDelete: Restrict)
+  status                      String                              @default("NEW_INQUIRY")
+  notes                       String?
+  createdById                 String                              @db.Uuid
+  createdBy                   Employee                            @relation("StudentInquiryCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  archivedAt                  DateTime?                           @db.Timestamptz(3)
+  archivedById                String?                             @db.Uuid
+  archivedBy                  Employee?                           @relation("StudentInquiryArchiver", fields: [archivedById], references: [id], onDelete: Restrict)
+  archiveReason               String?
+  createdAt                   DateTime                            @default(now()) @db.Timestamptz(3)
+  updatedAt                   DateTime                            @updatedAt @db.Timestamptz(3)
+  assignments                 CounselorInquiryAssignmentHistory[]
+  pipelineHistory             CounselorInquiryStatusHistory[]
+  activities                  CounselorInquiryActivity[]
+  counselingSessions          CounselingSession[]
+  counselorFollowUps          CounselorFollowUp[]
+  counselorAdmissions         AdmissionApplication[]
+  counselorOperationHistories CounselorOperationHistory[]
+
+  @@index([assignedCounselorId, status, updatedAt])
+  @@index([status, createdAt])
+  @@index([mobileNormalized])
+  @@index([emailNormalized])
+}
+
+model CounselorInquiryAssignmentHistory {
+  id                  String         @id @default(uuid()) @db.Uuid
+  inquiryId           String         @db.Uuid
+  inquiry             StudentInquiry @relation(fields: [inquiryId], references: [id], onDelete: Restrict)
+  previousCounselorId String?        @db.Uuid
+  previousCounselor   Employee?      @relation("CounselorInquiryPreviousAssignee", fields: [previousCounselorId], references: [id], onDelete: Restrict)
+  newCounselorId      String?        @db.Uuid
+  newCounselor        Employee?      @relation("CounselorInquiryNewAssignee", fields: [newCounselorId], references: [id], onDelete: Restrict)
+  actorId             String         @db.Uuid
+  actor               Employee       @relation("CounselorInquiryAssignmentActor", fields: [actorId], references: [id], onDelete: Restrict)
+  reason              String
+  createdAt           DateTime       @default(now()) @db.Timestamptz(3)
+
+  @@index([inquiryId, createdAt])
+  @@index([newCounselorId, createdAt])
+}
+
+model CounselorInquiryStatusHistory {
+  id             String         @id @default(uuid()) @db.Uuid
+  inquiryId      String         @db.Uuid
+  inquiry        StudentInquiry @relation(fields: [inquiryId], references: [id], onDelete: Restrict)
+  previousStatus String?
+  newStatus      String
+  actorId        String         @db.Uuid
+  actor          Employee       @relation("CounselorInquiryStatusActor", fields: [actorId], references: [id], onDelete: Restrict)
+  reason         String?
+  createdAt      DateTime       @default(now()) @db.Timestamptz(3)
+
+  @@index([inquiryId, createdAt])
+}
+
+model CounselorInquiryActivity {
+  id        String         @id @default(uuid()) @db.Uuid
+  inquiryId String         @db.Uuid
+  inquiry   StudentInquiry @relation(fields: [inquiryId], references: [id], onDelete: Restrict)
+  action    String
+  actorId   String         @db.Uuid
+  actor     Employee       @relation("CounselorInquiryActivityActor", fields: [actorId], references: [id], onDelete: Restrict)
+  details   Json           @default("{}")
+  createdAt DateTime       @default(now()) @db.Timestamptz(3)
+
+  @@index([inquiryId, createdAt])
+}
+
+model CounselingSession {
+  id                     String                      @id @default(uuid()) @db.Uuid
+  inquiryId              String                      @db.Uuid
+  inquiry                StudentInquiry              @relation(fields: [inquiryId], references: [id], onDelete: Restrict)
+  responsibleCounselorId String                      @db.Uuid
+  responsibleCounselor   Employee                    @relation("CounselingSessionCounselor", fields: [responsibleCounselorId], references: [id], onDelete: Restrict)
+  createdById            String                      @db.Uuid
+  createdBy              Employee                    @relation("CounselingSessionCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  startsAt               DateTime                    @db.Timestamptz(3)
+  endsAt                 DateTime                    @db.Timestamptz(3)
+  interactionMethod      String
+  studentRequirements    String?
+  careerInterests        String?
+  recommendedCourseId    String?                     @db.Uuid
+  recommendedCourse      Course?                     @relation(fields: [recommendedCourseId], references: [id], onDelete: Restrict)
+  notes                  String?
+  outcome                String?
+  nextFollowUpAt         DateTime?                   @db.Timestamptz(3)
+  status                 String                      @default("SCHEDULED")
+  cancelledAt            DateTime?                   @db.Timestamptz(3)
+  cancellationReason     String?
+  createdAt              DateTime                    @default(now()) @db.Timestamptz(3)
+  updatedAt              DateTime                    @updatedAt @db.Timestamptz(3)
+  history                CounselorOperationHistory[]
+
+  @@index([inquiryId, startsAt])
+  @@index([responsibleCounselorId, startsAt, status])
+}
+
+model CounselorFollowUp {
+  id                  String                      @id @default(uuid()) @db.Uuid
+  inquiryId           String                      @db.Uuid
+  inquiry             StudentInquiry              @relation(fields: [inquiryId], references: [id], onDelete: Restrict)
+  assignedCounselorId String                      @db.Uuid
+  assignedCounselor   Employee                    @relation("CounselorFollowUpOwner", fields: [assignedCounselorId], references: [id], onDelete: Restrict)
+  createdById         String                      @db.Uuid
+  createdBy           Employee                    @relation("CounselorFollowUpCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  dueAt               DateTime                    @db.Timestamptz(3)
+  interactionMethod   String
+  purpose             String
+  priority            String                      @default("NORMAL")
+  notes               String?
+  status              String                      @default("PENDING")
+  outcome             String?
+  nextFollowUpAt      DateTime?                   @db.Timestamptz(3)
+  completedAt         DateTime?                   @db.Timestamptz(3)
+  cancelledAt         DateTime?                   @db.Timestamptz(3)
+  cancellationReason  String?
+  createdAt           DateTime                    @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime                    @updatedAt @db.Timestamptz(3)
+  history             CounselorOperationHistory[]
+
+  @@index([assignedCounselorId, status, dueAt])
+  @@index([inquiryId, dueAt])
+}
+
+model CounselorOperationHistory {
+  id                  String             @id @default(uuid()) @db.Uuid
+  entityType          String
+  entityId            String             @db.Uuid
+  inquiryId           String             @db.Uuid
+  inquiry             StudentInquiry     @relation(fields: [inquiryId], references: [id], onDelete: Restrict)
+  actorId             String             @db.Uuid
+  actor               Employee           @relation("CounselorOperationActor", fields: [actorId], references: [id], onDelete: Restrict)
+  action              String
+  beforeState         Json?
+  afterState          Json?
+  reason              String?
+  createdAt           DateTime           @default(now()) @db.Timestamptz(3)
+  counselingSession   CounselingSession? @relation(fields: [counselingSessionId], references: [id])
+  counselingSessionId String?            @db.Uuid
+  counselorFollowUp   CounselorFollowUp? @relation(fields: [counselorFollowUpId], references: [id])
+  counselorFollowUpId String?            @db.Uuid
+
+  @@index([inquiryId, createdAt])
+  @@index([entityType, entityId, createdAt])
+}
+
+model AdmissionApplication {
+  id                  String                      @id @default(uuid()) @db.Uuid
+  admissionReference  String                      @unique
+  inquiryId           String                      @db.Uuid
+  inquiry             StudentInquiry              @relation(fields: [inquiryId], references: [id], onDelete: Restrict)
+  studentName         String
+  email               String
+  phone               String
+  selectedCourseId    String                      @db.Uuid
+  selectedCourse      Course                      @relation(fields: [selectedCourseId], references: [id], onDelete: Restrict)
+  proposedBatchId     String                      @db.Uuid
+  proposedBatch       TrainingBatch               @relation(fields: [proposedBatchId], references: [id], onDelete: Restrict)
+  assignedCounselorId String                      @db.Uuid
+  assignedCounselor   Employee                    @relation("CounselorAdmissionOwner", fields: [assignedCounselorId], references: [id], onDelete: Restrict)
+  createdById         String                      @db.Uuid
+  createdBy           Employee                    @relation("CounselorAdmissionCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  status              String                      @default("DRAFT")
+  submittedAt         DateTime?                   @db.Timestamptz(3)
+  reviewReason        String?
+  reviewedById        String?                     @db.Uuid
+  reviewedBy          Employee?                   @relation("CounselorAdmissionReviewer", fields: [reviewedById], references: [id], onDelete: Restrict)
+  decisionAt          DateTime?                   @db.Timestamptz(3)
+  cancelledAt         DateTime?                   @db.Timestamptz(3)
+  cancellationReason  String?
+  studentId           String?                     @db.Uuid
+  student             Student?                    @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  enrollmentId        String?                     @unique @db.Uuid
+  enrollment          BatchEnrollment?            @relation(fields: [enrollmentId], references: [id], onDelete: Restrict)
+  conversionStatus    String                      @default("NOT_STARTED")
+  convertedAt         DateTime?                   @db.Timestamptz(3)
+  createdAt           DateTime                    @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime                    @updatedAt @db.Timestamptz(3)
+  history             CounselorAdmissionHistory[]
+
+  @@index([inquiryId, status])
+  @@index([assignedCounselorId, status, updatedAt])
+  @@index([proposedBatchId, status])
+}
+
+model CounselorAdmissionHistory {
+  id          String               @id @default(uuid()) @db.Uuid
+  admissionId String               @db.Uuid
+  admission   AdmissionApplication @relation(fields: [admissionId], references: [id], onDelete: Restrict)
+  actorId     String               @db.Uuid
+  actor       Employee             @relation("CounselorAdmissionActor", fields: [actorId], references: [id], onDelete: Restrict)
+  action      String
+  fromStatus  String?
+  toStatus    String?
+  reason      String?
+  details     Json                 @default("{}")
+  createdAt   DateTime             @default(now()) @db.Timestamptz(3)
+
+  @@index([admissionId, createdAt])
+}
+
 model BatchEnrollment {
-  id          String        @id @default(uuid()) @db.Uuid
-  batchId     String        @db.Uuid
-  batch       TrainingBatch @relation(fields: [batchId], references: [id], onDelete: Restrict)
-  studentId   String        @db.Uuid
-  student     Student       @relation(fields: [studentId], references: [id], onDelete: Restrict)
-  status      String        @default("ENROLLED")
-  enrolledAt  DateTime      @default(now()) @db.Timestamptz(3)
-  completedAt DateTime?     @db.Timestamptz(3)
-  createdById String        @db.Uuid
-  createdBy   Employee      @relation("EnrollmentCreator", fields: [createdById], references: [id], onDelete: Restrict)
-  attendance  StudentAttendance[]
-  progress CourseProgress[]
-  results AssessmentResult[]
+  id                 String                @id @default(uuid()) @db.Uuid
+  batchId            String                @db.Uuid
+  batch              TrainingBatch         @relation(fields: [batchId], references: [id], onDelete: Restrict)
+  studentId          String                @db.Uuid
+  student            Student               @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  status             String                @default("ENROLLED")
+  enrolledAt         DateTime              @default(now()) @db.Timestamptz(3)
+  completedAt        DateTime?             @db.Timestamptz(3)
+  createdById        String                @db.Uuid
+  createdBy          Employee              @relation("EnrollmentCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  attendance         StudentAttendance[]
+  progress           CourseProgress[]
+  results            AssessmentResult[]
+  counselorAdmission AdmissionApplication?
+
   @@unique([batchId, studentId])
   @@unique([batchId, id])
   @@index([studentId, status])
@@ -1467,124 +1941,130 @@ model BatchEnrollment {
 }
 
 model BatchAssignment {
-  id             String    @id @default(uuid()) @db.Uuid
-  batchId        String    @db.Uuid
+  id             String        @id @default(uuid()) @db.Uuid
+  batchId        String        @db.Uuid
   batch          TrainingBatch @relation(fields: [batchId], references: [id], onDelete: Restrict)
-  employeeId     String    @db.Uuid
-  employee       Employee  @relation(fields: [employeeId], references: [id], onDelete: Restrict)
-  assignmentType String    @default("TRAINER")
-  activeSlot     Boolean?  @default(true)
-  assignedById   String    @db.Uuid
-  assignedBy     Employee  @relation("BatchAssignmentActor", fields: [assignedById], references: [id], onDelete: Restrict)
-  assignedAt     DateTime  @default(now()) @db.Timestamptz(3)
-  revokedAt      DateTime? @db.Timestamptz(3)
-  revokedById    String?   @db.Uuid
-  revokedBy      Employee? @relation("BatchAssignmentRevoker", fields: [revokedById], references: [id], onDelete: Restrict)
+  employeeId     String        @db.Uuid
+  employee       Employee      @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  assignmentType String        @default("TRAINER")
+  activeSlot     Boolean?      @default(true)
+  assignedById   String        @db.Uuid
+  assignedBy     Employee      @relation("BatchAssignmentActor", fields: [assignedById], references: [id], onDelete: Restrict)
+  assignedAt     DateTime      @default(now()) @db.Timestamptz(3)
+  revokedAt      DateTime?     @db.Timestamptz(3)
+  revokedById    String?       @db.Uuid
+  revokedBy      Employee?     @relation("BatchAssignmentRevoker", fields: [revokedById], references: [id], onDelete: Restrict)
   revokeReason   String?
+
   @@unique([batchId, employeeId, assignmentType, activeSlot])
   @@index([employeeId, activeSlot])
   @@index([batchId, activeSlot])
 }
 
 model TrainingSession {
-  id              String    @id @default(uuid()) @db.Uuid
-  batchId         String    @db.Uuid
-  batch           TrainingBatch @relation(fields: [batchId], references: [id], onDelete: Restrict)
-  topicId         String?   @db.Uuid
-  topic           CourseTopic? @relation(fields: [topicId], references: [id], onDelete: Restrict)
-  title           String
-  startsAt        DateTime  @db.Timestamptz(3)
-  endsAt          DateTime  @db.Timestamptz(3)
-  locationOrLink  String?
-  deliveryMode    String
-  status          String    @default("SCHEDULED")
-  createdById     String    @db.Uuid
-  createdBy       Employee  @relation("TrainingSessionCreator", fields: [createdById], references: [id], onDelete: Restrict)
-  createdAt       DateTime  @default(now()) @db.Timestamptz(3)
-  updatedAt       DateTime  @updatedAt @db.Timestamptz(3)
-  attendance      StudentAttendance[]
+  id             String              @id @default(uuid()) @db.Uuid
+  batchId        String              @db.Uuid
+  batch          TrainingBatch       @relation(fields: [batchId], references: [id], onDelete: Restrict)
+  topicId        String?             @db.Uuid
+  topic          CourseTopic?        @relation(fields: [topicId], references: [id], onDelete: Restrict)
+  title          String
+  startsAt       DateTime            @db.Timestamptz(3)
+  endsAt         DateTime            @db.Timestamptz(3)
+  locationOrLink String?
+  deliveryMode   String
+  status         String              @default("SCHEDULED")
+  createdById    String              @db.Uuid
+  createdBy      Employee            @relation("TrainingSessionCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt      DateTime            @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime            @updatedAt @db.Timestamptz(3)
+  attendance     StudentAttendance[]
+
   @@unique([batchId, id])
   @@index([batchId, startsAt, status])
   @@index([topicId, startsAt])
 }
 
 model StudentAttendance {
-  id           String         @id @default(uuid()) @db.Uuid
-  sessionId    String         @db.Uuid
-  session      TrainingSession @relation(fields: [sessionId], references: [id], onDelete: Restrict)
-  enrollmentId String         @db.Uuid
-  enrollment   BatchEnrollment @relation(fields: [enrollmentId], references: [id], onDelete: Restrict)
-  status       String
-  markedAt     DateTime       @default(now()) @db.Timestamptz(3)
-  markedById   String         @db.Uuid
-  markedBy     Employee       @relation("AttendanceMarker", fields: [markedById], references: [id], onDelete: Restrict)
-  correctedAt  DateTime?      @db.Timestamptz(3)
-  correctedById String?       @db.Uuid
-  correctedBy  Employee?      @relation("AttendanceCorrector", fields: [correctedById], references: [id], onDelete: Restrict)
+  id               String          @id @default(uuid()) @db.Uuid
+  sessionId        String          @db.Uuid
+  session          TrainingSession @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+  enrollmentId     String          @db.Uuid
+  enrollment       BatchEnrollment @relation(fields: [enrollmentId], references: [id], onDelete: Restrict)
+  status           String
+  markedAt         DateTime        @default(now()) @db.Timestamptz(3)
+  markedById       String          @db.Uuid
+  markedBy         Employee        @relation("AttendanceMarker", fields: [markedById], references: [id], onDelete: Restrict)
+  correctedAt      DateTime?       @db.Timestamptz(3)
+  correctedById    String?         @db.Uuid
+  correctedBy      Employee?       @relation("AttendanceCorrector", fields: [correctedById], references: [id], onDelete: Restrict)
   correctionReason String?
+
   @@unique([sessionId, enrollmentId])
   @@index([sessionId, status])
   @@index([enrollmentId, markedAt])
 }
 
 model CourseProgress {
-  id String @id @default(uuid()) @db.Uuid
-  enrollmentId String @db.Uuid
-  enrollment BatchEnrollment @relation(fields: [enrollmentId], references: [id], onDelete: Restrict)
-  topicId String @db.Uuid
-  topic CourseTopic @relation(fields: [topicId], references: [id], onDelete: Restrict)
-  status String @default("NOT_STARTED")
-  progressPercent Int @default(0)
-  remarks String?
-  updatedById String @db.Uuid
-  updatedBy Employee @relation("ProgressUpdater", fields: [updatedById], references: [id], onDelete: Restrict)
-  createdAt DateTime @default(now()) @db.Timestamptz(3)
-  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  id              String          @id @default(uuid()) @db.Uuid
+  enrollmentId    String          @db.Uuid
+  enrollment      BatchEnrollment @relation(fields: [enrollmentId], references: [id], onDelete: Restrict)
+  topicId         String          @db.Uuid
+  topic           CourseTopic     @relation(fields: [topicId], references: [id], onDelete: Restrict)
+  status          String          @default("NOT_STARTED")
+  progressPercent Int             @default(0)
+  remarks         String?
+  updatedById     String          @db.Uuid
+  updatedBy       Employee        @relation("ProgressUpdater", fields: [updatedById], references: [id], onDelete: Restrict)
+  createdAt       DateTime        @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime        @updatedAt @db.Timestamptz(3)
+
   @@unique([enrollmentId, topicId])
   @@index([enrollmentId, status])
   @@index([topicId, status])
 }
 
 model Assessment {
-  id String @id @default(uuid()) @db.Uuid
-  batchId String @db.Uuid
-  batch TrainingBatch @relation(fields: [batchId], references: [id], onDelete: Restrict)
-  topicId String? @db.Uuid
-  topic CourseTopic? @relation(fields: [topicId], references: [id], onDelete: Restrict)
-  title String
-  description String?
-  maxMarks Decimal @db.Decimal(10,2)
-  assessmentAt DateTime @db.Timestamptz(3)
-  status String @default("DRAFT")
-  createdById String @db.Uuid
-  createdBy Employee @relation("AssessmentCreator", fields: [createdById], references: [id], onDelete: Restrict)
-  createdAt DateTime @default(now()) @db.Timestamptz(3)
-  updatedAt DateTime @updatedAt @db.Timestamptz(3)
-  results AssessmentResult[]
+  id           String             @id @default(uuid()) @db.Uuid
+  batchId      String             @db.Uuid
+  batch        TrainingBatch      @relation(fields: [batchId], references: [id], onDelete: Restrict)
+  topicId      String?            @db.Uuid
+  topic        CourseTopic?       @relation(fields: [topicId], references: [id], onDelete: Restrict)
+  title        String
+  description  String?
+  maxMarks     Decimal            @db.Decimal(10, 2)
+  assessmentAt DateTime           @db.Timestamptz(3)
+  status       String             @default("DRAFT")
+  createdById  String             @db.Uuid
+  createdBy    Employee           @relation("AssessmentCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt    DateTime           @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime           @updatedAt @db.Timestamptz(3)
+  results      AssessmentResult[]
+
   @@index([batchId, status, assessmentAt])
 }
 
 model AssessmentResult {
-  id String @id @default(uuid()) @db.Uuid
-  assessmentId String @db.Uuid
-  assessment Assessment @relation(fields: [assessmentId], references: [id], onDelete: Restrict)
-  enrollmentId String @db.Uuid
-  enrollment BatchEnrollment @relation(fields: [enrollmentId], references: [id], onDelete: Restrict)
-  marksObtained Decimal? @db.Decimal(10,2)
-  feedback String?
-  status String @default("PENDING_REVIEW")
-  gradedById String? @db.Uuid
-  gradedBy Employee? @relation("ResultGrader", fields: [gradedById], references: [id], onDelete: Restrict)
-  gradedAt DateTime? @db.Timestamptz(3)
-  releasedAt DateTime? @db.Timestamptz(3)
-  releasedById String? @db.Uuid
-  releasedBy Employee? @relation("ResultReleaser", fields: [releasedById], references: [id], onDelete: Restrict)
-  correctedAt DateTime? @db.Timestamptz(3)
-  correctedById String? @db.Uuid
-  correctedBy Employee? @relation("ResultCorrector", fields: [correctedById], references: [id], onDelete: Restrict)
+  id               String          @id @default(uuid()) @db.Uuid
+  assessmentId     String          @db.Uuid
+  assessment       Assessment      @relation(fields: [assessmentId], references: [id], onDelete: Restrict)
+  enrollmentId     String          @db.Uuid
+  enrollment       BatchEnrollment @relation(fields: [enrollmentId], references: [id], onDelete: Restrict)
+  marksObtained    Decimal?        @db.Decimal(10, 2)
+  feedback         String?
+  status           String          @default("PENDING_REVIEW")
+  gradedById       String?         @db.Uuid
+  gradedBy         Employee?       @relation("ResultGrader", fields: [gradedById], references: [id], onDelete: Restrict)
+  gradedAt         DateTime?       @db.Timestamptz(3)
+  releasedAt       DateTime?       @db.Timestamptz(3)
+  releasedById     String?         @db.Uuid
+  releasedBy       Employee?       @relation("ResultReleaser", fields: [releasedById], references: [id], onDelete: Restrict)
+  correctedAt      DateTime?       @db.Timestamptz(3)
+  correctedById    String?         @db.Uuid
+  correctedBy      Employee?       @relation("ResultCorrector", fields: [correctedById], references: [id], onDelete: Restrict)
   correctionReason String?
-  createdAt DateTime @default(now()) @db.Timestamptz(3)
-  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  createdAt        DateTime        @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime        @updatedAt @db.Timestamptz(3)
+
   @@unique([assessmentId, enrollmentId])
   @@index([assessmentId, status])
   @@index([enrollmentId, gradedAt])

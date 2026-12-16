@@ -18,6 +18,8 @@ import AdminWorkspaceOverview from '@/components/admin/AdminWorkspaceOverview';
 import HRWorkspaceEntry from '@/components/hr/HRWorkspaceEntry';
 import TrainerWorkspaceRedirect from '@/components/trainer/TrainerWorkspaceRedirect';
 import EmployeeWorkspaceRedirect from '@/components/employee/EmployeeWorkspaceRedirect';
+import CounselorWorkspaceRedirect from '@/components/counselor/CounselorWorkspaceRedirect';
+import SalesWorkspaceRedirect from '@/components/sales/SalesWorkspaceRedirect';
 
 const AdminDashboard = dynamic(
   () => import('@/components/admin/AdminDashboard'),
@@ -43,6 +45,12 @@ export default function MasterDashboardPage() {
     }
     if (resolution.kind === 'mapped' && resolution.dashboard === 'TRAINER') {
       return <TrainerWorkspaceRedirect />;
+    }
+    if (resolution.kind === 'mapped' && resolution.dashboard === 'COUNSELOR') {
+      return <CounselorWorkspaceRedirect />;
+    }
+    if (resolution.kind === 'mapped' && resolution.dashboard === 'SALES') {
+      return <SalesWorkspaceRedirect />;
     }
     if (resolution.kind === 'mapped' && resolution.dashboard === 'EMPLOYEE') {
       return <EmployeeWorkspaceRedirect />;

@@ -1,7 +1,6 @@
-'use client';
-
-import { SalesView } from '@/modules/crm/SalesView';
+import SalesOverview from '@/components/sales/SalesOverview';
+export const dynamic = 'force-dynamic';
 
 export default function SalesPage() {
-  return <SalesView defaultTab="DASHBOARD" />;
+  return <SalesOverview/>;
 }

@@ -1,7 +1,5 @@
-'use client';
-
-import { SalesView } from '@/modules/crm/SalesView';
+import { redirect } from 'next/navigation';
 
 export default function SalesTeamPage() {
-  return <SalesView defaultTab="TEAM" />;
+  redirect('/sales/leads');
 }

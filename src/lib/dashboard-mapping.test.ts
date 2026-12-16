@@ -53,8 +53,23 @@ test('mapping: Employee is the lowest-priority workspace; Trainer workspace requ
   assert.equal(resolveVerifiedDashboard('signed-in', identity({ roles: ['EMPLOYEE'], eligible: false })).kind, 'ineligible');
 });
 
+test('mapping: Counselor gets its independent workspace without changing Founder or Employee priority', () => {
+  assert.deepEqual(resolveVerifiedDashboard('signed-in', identity({ roles: ['COUNSELOR'] })), { kind: 'mapped', dashboard: 'COUNSELOR' });
+  assert.deepEqual(resolveVerifiedDashboard('signed-in', identity({ roles: ['COUNSELOR', 'EMPLOYEE'] })), { kind: 'mapped', dashboard: 'COUNSELOR' });
+  assert.deepEqual(resolveVerifiedDashboard('signed-in', identity({ roles: ['COUNSELOR', 'ADMIN'] })), { kind: 'mapped', dashboard: 'ADMIN' });
+  assert.deepEqual(resolveVerifiedDashboard('signed-in', identity({ roles: ['COUNSELOR'], isFounder: true })), { kind: 'mapped', dashboard: 'FOUNDER' });
+  assert.equal(resolveVerifiedDashboard('signed-in', identity({ roles: ['COUNSELOR'], eligible: false })).kind, 'ineligible');
+});
+
+test('mapping: Sales roles get the independent Sales workspace and Founder keeps oversight priority', () => {
+  assert.deepEqual(resolveVerifiedDashboard('signed-in', identity({ roles: ['SALES_EMPLOYEE'] })), { kind: 'mapped', dashboard: 'SALES' });
+  assert.deepEqual(resolveVerifiedDashboard('signed-in', identity({ roles: ['SALES_DIRECTOR'] })), { kind: 'mapped', dashboard: 'SALES' });
+  assert.deepEqual(resolveVerifiedDashboard('signed-in', identity({ roles: ['SALES_DIRECTOR'], isFounder: true })), { kind: 'mapped', dashboard: 'FOUNDER' });
+  assert.equal(resolveVerifiedDashboard('signed-in', identity({ roles: ['SALES_EMPLOYEE'], eligible: false })).kind, 'ineligible');
+});
+
 test('mapping: unsupported backend roles stay explicitly unsupported (no privileged fallback)', () => {
-  for (const role of ['DIRECTOR', 'OPERATIONS_HEAD', 'MANAGER', 'SALES_DIRECTOR', 'SALES_EMPLOYEE', 'FINANCE', 'MEDIA', 'CHAIRPERSON', 'UNKNOWN_ROLE']) {
+  for (const role of ['DIRECTOR', 'OPERATIONS_HEAD', 'MANAGER', 'FINANCE', 'MEDIA', 'CHAIRPERSON', 'UNKNOWN_ROLE']) {
     assert.deepEqual(resolveVerifiedDashboard('signed-in', identity({ roles: [role] })), { kind: 'unsupported', roles: [role] }, role);
   }
   assert.deepEqual(resolveVerifiedDashboard('signed-in', identity({ roles: [], bundles: ['ELEVATED_DIRECTOR'] })), { kind: 'unsupported', roles: [] });
